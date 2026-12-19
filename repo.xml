@@ -1,4 +1,4 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="utf-8"?>
 <extensions>
   <details>
     <title lang="EN">OmniFlow Repository</title>
@@ -6,9 +6,14 @@
   <plugins>
     <plugin name="OmniFlow" version="1.0.0" minTarget="8.2.0" maxTarget="*">
       <title lang="EN">OmniFlow</title>
-      <desc lang="EN">DSTM provider using OmniFlow/MusicIP logic with a configurable minimum track rating filter.</desc>
+      <title lang="NL">OmniFlow</title>
+      <desc lang="EN">Don't Stop The Music provider using MusicIP mix logic with a configurable minimum track rating filter, exclusions, cooldowns, and duration bounds.</desc>
+      <desc lang="NL">Don't Stop The Music-provider op basis van MusicIP-logica met instelbaar ratingfilter, uitsluitlijst, cooldowns en trackduurfilter.</desc>
+      <category>playlists</category>
       <creator>CypherMK</creator>
-      <url>https://example.com/lms-plugins/OmniFlow-1.0.0.zip</url>
+      <link>https://github.com/CypherMK/Lyrion-OmniFlow</link>
+      <url>https://github.com/CypherMK/Lyrion-OmniFlow/releases/download/v1.0.0/OmniFlow.v1.0.0.zip</url>
+      <sha></sha>
     </plugin>
   </plugins>
 </extensions>
