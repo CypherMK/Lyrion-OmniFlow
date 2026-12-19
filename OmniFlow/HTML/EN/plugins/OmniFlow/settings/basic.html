@@ -1,0 +1,162 @@
+[% PROCESS settings/header.html %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_HOST" desc="PLUGIN_OMNIFLOW_MUSICIP_HOST" %]
+    <input type="text" class="stdedit" name="pref_musicipHost" id="musicipHost" value="[% prefs.musicipHost | html %]" size="30">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_PORT" desc="PLUGIN_OMNIFLOW_MUSICIP_PORT" %]
+    <input type="text" class="stdedit" name="pref_musicipPort" id="musicipPort" value="[% prefs.musicipPort | html %]" size="8">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_RATING" desc="PLUGIN_OMNIFLOW_MIN_RATING" %]
+    <input type="text" class="stdedit" name="pref_minRating" id="minRating" value="[% prefs.minRating | html %]" size="6">
+    <span>[% "PLUGIN_OMNIFLOW_MIN_RATING_HINT" | string %]</span>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_MODE" desc="PLUGIN_OMNIFLOW_UNRATED_MODE" %]
+    <select class="stdedit" name="pref_unratedMode" id="unratedMode">
+      <option value="exclude" [% IF prefs.unratedMode == 'exclude' || !prefs.unratedMode %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_UNRATED_MODE_EXCLUDE" | string %]</option>
+      <option value="ratio" [% IF prefs.unratedMode == 'ratio' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_UNRATED_MODE_RATIO" | string %]</option>
+      <option value="allow" [% IF prefs.unratedMode == 'allow' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_UNRATED_MODE_ALLOW" | string %]</option>
+    </select>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" %]
+    <input type="text" class="stdedit" name="pref_unratedRatioCount" id="unratedRatioCount" value="[% prefs.unratedRatioCount | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" %]
+    <input type="text" class="stdedit" name="pref_unratedRatioInterval" id="unratedRatioInterval" value="[% prefs.unratedRatioInterval | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" desc="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" %]
+    <input type="text" class="stdedit" name="pref_trackRepeatDays" id="trackRepeatDays" value="[% prefs.trackRepeatDays | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" desc="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" %]
+    <input type="text" class="stdedit" name="pref_excludedGenres" id="excludedGenres" value="[% prefs.excludedGenres | html %]" size="40">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" desc="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" %]
+    <input type="text" class="stdedit" name="pref_excludedArtists" id="excludedArtists" value="[% prefs.excludedArtists | html %]" size="40">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" desc="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" %]
+    <input type="text" class="stdedit" name="pref_excludedPathPatterns" id="excludedPathPatterns" value="[% prefs.excludedPathPatterns | html %]" size="40">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" desc="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" %]
+    <input type="text" class="stdedit" name="pref_excludedTitleKeywords" id="excludedTitleKeywords" value="[% prefs.excludedTitleKeywords | html %]" size="40">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" desc="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" %]
+    <input type="checkbox" name="pref_excludeCompilations" id="excludeCompilations" value="1" [% IF prefs.excludeCompilations %]checked="checked"[% END %]>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" %]
+    <input type="text" class="stdedit" name="pref_minDurationSec" id="minDurationSec" value="[% prefs.minDurationSec | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" %]
+    <input type="text" class="stdedit" name="pref_maxDurationSec" id="maxDurationSec" value="[% prefs.maxDurationSec | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_SOURCE" desc="PLUGIN_OMNIFLOW_RATING_SOURCE" %]
+    <select class="stdedit" name="pref_ratingSource" id="ratingSource">
+      <option value="lms_persistent" [% IF prefs.ratingSource == 'lms_persistent' %]selected="selected"[% END %]>LMS tracks_persistent</option>
+      <option value="ratings_light" [% IF prefs.ratingSource == 'ratings_light' %]selected="selected"[% END %]>RatingsLight fallback</option>
+      <option value="trackstat" [% IF prefs.ratingSource == 'trackstat' %]selected="selected"[% END %]>TrackStat fallback</option>
+    </select>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SIZE" desc="PLUGIN_OMNIFLOW_MIX_SIZE" %]
+    <input type="text" class="stdedit" name="pref_mixSize" id="mixSize" value="[% prefs.mixSize | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" desc="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" %]
+    <input type="text" class="stdedit" name="pref_tracksToAdd" id="tracksToAdd" value="[% prefs.tracksToAdd | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_STYLE" desc="PLUGIN_OMNIFLOW_STYLE" %]
+    <input type="text" class="stdedit" name="pref_style" id="style" value="[% prefs.style | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_VARIETY" desc="PLUGIN_OMNIFLOW_VARIETY" %]
+    <input type="text" class="stdedit" name="pref_variety" id="variety" value="[% prefs.variety | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_GENRE" desc="PLUGIN_OMNIFLOW_MIX_GENRE" %]
+    <input type="checkbox" name="pref_mixGenre" id="mixGenre" value="1" [% IF prefs.mixGenre %]checked="checked"[% END %]>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_SIZE" desc="PLUGIN_OMNIFLOW_REJECT_SIZE" %]
+    <input type="text" class="stdedit" name="pref_rejectSize" id="rejectSize" value="[% prefs.rejectSize | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_TYPE" desc="PLUGIN_OMNIFLOW_REJECT_TYPE" %]
+    <select class="stdedit" name="pref_rejectType" id="rejectType">
+      <option value="artist" [% IF prefs.rejectType == 'artist' %]selected="selected"[% END %]>artist</option>
+      <option value="album" [% IF prefs.rejectType == 'album' %]selected="selected"[% END %]>album</option>
+      <option value="song" [% IF prefs.rejectType == 'song' %]selected="selected"[% END %]>song</option>
+    </select>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" desc="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" %]
+    <input type="text" class="stdedit" name="pref_artistCooldown" id="artistCooldown" value="[% prefs.artistCooldown | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" desc="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" %]
+    <input type="text" class="stdedit" name="pref_albumCooldown" id="albumCooldown" value="[% prefs.albumCooldown | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" desc="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" %]
+    <input type="text" class="stdedit" name="pref_trackCooldown" id="trackCooldown" value="[% prefs.trackCooldown | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_PREFIX" desc="PLUGIN_OMNIFLOW_MUSICIP_PREFIX_DESC" %]
+    <input type="text" class="stdedit" name="pref_musicipPathPrefix" id="musicipPathPrefix" value="[% prefs.musicipPathPrefix | html %]" size="40">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LMS_PREFIX" desc="PLUGIN_OMNIFLOW_LMS_PREFIX_DESC" %]
+    <input type="text" class="stdedit" name="pref_lmsPathPrefix" id="lmsPathPrefix" value="[% prefs.lmsPathPrefix | html %]" size="40">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_SOURCE" desc="PLUGIN_OMNIFLOW_TASTE_SOURCE" %]
+    <select class="stdedit" name="pref_tasteSource" id="tasteSource">
+      <option value="off" [% IF prefs.tasteSource == 'off' || !prefs.tasteSource %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_OFF" | string %]</option>
+      <option value="listenbrainz" [% IF prefs.tasteSource == 'listenbrainz' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_LB" | string %]</option>
+      <option value="lastfm" [% IF prefs.tasteSource == 'lastfm' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_LFM" | string %]</option>
+      <option value="both" [% IF prefs.tasteSource == 'both' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_BOTH" | string %]</option>
+    </select>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_WEIGHT" desc="PLUGIN_OMNIFLOW_TASTE_WEIGHT_DESC" %]
+    <input type="text" class="stdedit" name="pref_tasteWeight" id="tasteWeight" value="[% prefs.tasteWeight | html %]" size="6">
+    <span>[% "PLUGIN_OMNIFLOW_TASTE_WEIGHT_HINT" | string %]</span>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_RANGE" desc="PLUGIN_OMNIFLOW_TASTE_RANGE" %]
+    <select class="stdedit" name="pref_tasteRange" id="tasteRange">
+      <option value="month" [% IF prefs.tasteRange == 'month' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_RANGE_MONTH" | string %]</option>
+      <option value="year" [% IF prefs.tasteRange == 'year' || !prefs.tasteRange %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_RANGE_YEAR" | string %]</option>
+      <option value="all_time" [% IF prefs.tasteRange == 'all_time' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_RANGE_ALL" | string %]</option>
+    </select>
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS" desc="PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS" %]
+    <input type="text" class="stdedit" name="pref_tasteCacheHours" id="tasteCacheHours" value="[% prefs.tasteCacheHours | html %]" size="6">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LB_USERNAME" desc="PLUGIN_OMNIFLOW_LB_USERNAME" %]
+    <input type="text" class="stdedit" name="pref_listenbrainzUsername" id="listenbrainzUsername" value="[% prefs.listenbrainzUsername | html %]" size="30">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_USERNAME" desc="PLUGIN_OMNIFLOW_LFM_USERNAME" %]
+    <input type="text" class="stdedit" name="pref_lastfmUsername" id="lastfmUsername" value="[% prefs.lastfmUsername | html %]" size="30">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_API_KEY" desc="PLUGIN_OMNIFLOW_LFM_API_KEY" %]
+    <input type="password" class="stdedit" name="pref_lastfmApiKey" id="lastfmApiKey" value="[% prefs.lastfmApiKey | html %]" size="40">
+  [% END %]
+
+[% PROCESS settings/footer.html %]

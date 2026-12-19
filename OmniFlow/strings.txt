@@ -1,0 +1,415 @@
+PLUGIN_OMNIFLOW
+	EN	OmniFlow
+	NL	OmniFlow
+	DE	OmniFlow
+	FR	OmniFlow
+	ES	OmniFlow
+	IT	OmniFlow
+
+PLUGIN_OMNIFLOW_DESC
+	EN	Don't Stop The Music provider using OmniFlow/MusicIP mix logic with a configurable minimum track rating filter, exclusions, and duration bounds.
+	NL	Don't Stop The Music-provider op basis van OmniFlow/MusicIP-logica met instelbaar ratingfilter, uitsluitlijst en trackduurfilter.
+	DE	Don't Stop The Music-Anbieter mit OmniFlow/MusicIP-Mixlogik, einstellbarem Bewertungsfilter, Ausschlussliste und Titellängenfilter.
+	FR	Fournisseur Don't Stop The Music basé sur la logique OmniFlow/MusicIP avec filtre de notes, liste d'exclusion et limites de durée.
+	ES	Proveedor Don't Stop The Music basado en la lógica OmniFlow/MusicIP con filtro de puntuación, exclusiones y límites de duración.
+	IT	Provider Don't Stop The Music basato sulla logica OmniFlow/MusicIP con filtro valutazione, esclusioni e limiti di durata.
+
+PLUGIN_OMNIFLOW_DSTM
+	EN	OmniFlow
+	NL	OmniFlow
+	DE	OmniFlow
+	FR	OmniFlow
+	ES	OmniFlow
+	IT	OmniFlow
+
+PLUGIN_OMNIFLOW_MUSICIP_HOST
+	EN	MusicIP Host
+	NL	MusicIP-host
+	DE	MusicIP-Host
+	FR	Hôte MusicIP
+	ES	Host de MusicIP
+	IT	Host MusicIP
+
+PLUGIN_OMNIFLOW_MUSICIP_PORT
+	EN	MusicIP Port
+	NL	MusicIP-poort
+	DE	MusicIP-Port
+	FR	Port MusicIP
+	ES	Puerto de MusicIP
+	IT	Porta MusicIP
+
+PLUGIN_OMNIFLOW_MIN_RATING
+	EN	Minimum track rating (0-100, 0 = no minimum)
+	NL	Minimale trackrating (0-100, 0 = geen minimum)
+	DE	Mindestbewertung (0-100, 0 = kein Minimum)
+	FR	Note minimale (0-100, 0 = aucun minimum)
+	ES	Puntuación mínima (0-100, 0 = sin mínimo)
+	IT	Valutazione minima (0-100, 0 = nessun minimo)
+
+PLUGIN_OMNIFLOW_MIN_RATING_HINT
+	EN	(20 = 1.0 | 40 = 2.0 | 60 = 3.0 | 80 = 4.0 | 100 = 5.0 stars)
+	NL	(20 = 1,0 | 40 = 2,0 | 60 = 3,0 | 80 = 4,0 | 100 = 5,0 sterren)
+	DE	(20 = 1,0 | 40 = 2,0 | 60 = 3,0 | 80 = 4,0 | 100 = 5,0 Sterne)
+	FR	(20 = 1,0 | 40 = 2,0 | 60 = 3,0 | 80 = 4,0 | 100 = 5,0 étoiles)
+	ES	(20 = 1,0 | 40 = 2,0 | 60 = 3,0 | 80 = 4,0 | 100 = 5,0 estrellas)
+	IT	(20 = 1,0 | 40 = 2,0 | 60 = 3,0 | 80 = 4,0 | 100 = 5,0 stelle)
+
+PLUGIN_OMNIFLOW_UNRATED_MODE
+	EN	Unrated tracks handling
+	NL	Omgaan met ongerate tracks
+	DE	Umgang mit unbewerteten Titeln
+	FR	Gestion des titres non notés
+	ES	Pistas sin puntuación
+	IT	Gestione brani senza voto
+
+PLUGIN_OMNIFLOW_UNRATED_MODE_EXCLUDE
+	EN	Exclude (never add)
+	NL	Uitsluiten (nooit toevoegen)
+	DE	Ausschließen (nie hinzufügen)
+	FR	Exclure (ne jamais ajouter)
+	ES	Excluir (no añadir nunca)
+	IT	Escludi (non aggiungere mai)
+
+PLUGIN_OMNIFLOW_UNRATED_MODE_RATIO
+	EN	Mix in at fixed ratio (X per Y tracks)
+	NL	Bijmengen op vaste ratio (X per Y nummers)
+	DE	Nach fester Quote beimischen (X pro Y Titel)
+	FR	Mélanger à ratio fixe (X pour Y titres)
+	ES	Mezclar en proporción fija (X cada Y pistas)
+	IT	Mischia con rapporto fisso (X ogni Y brani)
+
+PLUGIN_OMNIFLOW_UNRATED_MODE_ALLOW
+	EN	Always allow
+	NL	Altijd toestaan
+	DE	Immer erlauben
+	FR	Toujours autoriser
+	ES	Permitir siempre
+	IT	Consenti sempre
+
+PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT
+	EN	Unrated tracks per interval (ratio mode only)
+	NL	Aantal ongerate tracks per interval (alleen bij ratio)
+	DE	Unbewertete Titel pro Intervall (nur Quotenmodus)
+	FR	Titres non notés par intervalle (mode ratio uniquement)
+	ES	Pistas sin puntuar por intervalo (solo modo proporción)
+	IT	Brani senza voto per intervallo (solo modalità rapporto)
+
+PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL
+	EN	Interval in total tracks (ratio mode only)
+	NL	Interval in totaal aantal nummers (alleen bij ratio)
+	DE	Intervall in Gesamttiteln (nur Quotenmodus)
+	FR	Intervalle en nombre total de titres (mode ratio uniquement)
+	ES	Intervalo total de pistas (solo modo proporción)
+	IT	Intervallo in brani totali (solo modalità rapporto)
+
+PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS
+	EN	Minimum days before replaying the same track (0 = off)
+	NL	Min. aantal dagen voordat een nummer opnieuw gespeeld mag worden (0 = uit)
+	DE	Min. Tage vor Wiederholung desselben Titels (0 = aus)
+	FR	Jours min. avant de rejouer le même titre (0 = désactivé)
+	ES	Días mín. antes de repetir la misma pista (0 = desactivado)
+	IT	Giorni min. prima di ripetere lo stesso brano (0 = off)
+
+PLUGIN_OMNIFLOW_EXCLUDED_GENRES
+	EN	Excluded genres (comma-separated)
+	NL	Uitgesloten genres (komma-gescheiden)
+	DE	Ausgeschlossene Genres (kommagetrennt)
+	FR	Genres exclus (séparés par des virgules)
+	ES	Géneros excluidos (separados por comas)
+	IT	Generi esclusi (separati da virgole)
+
+PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS
+	EN	Excluded artists (comma-separated)
+	NL	Uitgesloten artiesten (komma-gescheiden)
+	DE	Ausgeschlossene Künstler (kommagetrennt)
+	FR	Artistes exclus (séparés par des virgules)
+	ES	Artistas excluidos (separados por comas)
+	IT	Artisti esclusi (separati da virgole)
+
+PLUGIN_OMNIFLOW_EXCLUDED_PATHS
+	EN	Excluded folders / path patterns (comma-separated)
+	NL	Uitgesloten mappen / padpatronen (komma-gescheiden)
+	DE	Ausgeschlossene Ordner / Pfadmuster (kommagetrennt)
+	FR	Dossiers / motifs de chemin exclus (séparés par des virgules)
+	ES	Carpetas / patrones de ruta excluidos (separados por comas)
+	IT	Cartelle / percorsi esclusi (separati da virgole)
+
+PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS
+	EN	Excluded keywords in title or album (comma-separated)
+	NL	Uitgesloten trefwoorden in titel of album (komma-gescheiden)
+	DE	Ausgeschlossene Stichwörter in Titel oder Album (kommagetrennt)
+	FR	Mots-clés exclus dans le titre ou l'album (séparés par des virgules)
+	ES	Palabras clave excluidas en título o álbum (separadas por comas)
+	IT	Parole chiave escluse in titolo o album (separate da virgole)
+
+PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS
+	EN	Exclude compilation albums
+	NL	Compilatie-albums uitsluiten
+	DE	Kompilationen und Sampler ausschließen
+	FR	Exclure les compilations
+	ES	Excluir álbumes recopilatorios
+	IT	Escludi compilation
+
+PLUGIN_OMNIFLOW_MIN_DURATION_SEC
+	EN	Minimum track duration in seconds (0 = off)
+	NL	Minimale trackduur in seconden (0 = uit)
+	DE	Mindestdauer in Sekunden (0 = aus)
+	FR	Durée minimale en secondes (0 = désactivé)
+	ES	Duración mínima en segundos (0 = desactivado)
+	IT	Durata minima in secondi (0 = off)
+
+PLUGIN_OMNIFLOW_MAX_DURATION_SEC
+	EN	Maximum track duration in seconds (0 = off)
+	NL	Maximale trackduur in seconden (0 = uit)
+	DE	Maximaldauer in Sekunden (0 = aus)
+	FR	Durée maximale en secondes (0 = désactivé)
+	ES	Duración máxima en segundos (0 = desactivado)
+	IT	Durata massima in secondi (0 = off)
+
+PLUGIN_OMNIFLOW_RATING_SOURCE
+	EN	Rating lookup source
+	NL	Bron voor trackratings
+	DE	Bewertungsquelle
+	FR	Source des notes
+	ES	Fuente de puntuaciones
+	IT	Origine valutazioni
+
+PLUGIN_OMNIFLOW_MIX_SIZE
+	EN	MusicIP mix pool size
+	NL	MusicIP-mixgrootte (kandidaten per aanroep)
+	DE	MusicIP-Mixgröße (Kandidaten pro Abruf)
+	FR	Taille du mix MusicIP (candidats par appel)
+	ES	Tamaño de mezcla MusicIP (candidatos por llamada)
+	IT	Dimensione mix MusicIP (candidati per chiamata)
+
+PLUGIN_OMNIFLOW_TRACKS_TO_ADD
+	EN	Tracks to add per DSTM trigger
+	NL	Aantal tracks per DSTM-aanvulling
+	DE	Titel pro DSTM-Nachfüllung
+	FR	Titres à ajouter par appel DSTM
+	ES	Pistas a añadir por recarga DSTM
+	IT	Brani da aggiungere per chiamata DSTM
+
+PLUGIN_OMNIFLOW_STYLE
+	EN	MusicIP Style (0-200)
+	NL	MusicIP Style (0-200)
+	DE	MusicIP Style (0-200)
+	FR	MusicIP Style (0-200)
+	ES	MusicIP Style (0-200)
+	IT	MusicIP Style (0-200)
+
+PLUGIN_OMNIFLOW_VARIETY
+	EN	MusicIP Variety (0-9)
+	NL	MusicIP Variety (0-9)
+	DE	MusicIP Variety (0-9)
+	FR	MusicIP Variety (0-9)
+	ES	MusicIP Variety (0-9)
+	IT	MusicIP Variety (0-9)
+
+PLUGIN_OMNIFLOW_MIX_GENRE
+	EN	Restrict mix to matching genre
+	NL	Beperk mix tot zelfde genre
+	DE	Mix auf gleiches Genre beschränken
+	FR	Limiter le mix au même genre
+	ES	Limitar mezcla al mismo género
+	IT	Limita il mix allo stesso genere
+
+PLUGIN_OMNIFLOW_REJECT_SIZE
+	EN	MusicIP rejectsize
+	NL	MusicIP rejectsize
+	DE	MusicIP rejectsize
+	FR	MusicIP rejectsize
+	ES	MusicIP rejectsize
+	IT	MusicIP rejectsize
+
+PLUGIN_OMNIFLOW_REJECT_TYPE
+	EN	MusicIP rejecttype (artist, album, song)
+	NL	MusicIP rejecttype (artist, album, song)
+	DE	MusicIP rejecttype (artist, album, song)
+	FR	MusicIP rejecttype (artist, album, song)
+	ES	MusicIP rejecttype (artist, album, song)
+	IT	MusicIP rejecttype (artist, album, song)
+
+PLUGIN_OMNIFLOW_ARTIST_COOLDOWN
+	EN	Artist cooldown (tracks)
+	NL	Artiest-cooldown (aantal tracks)
+	DE	Künstler-Cooldown (Titel)
+	FR	Délai artiste (titres)
+	ES	Espera artista (pistas)
+	IT	Cooldown artista (brani)
+
+PLUGIN_OMNIFLOW_ALBUM_COOLDOWN
+	EN	Album cooldown (tracks)
+	NL	Album-cooldown (aantal tracks)
+	DE	Album-Cooldown (Titel)
+	FR	Délai album (titres)
+	ES	Espera álbum (pistas)
+	IT	Cooldown album (brani)
+
+PLUGIN_OMNIFLOW_TRACK_COOLDOWN
+	EN	Track repeat cooldown (tracks)
+	NL	Track-herhalingslimiet (aantal tracks)
+	DE	Titel-Cooldown (Titel)
+	FR	Délai de répétition de titre (titres)
+	ES	Espera de repetición de pista (pistas)
+	IT	Cooldown ripetizione brano (brani)
+
+PLUGIN_OMNIFLOW_MUSICIP_PREFIX
+	EN	MusicIP path prefix (optional)
+	NL	MusicIP-padprefix (optioneel)
+	DE	MusicIP-Pfadpräfix (optional)
+	FR	Préfixe de chemin MusicIP (optionnel)
+	ES	Prefijo de ruta MusicIP (opcional)
+	IT	Prefisso percorso MusicIP (opzionale)
+
+PLUGIN_OMNIFLOW_MUSICIP_PREFIX_DESC
+	EN	Leave empty if LMS and MusicIP use the exact same music folder path (recommended). Only fill in both prefix fields when MusicIP sees a different root path (e.g. LMS /music and MusicIP /mnt/music or M:\Audio).
+	NL	Laat leeg als LMS en MusicIP precies hetzelfde muziekpad gebruiken (aanbevolen). Vul beide velden alleen in als MusicIP een ander hoofdpad ziet (bijv. LMS /music en MusicIP /mnt/music of M:\Audio).
+	DE	Leer lassen, wenn LMS und MusicIP exakt denselben Musikpfad nutzen (empfohlen). Beide Felder nur ausfüllen, wenn MusicIP einen anderen Basispfad sieht (z. B. LMS /music und MusicIP /mnt/music oder M:\Audio).
+	FR	Laissez vide si LMS et MusicIP utilisent exactement le même chemin (recommandé). Ne remplissez les deux champs que si MusicIP voit un chemin racine différent (ex. LMS /music et MusicIP /mnt/music ou M:\Audio).
+	ES	Déjalo vacío si LMS y MusicIP usan exactamente la misma ruta (recomendado). Rellena ambos campos solo si MusicIP ve una ruta raíz distinta (ej. LMS /music y MusicIP /mnt/music o M:\Audio).
+	IT	Lascia vuoto se LMS e MusicIP usano esattamente lo stesso percorso (consigliato). Compila entrambi i campi solo se MusicIP vede un percorso radice diverso (es. LMS /music e MusicIP /mnt/music o M:\Audio).
+
+PLUGIN_OMNIFLOW_LMS_PREFIX
+	EN	LMS path prefix (optional)
+	NL	LMS-padprefix (optioneel)
+	DE	LMS-Pfadpräfix (optional)
+	FR	Préfixe de chemin LMS (optionnel)
+	ES	Prefijo de ruta LMS (opcional)
+	IT	Prefisso percorso LMS (opzionale)
+
+PLUGIN_OMNIFLOW_LMS_PREFIX_DESC
+	EN	Leave empty if LMS and MusicIP use the exact same music folder path (recommended). When mapping paths, enter the part of the LMS path that should be replaced by the MusicIP path prefix (e.g. /music).
+	NL	Laat leeg als LMS en MusicIP precies hetzelfde muziekpad gebruiken (aanbevolen). Vul bij padvertaling het begin van het LMS-pad in dat vervangen wordt door de MusicIP-padprefix (bijv. /music).
+	DE	Leer lassen, wenn LMS und MusicIP exakt denselben Musikpfad nutzen (empfohlen). Bei Pfadübersetzung den Teil des LMS-Pfads eintragen, der durch das MusicIP-Präfix ersetzt wird (z. B. /music).
+	FR	Laissez vide si LMS et MusicIP utilisent exactement le même chemin (recommandé). En cas de mappage, saisissez le début du chemin LMS à remplacer par le préfixe MusicIP (ex. /music).
+	ES	Déjalo vacío si LMS y MusicIP usan exactamente la misma ruta (recomendado). Al mapear rutas, indica el inicio de la ruta LMS que se sustituirá por el prefijo MusicIP (ej. /music).
+	IT	Lascia vuoto se LMS e MusicIP usano esattamente lo stesso percorso (consigliato). In caso di mappatura, inserisci la parte del percorso LMS da sostituire con il prefisso MusicIP (es. /music).
+
+PLUGIN_OMNIFLOW_TASTE_SOURCE
+	EN	Taste profile weighting (ListenBrainz / Last.fm)
+	NL	Smaakprofiel-weging (ListenBrainz / Last.fm)
+	DE	Geschmacksprofil-Gewichtung (ListenBrainz / Last.fm)
+	FR	Pondération du profil de goût (ListenBrainz / Last.fm)
+	ES	Ponderación del perfil de gustos (ListenBrainz / Last.fm)
+	IT	Ponderazione profilo gusti (ListenBrainz / Last.fm)
+
+PLUGIN_OMNIFLOW_TASTE_SOURCE_OFF
+	EN	Off (pure MusicIP order)
+	NL	Uit (pure MusicIP-volgorde)
+	DE	Aus (reine MusicIP-Reihenfolge)
+	FR	Désactivé (ordre MusicIP pur)
+	ES	Desactivado (orden puro de MusicIP)
+	IT	Spento (ordine puro MusicIP)
+
+PLUGIN_OMNIFLOW_TASTE_SOURCE_LB
+	EN	ListenBrainz (public username)
+	NL	ListenBrainz (publieke gebruikersnaam)
+	DE	ListenBrainz (öffentlicher Benutzername)
+	FR	ListenBrainz (nom d'utilisateur public)
+	ES	ListenBrainz (usuario público)
+	IT	ListenBrainz (username pubblico)
+
+PLUGIN_OMNIFLOW_TASTE_SOURCE_LFM
+	EN	Last.fm (username + API key)
+	NL	Last.fm (gebruikersnaam + API-key)
+	DE	Last.fm (Benutzername + API-Key)
+	FR	Last.fm (utilisateur + clé API)
+	ES	Last.fm (usuario + clave API)
+	IT	Last.fm (username + chiave API)
+
+PLUGIN_OMNIFLOW_TASTE_SOURCE_BOTH
+	EN	Both (ListenBrainz + Last.fm)
+	NL	Beide (ListenBrainz + Last.fm)
+	DE	Beide (ListenBrainz + Last.fm)
+	FR	Les deux (ListenBrainz + Last.fm)
+	ES	Ambos (ListenBrainz + Last.fm)
+	IT	Entrambi (ListenBrainz + Last.fm)
+
+PLUGIN_OMNIFLOW_TASTE_WEIGHT
+	EN	Taste profile weight (0-100 percent)
+	NL	Smaakgewicht (0-100 procent)
+	DE	Geschmacksgewicht (0-100 Prozent)
+	FR	Poids du profil de goût (0-100 pour cent)
+	ES	Peso del perfil de gustos (0-100 por ciento)
+	IT	Peso profilo gusti (0-100 percento)
+
+PLUGIN_OMNIFLOW_TASTE_WEIGHT_HINT
+	EN	(0-100, e.g. 25 = 75% MusicIP / 25% taste)
+	NL	(0-100, bijv. 25 = 75% MusicIP / 25% smaak)
+	DE	(0-100, z. B. 25 = 75% MusicIP / 25% Geschmack)
+	FR	(0-100, ex. 25 = 75% MusicIP / 25% goût)
+	ES	(0-100, ej. 25 = 75% MusicIP / 25% gustos)
+	IT	(0-100, es. 25 = 75% MusicIP / 25% gusti)
+
+PLUGIN_OMNIFLOW_TASTE_WEIGHT_DESC
+	EN	Percentage (0-100) for your ListenBrainz/Last.fm top artists in the mix ranking. Recommended: 20-30%. At 100%, MusicIP acoustic order no longer counts within candidates, which can reduce variety and cause bigger style jumps. No tracks are filtered out; hard filters always apply.
+	NL	Percentage (0-100) voor je ListenBrainz/Last.fm topartiesten in de volgorde. Aanbevolen: 20-30%. Bij 100% telt de akoestische MusicIP-volgorde niet meer mee binnen de kandidaten, met kans op minder variatie en grotere stijlsprongen. Er worden geen tracks weggefilterd; harde filters blijven leidend.
+	DE	Prozentsatz (0-100) für deine ListenBrainz/Last.fm Top-Künstler in der Sortierung. Empfohlen: 20-30%. Bei 100% zählt die akustische MusicIP-Reihenfolge nicht mehr, was die Vielfalt senken kann. Es werden keine Titel gefiltert; harte Filter gelten immer.
+	FR	Pourcentage (0-100) pour vos top artistes ListenBrainz/Last.fm dans le classement. Recommandé : 20-30%. À 100%, l'ordre acoustique MusicIP ne compte plus, ce qui peut réduire la variété. Aucun titre n'est filtré ; les filtres stricts restent prioritaires.
+	ES	Porcentaje (0-100) para tus artistas principales de ListenBrainz/Last.fm en la clasificación. Recomendado: 20-30%. Al 100%, el orden acústico de MusicIP ya no cuenta. No se filtran pistas; los filtros estrictos siempre se aplican.
+	IT	Percentuale (0-100) per i tuoi top artisti ListenBrainz/Last.fm nell'ordine. Consigliato: 20-30%. Al 100%, l'ordine acustico MusicIP non conta più. Nessun brano viene scartato; i filtri rigidi restano prioritari.
+
+PLUGIN_OMNIFLOW_TASTE_RANGE
+	EN	Taste profile period
+	NL	Periode voor smaakprofiel
+	DE	Zeitraum Geschmacksprofil
+	FR	Période du profil de goût
+	ES	Periodo del perfil de gustos
+	IT	Periodo profilo gusti
+
+PLUGIN_OMNIFLOW_TASTE_RANGE_MONTH
+	EN	Last month
+	NL	Afgelopen maand
+	DE	Letzter Monat
+	FR	Dernier mois
+	ES	Último mes
+	IT	Ultimo mese
+
+PLUGIN_OMNIFLOW_TASTE_RANGE_YEAR
+	EN	Last year
+	NL	Afgelopen jaar
+	DE	Letztes Jahr
+	FR	Dernière année
+	ES	Último año
+	IT	Ultimo anno
+
+PLUGIN_OMNIFLOW_TASTE_RANGE_ALL
+	EN	All time
+	NL	Altijd
+	DE	Gesamtzeit
+	FR	Tout le temps
+	ES	Todo el tiempo
+	IT	Sempre
+
+PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS
+	EN	Taste cache duration (hours)
+	NL	Cacheduur smaakprofiel (uren)
+	DE	Cache-Dauer Geschmacksprofil (Stunden)
+	FR	Durée du cache de goût (heures)
+	ES	Duración de caché de gustos (horas)
+	IT	Durata cache gusti (ore)
+
+PLUGIN_OMNIFLOW_LB_USERNAME
+	EN	ListenBrainz username (no API key required)
+	NL	ListenBrainz-gebruikersnaam (geen API-key nodig)
+	DE	ListenBrainz-Benutzername (kein API-Key nötig)
+	FR	Nom d'utilisateur ListenBrainz (aucune clé API requise)
+	ES	Usuario de ListenBrainz (no requiere clave API)
+	IT	Username ListenBrainz (nessuna chiave API richiesta)
+
+PLUGIN_OMNIFLOW_LFM_USERNAME
+	EN	Last.fm username
+	NL	Last.fm-gebruikersnaam
+	DE	Last.fm-Benutzername
+	FR	Nom d'utilisateur Last.fm
+	ES	Usuario de Last.fm
+	IT	Username Last.fm
+
+PLUGIN_OMNIFLOW_LFM_API_KEY
+	EN	Last.fm API key (required for Last.fm)
+	NL	Last.fm API-key (vereist voor Last.fm)
+	DE	Last.fm-API-Key (für Last.fm erforderlich)
+	FR	Clé API Last.fm (requise pour Last.fm)
+	ES	Clave API de Last.fm (obligatoria para Last.fm)
+	IT	Chiave API Last.fm (richiesta per Last.fm)

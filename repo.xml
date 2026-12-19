@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<extensions>
+  <details>
+    <title lang="EN">OmniFlow Repository</title>
+  </details>
+  <plugins>
+    <plugin name="OmniFlow" version="1.0.0" minTarget="8.2.0" maxTarget="*">
+      <title lang="EN">OmniFlow</title>
+      <desc lang="EN">DSTM provider using OmniFlow/MusicIP logic with a configurable minimum track rating filter.</desc>
+      <creator>CypherMK</creator>
+      <url>https://example.com/lms-plugins/OmniFlow-1.0.0.zip</url>
+    </plugin>
+  </plugins>
+</extensions>
