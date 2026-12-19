@@ -8,6 +8,8 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
+our $VERSION = '1.0.0';
+
 use Encode ();
 use Scalar::Util qw(blessed);
 use URI::Escape qw(uri_escape uri_escape_utf8 uri_unescape);
