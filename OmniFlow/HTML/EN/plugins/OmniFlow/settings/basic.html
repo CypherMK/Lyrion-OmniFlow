@@ -63,6 +63,38 @@
     background: #eff6ff;
     border-color: #2563eb;
   }
+  .of-tab-dup {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    color: #334155;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 6px 9px;
+  }
+  .of-tab-dup:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+  .of-warn {
+    display: none;
+    margin-top: 6px;
+    padding: 6px 9px;
+    border: 1px solid #fcd34d;
+    background: #fffbeb;
+    border-radius: 4px;
+    color: #92400e;
+    font-size: 11px;
+  }
+  .of-warn a {
+    color: #92400e;
+    font-weight: 600;
+    text-decoration: underline;
+    margin-left: 6px;
+  }
   .of-general-link {
     font-size: 12px;
     font-weight: 600;
@@ -107,7 +139,14 @@
     data-set-default="[% "PLUGIN_OMNIFLOW_PROFILE_SET_DEFAULT" | string | html %]"
     data-dup="[% "PLUGIN_OMNIFLOW_PROFILES_DUPLICATE" | string | html %]"
     data-del="[% "PLUGIN_OMNIFLOW_PROFILES_DELETE" | string | html %]"
-    data-no-min="[% "PLUGIN_OMNIFLOW_MIN_RATING_NONE" | string | html %]">
+    data-no-min="[% "PLUGIN_OMNIFLOW_MIN_RATING_NONE" | string | html %]"
+    data-has-lb="[% hasLbUser ? 1 : 0 %]"
+    data-has-lfm="[% hasLfmCreds ? 1 : 0 %]"
+    data-taste-source="[% globalTasteSource | html %]"
+    data-taste-range="[% globalTasteRange | html %]"
+    data-warn-lb="[% "PLUGIN_OMNIFLOW_TASTE_MISSING_LB" | string | html %]"
+    data-warn-lfm="[% "PLUGIN_OMNIFLOW_TASTE_MISSING_LFM" | string | html %]"
+    data-open-general="[% "PLUGIN_OMNIFLOW_OPEN_GENERAL" | string | html %]">
   </div>
 
   <div class="of-topbar">
@@ -272,6 +311,7 @@
         <option value="lastfm">[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_LFM" | string %]</option>
         <option value="both">[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_BOTH" | string %]</option>
       </select>
+      <div class="of-warn" id="ofTasteWarn"></div>
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_WEIGHT" desc="PLUGIN_OMNIFLOW_TASTE_WEIGHT_DESC" %]
@@ -298,8 +338,16 @@
 
     var i18n = {
       add: (i18nEl && i18nEl.getAttribute('data-add')) || 'Add profile',
+      dup: (i18nEl && i18nEl.getAttribute('data-dup')) || 'Duplicate',
       def: (i18nEl && i18nEl.getAttribute('data-default')) || 'Default',
-      noMin: (i18nEl && i18nEl.getAttribute('data-no-min')) || '0 (no minimum)'
+      noMin: (i18nEl && i18nEl.getAttribute('data-no-min')) || '0 (no minimum)',
+      hasLb: i18nEl && i18nEl.getAttribute('data-has-lb') === '1',
+      hasLfm: i18nEl && i18nEl.getAttribute('data-has-lfm') === '1',
+      defaultTasteSource: (i18nEl && i18nEl.getAttribute('data-taste-source')) || 'off',
+      defaultTasteRange: (i18nEl && i18nEl.getAttribute('data-taste-range')) || 'year',
+      warnLb: (i18nEl && i18nEl.getAttribute('data-warn-lb')) || 'ListenBrainz username is empty.',
+      warnLfm: (i18nEl && i18nEl.getAttribute('data-warn-lfm')) || 'Last.fm username or API key is empty.',
+      openGeneral: (i18nEl && i18nEl.getAttribute('data-open-general')) || 'General Settings'
     };
 
     var defaults = {
@@ -507,6 +555,33 @@
       if (defTag) defTag.style.display = isDef ? 'inline-block' : 'none';
       if (setDefBtn) setDefBtn.style.display = isDef ? 'none' : 'inline-block';
       if (delBtn) delBtn.style.display = profiles.length > 1 ? 'inline-block' : 'none';
+      updateTasteWarning();
+    }
+
+    function updateTasteWarning() {
+      var warnEl = document.getElementById('ofTasteWarn');
+      var srcEl = document.getElementById('pf_tasteSource');
+      if (!warnEl || !srcEl) return;
+      var src = srcEl.value || 'off';
+      var msgs = [];
+      if ((src === 'listenbrainz' || src === 'both') && !i18n.hasLb) {
+        msgs.push(i18n.warnLb);
+      }
+      if ((src === 'lastfm' || src === 'both') && !i18n.hasLfm) {
+        msgs.push(i18n.warnLfm);
+      }
+      if (!msgs.length) {
+        warnEl.style.display = 'none';
+        warnEl.innerHTML = '';
+        return;
+      }
+      warnEl.innerHTML = '';
+      warnEl.appendChild(document.createTextNode(msgs.join(' ')));
+      var link = document.createElement('a');
+      link.href = 'general.html';
+      link.textContent = i18n.openGeneral;
+      warnEl.appendChild(link);
+      warnEl.style.display = 'block';
     }
 
     function readFormIntoActive() {
@@ -579,6 +654,8 @@
         var next = clone(defaults);
         next.name = 'Profile ' + num;
         next.id = uniqueId('profile_' + num, map);
+        next.tasteSource = i18n.defaultTasteSource || 'off';
+        next.tasteRange = i18n.defaultTasteRange || 'year';
         profiles.push(next);
         activeId = next.id;
         syncHidden();
@@ -588,6 +665,33 @@
         if (nameInput) nameInput.focus();
       };
       tabBar.appendChild(addBtn);
+
+      var dupTabBtn = document.createElement('button');
+      dupTabBtn.type = 'button';
+      dupTabBtn.id = 'dupProfileTabBtn';
+      dupTabBtn.className = 'of-tab-dup';
+      dupTabBtn.title = i18n.dup;
+      dupTabBtn.setAttribute('aria-label', i18n.dup);
+      dupTabBtn.textContent = i18n.dup;
+      dupTabBtn.onclick = function () {
+        duplicateActiveProfile();
+      };
+      tabBar.appendChild(dupTabBtn);
+    }
+
+    function duplicateActiveProfile() {
+      readFormIntoActive();
+      var p = getActive();
+      var map = {};
+      profiles.forEach(function (item) { map[item.id] = true; });
+      var copy = clone(p);
+      copy.name = (p.name || 'Profile') + ' Copy';
+      copy.id = uniqueId(copy.name, map);
+      profiles.push(copy);
+      activeId = copy.id;
+      syncHidden();
+      renderTabs();
+      loadActiveIntoForm();
     }
 
     var formContainer = document.getElementById('ofProfileForm');
@@ -599,6 +703,7 @@
         }
         readFormIntoActive();
         if (e.target && e.target.id === 'pf_name') renderTabs();
+        if (e.target && e.target.id === 'pf_tasteSource') updateTasteWarning();
       });
       formContainer.addEventListener('input', function (e) {
         readFormIntoActive();
@@ -619,20 +724,7 @@
 
     var dupBtn = document.getElementById('ofDupProfileBtn');
     if (dupBtn) {
-      dupBtn.onclick = function () {
-        readFormIntoActive();
-        var p = getActive();
-        var map = {};
-        profiles.forEach(function (item) { map[item.id] = true; });
-        var copy = clone(p);
-        copy.name = (p.name || 'Profile') + ' Copy';
-        copy.id = uniqueId(copy.name, map);
-        profiles.push(copy);
-        activeId = copy.id;
-        syncHidden();
-        renderTabs();
-        loadActiveIntoForm();
-      };
+      dupBtn.onclick = duplicateActiveProfile;
     }
 
     var delBtn = document.getElementById('ofDelProfileBtn');

@@ -653,3 +653,19 @@ PLUGIN_OMNIFLOW_FALLBACK_STOP
 	FR	Arrêter strictement (ajouter moins de pistes)
 	ES	Detener estrictamente (añadir menos pistas)
 	IT	Ferma rigorosamente (aggiungi meno brani)
+
+PLUGIN_OMNIFLOW_TASTE_MISSING_LB
+	EN	ListenBrainz username is empty in General Settings.
+	NL	ListenBrainz-gebruikersnaam is nog leeg bij Algemene instellingen.
+	DE	ListenBrainz-Benutzername ist in den Allgemeinen Einstellungen leer.
+	FR	Le nom d'utilisateur ListenBrainz est vide dans les Paramètres généraux.
+	ES	El usuario de ListenBrainz está vacío en Configuración general.
+	IT	Il nome utente ListenBrainz è vuoto nelle Impostazioni generali.
+
+PLUGIN_OMNIFLOW_TASTE_MISSING_LFM
+	EN	Last.fm username or API key is empty in General Settings.
+	NL	Last.fm-gebruikersnaam of API-key is nog leeg bij Algemene instellingen.
+	DE	Last.fm-Benutzername oder API-Schlüssel ist in den Allgemeinen Einstellungen leer.
+	FR	Le nom d'utilisateur ou la clé API Last.fm est vide dans les Paramètres généraux.
+	ES	El usuario o la clave API de Last.fm están vacíos en Configuración general.
+	IT	Nome utente o chiave API Last.fm vuoti nelle Impostazioni generali.

@@ -44,6 +44,17 @@ sub handler {
     }
     $params->{libraryViews} = \@views;
 
+    my $lbUser  = $prefs->get('listenbrainzUsername') || '';
+    my $lfmUser = $prefs->get('lastfmUsername') || '';
+    my $lfmKey  = $prefs->get('lastfmApiKey') || '';
+    $lbUser  =~ s/^\s+|\s+$//g;
+    $lfmUser =~ s/^\s+|\s+$//g;
+    $lfmKey  =~ s/^\s+|\s+$//g;
+    $params->{hasLbUser}         = length($lbUser) ? 1 : 0;
+    $params->{hasLfmCreds}       = (length($lfmUser) && length($lfmKey)) ? 1 : 0;
+    $params->{globalTasteSource} = $prefs->get('tasteSource') || 'off';
+    $params->{globalTasteRange}  = $prefs->get('tasteRange') || 'year';
+
     # Ensure profilesJson always holds a valid JSON array before rendering basic.html
     my $existing = $prefs->get('profilesJson');
     if (!defined $existing || $existing !~ /^\s*\[/) {

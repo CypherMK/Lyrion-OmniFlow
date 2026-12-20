@@ -9,10 +9,11 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.0.1';
+our $VERSION = '1.0.2';
 
 use Encode ();
 use Scalar::Util qw(blessed);
+use Time::HiRes qw(gettimeofday tv_interval);
 use URI::Escape qw(uri_escape uri_escape_utf8 uri_unescape);
 use JSON::XS::VersionOneAndTwo;
 use Slim::Networking::SimpleAsyncHTTP;
@@ -44,6 +45,8 @@ my %clientHistory;
 my %clientAddedCount;
 # Dynamic per-profile DSTM handler tokens currently registered with LMS
 my @registeredProfileTokens;
+# Deduplicate concurrent background taste-cache refreshes
+my %tasteFetchInFlight;
 
 sub initPlugin {
     my $class = shift;
@@ -113,12 +116,12 @@ sub initPlugin {
         $log->warn('DontStopTheMusic plugin is not enabled; OmniFlow handler not registered.');
     }
 
-    _refreshTasteCacheIfNeeded();
+    _refreshTasteCacheForAllProfiles();
 }
 
 sub onSettingsSaved {
     _registerProfileHandlers();
-    _refreshTasteCacheIfNeeded();
+    _refreshTasteCacheForAllProfiles();
 }
 
 sub _sanitizeProfileId {
@@ -422,6 +425,10 @@ sub dontStopTheMusic {
         seenUrls        => {},
         triedSeeds      => {},
         latin1Retried   => {},
+        tasteHits       => 0,
+        tasteChecked    => 0,
+        tasteCached     => 0,
+        elapsedMs       => 0,
         skipStats       => {
             lines         => 0,
             dups          => 0,
@@ -689,6 +696,7 @@ sub _buildMusicIpMixUrl {
 
 sub _handleMusicIpResponse {
     my ($state, $seedTrack, $body) = @_;
+    my $t0             = [gettimeofday];
     my $client         = $state->{client};
     my $profile        = $state->{profile} || _buildLegacyProfile();
     my $libraryId      = $state->{libraryId} || '';
@@ -703,9 +711,9 @@ sub _handleMusicIpResponse {
     $st->{lines} += scalar(@lines);
     $log->info('MusicIP returned ' . scalar(@lines) . ' candidate path(s).');
 
-    my @eligibleRated;
-    my @eligibleUnrated;
-
+    # Pre-resolve unique candidate paths and batch-fetch persistent metadata in one SQL roundtrip
+    my @candidates;
+    my @urlsForBatch;
     for my $rawPath (@lines) {
         $rawPath =~ s/^\s+|\s+$//g;
         my $lmsPath = _translatePath(
@@ -713,13 +721,23 @@ sub _handleMusicIpResponse {
             $prefs->get('musicipPathPrefix'),
             $prefs->get('lmsPathPrefix')
         );
-
         my $url = Slim::Utils::Misc::fileURLFromPath($lmsPath);
         if ($state->{seenUrls}->{$url}) {
             $st->{dups}++;
             next;
         }
         $state->{seenUrls}->{$url} = 1;
+        push @candidates, { lmsPath => $lmsPath, url => $url };
+        push @urlsForBatch, $url;
+    }
+
+    my $metaMap = _batchFetchPersistentMeta(\@urlsForBatch);
+    my @eligibleRated;
+    my @eligibleUnrated;
+
+    for my $cand (@candidates) {
+        my $lmsPath = $cand->{lmsPath};
+        my $url     = $cand->{url};
 
         my $track = Slim::Schema->objectForUrl({ url => $url });
         if (!$track) {
@@ -760,15 +778,15 @@ sub _handleMusicIpResponse {
             $log->debug(sprintf('Skip (too short %.0fs < %ds): %s', $secs, $minDur, $track->title));
             next;
         }
-        if ($maxDur > 0 && $secs > $maxDur) {
+        if ($maxDur > 0 && $secs > 0 && $secs > $maxDur) {
             $st->{duration}++;
             $log->debug(sprintf('Skip (too long %.0fs > %ds): %s', $secs, $maxDur, $track->title));
             next;
         }
 
-        # Repeat-days guard using tracks_persistent.lastPlayed (Unix epoch seconds)
+        # Repeat-days guard using batched tracks_persistent.lastPlayed (Unix epoch seconds)
         if ($repeatDays > 0) {
-            my $lastPlayed = _getTrackLastPlayed($track);
+            my $lastPlayed = _getTrackLastPlayed($track, $metaMap);
             if (defined $lastPlayed && $lastPlayed > 0) {
                 my $ageSeconds = time() - $lastPlayed;
                 if ($ageSeconds < ($repeatDays * 86400)) {
@@ -785,7 +803,7 @@ sub _handleMusicIpResponse {
         }
 
         # Strict rating check against configured minRating (LMS 0-100 scale, 0 = no minimum)
-        my $rating = _getTrackRating($track);
+        my $rating = _getTrackRating($track, $metaMap);
         if (!defined $rating || $rating <= 0) {
             if ($unratedMode eq 'ratio') {
                 push @eligibleUnrated, $track;
@@ -822,6 +840,11 @@ sub _handleMusicIpResponse {
     # Optional hybrid re-ranking blending MusicIP rank with cached taste profile
     my $tasteSource = $profile->{tasteSource} || 'off';
     my $tasteWeight = $profile->{tasteWeight} || 0;
+    my $attemptTasteChecked = 0;
+    my $attemptTasteHits    = 0;
+    if ($tasteSource ne 'off') {
+        $state->{tasteCached} = _getTasteCacheCount($profile);
+    }
     if ($tasteSource ne 'off' && $tasteWeight > 0) {
         my $w = $tasteWeight > 100 ? 1 : ($tasteWeight / 100);
         my $sortByHybrid = sub {
@@ -833,6 +856,8 @@ sub _handleMusicIpResponse {
                 my $t = $listRef->[$i];
                 my $acoustic = 100 - int(($i / $total) * 60);
                 my $taste = _getArtistTasteScore($t->artistName || '', $profile);
+                $attemptTasteChecked++;
+                $attemptTasteHits++ if $taste > 0;
                 my $hybrid = ((1 - $w) * $acoustic) + ($w * $taste);
                 push @scored, [ $hybrid, $t ];
             }
@@ -841,13 +866,18 @@ sub _handleMusicIpResponse {
         $sortByHybrid->(\@eligibleUnrated);
         $sortByHybrid->(\@eligibleRated);
     }
+    $state->{tasteChecked} += $attemptTasteChecked;
+    $state->{tasteHits}    += $attemptTasteHits;
+
+    # Build cooldown snapshot once per MusicIP response instead of once per candidate
+    my $cooldownSnap = _buildCooldownSnapshot($client, $state->{selected});
 
     # 1. Fill scheduled unrated ratio slots first
     my %pickedUnratedUrls;
     for my $track (@eligibleUnrated) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
         last if $state->{unratedSlots} <= 0;
-        if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
+        if (_violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
             $st->{cooldown}++;
             next;
         }
@@ -858,6 +888,7 @@ sub _handleMusicIpResponse {
             ($track->artistName || 'Unknown')
         ));
         push @{$state->{selected}}, $track;
+        _appendCooldownSnapshot($cooldownSnap, $track);
         $pickedUnratedUrls{$track->url} = 1;
         $state->{unratedSlots}--;
     }
@@ -874,12 +905,12 @@ sub _handleMusicIpResponse {
     # 2. Fill remaining slots with rated >= minRating tracks (safe fallback if no unrated found)
     for my $track (@eligibleRated) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
-        if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
+        if (_violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
             $st->{cooldown}++;
             next;
         }
 
-        my $rating = _getTrackRating($track);
+        my $rating = _getTrackRating($track, $metaMap);
         $log->info(sprintf(
             'Accepted track "%s" by %s (rating=%s)',
             ($track->title || $track->url),
@@ -887,12 +918,73 @@ sub _handleMusicIpResponse {
             (defined $rating ? $rating : 'unrated')
         ));
         push @{$state->{selected}}, $track;
+        _appendCooldownSnapshot($cooldownSnap, $track);
         if ($state->{unratedSlots} > 0) {
             $state->{unratedSlots}--;
         }
     }
 
+    $state->{elapsedMs} += int(tv_interval($t0) * 1000);
     _fetchMusicIpMix($state);
+}
+
+sub _normalizeArtistKey {
+    my ($name) = @_;
+    return '' unless defined $name && length $name;
+    my $s = lc($name);
+    $s =~ s/^\s+|\s+$//g;
+    $s =~ s/\s+/ /g;
+    if ($s =~ /^the (.+)$/ && length($1) > 0) {
+        $s = $1;
+    }
+    return $s;
+}
+
+sub _refreshTasteCacheForAllProfiles {
+    my $profiles = _getProfiles();
+    my %seen;
+    my $foundAny = 0;
+
+    for my $p (@$profiles) {
+        my $src = $p->{tasteSource} || 'off';
+        next if $src eq 'off';
+        $foundAny = 1;
+        my $range = $p->{tasteRange} || 'year';
+        my $pairKey = "${src}|${range}";
+        next if $seen{$pairKey};
+        $seen{$pairKey} = 1;
+        _refreshTasteCacheIfNeeded($p);
+    }
+
+    if (!$foundAny) {
+        _refreshTasteCacheIfNeeded();
+    }
+}
+
+sub _getTasteCacheCount {
+    my ($profile) = @_;
+    my $source = $profile ? ($profile->{tasteSource} || 'off') : ($prefs->get('tasteSource') || 'off');
+    return 0 if $source eq 'off';
+    my $range = $profile ? ($profile->{tasteRange} || 'year') : ($prefs->get('tasteRange') || 'year');
+    my $count = 0;
+
+    if ($source eq 'listenbrainz' || $source eq 'both') {
+        my $lbUser = $prefs->get('listenbrainzUsername') || '';
+        $lbUser =~ s/^\s+|\s+$//g;
+        if (length $lbUser) {
+            my $map = $cache->get("lb_artists_${lbUser}_${range}_500");
+            $count += scalar(keys %$map) if ref $map eq 'HASH';
+        }
+    }
+    if ($source eq 'lastfm' || $source eq 'both') {
+        my $lfmUser = $prefs->get('lastfmUsername') || '';
+        $lfmUser =~ s/^\s+|\s+$//g;
+        if (length $lfmUser) {
+            my $map = $cache->get("lfm_artists_${lfmUser}_${range}_250");
+            $count += scalar(keys %$map) if ref $map eq 'HASH';
+        }
+    }
+    return $count;
 }
 
 sub _refreshTasteCacheIfNeeded {
@@ -904,21 +996,25 @@ sub _refreshTasteCacheIfNeeded {
     $ttlHours = 1 if $ttlHours < 1;
     my $ttlSec = int($ttlHours * 3600);
     my $range  = $profile ? ($profile->{tasteRange} || 'year') : ($prefs->get('tasteRange') || 'year');
+    my $now    = time();
 
     if ($source eq 'listenbrainz' || $source eq 'both') {
         my $lbUser = $prefs->get('listenbrainzUsername') || '';
         $lbUser =~ s/^\s+|\s+$//g;
         if (length $lbUser) {
-            my $ck = "lb_artists_${lbUser}_${range}";
-            if (!defined $cache->get($ck)) {
+            my $ck = "lb_artists_${lbUser}_${range}_500";
+            my $inFlight = $tasteFetchInFlight{$ck} || 0;
+            if (!defined $cache->get($ck) && ($now - $inFlight) > 60) {
+                $tasteFetchInFlight{$ck} = $now;
                 my $lbRange = $range eq 'month' ? 'this_month' : ($range eq 'all_time' ? 'all_time' : 'this_year');
                 my $url = sprintf(
-                    'https://api.listenbrainz.org/1/stats/user/%s/artists?range=%s&count=100',
+                    'https://api.listenbrainz.org/1/stats/user/%s/artists?range=%s&count=500',
                     uri_escape_utf8($lbUser),
                     uri_escape_utf8($lbRange)
                 );
                 my $http = Slim::Networking::SimpleAsyncHTTP->new(
                     sub {
+                        delete $tasteFetchInFlight{$ck};
                         my $res = shift;
                         my $data = eval { from_json($res->content) };
                         return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{artists} eq 'ARRAY';
@@ -931,16 +1027,20 @@ sub _refreshTasteCacheIfNeeded {
                         for my $a (@{$data->{payload}->{artists}}) {
                             next unless $a->{artist_name};
                             my $norm = int((($a->{listen_count} || 0) / $maxCount) * 100);
-                            $scores{lc($a->{artist_name})} = $norm if $norm > 0;
+                            $norm = 1 if $norm < 1 && ($a->{listen_count} || 0) > 0;
+                            next unless $norm > 0;
+                            my $keyName = _normalizeArtistKey($a->{artist_name});
+                            $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
                         }
                         $cache->set($ck, \%scores, $ttlSec);
-                        $log->info(sprintf('Cached %d ListenBrainz artists for %s', scalar(keys %scores), $lbUser));
+                        $log->info(sprintf('Cached %d ListenBrainz artists for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
                     },
                     sub {
+                        delete $tasteFetchInFlight{$ck};
                         my ($httpErr, $error) = @_;
                         $log->warn("ListenBrainz cache refresh failed: $error");
                     },
-                    { timeout => 5 }
+                    { timeout => 8 }
                 );
                 $http->get($url);
             }
@@ -953,17 +1053,20 @@ sub _refreshTasteCacheIfNeeded {
         $lfmUser =~ s/^\s+|\s+$//g;
         $lfmKey  =~ s/^\s+|\s+$//g;
         if (length $lfmUser && length $lfmKey) {
-            my $ck = "lfm_artists_${lfmUser}_${range}";
-            if (!defined $cache->get($ck)) {
+            my $ck = "lfm_artists_${lfmUser}_${range}_250";
+            my $inFlight = $tasteFetchInFlight{$ck} || 0;
+            if (!defined $cache->get($ck) && ($now - $inFlight) > 60) {
+                $tasteFetchInFlight{$ck} = $now;
                 my $period = $range eq 'month' ? '1month' : ($range eq 'all_time' ? 'overall' : '12month');
                 my $url = sprintf(
-                    'https://ws.audioscrobbler.com/2.0/?method=user.gettopartists&user=%s&api_key=%s&period=%s&limit=100&format=json',
+                    'https://ws.audioscrobbler.com/2.0/?method=user.gettopartists&user=%s&api_key=%s&period=%s&limit=250&format=json',
                     uri_escape_utf8($lfmUser),
                     uri_escape_utf8($lfmKey),
                     uri_escape_utf8($period)
                 );
                 my $http = Slim::Networking::SimpleAsyncHTTP->new(
                     sub {
+                        delete $tasteFetchInFlight{$ck};
                         my $res = shift;
                         my $data = eval { from_json($res->content) };
                         return unless $data && ref $data->{topartists} eq 'HASH' && ref $data->{topartists}->{artist} eq 'ARRAY';
@@ -976,16 +1079,20 @@ sub _refreshTasteCacheIfNeeded {
                         for my $a (@{$data->{topartists}->{artist}}) {
                             next unless $a->{name};
                             my $norm = int((($a->{playcount} || 0) / $maxCount) * 100);
-                            $scores{lc($a->{name})} = $norm if $norm > 0;
+                            $norm = 1 if $norm < 1 && ($a->{playcount} || 0) > 0;
+                            next unless $norm > 0;
+                            my $keyName = _normalizeArtistKey($a->{name});
+                            $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
                         }
                         $cache->set($ck, \%scores, $ttlSec);
-                        $log->info(sprintf('Cached %d Last.fm artists for %s', scalar(keys %scores), $lfmUser));
+                        $log->info(sprintf('Cached %d Last.fm artists for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
                     },
                     sub {
+                        delete $tasteFetchInFlight{$ck};
                         my ($httpErr, $error) = @_;
                         $log->warn("Last.fm cache refresh failed: $error");
                     },
-                    { timeout => 5 }
+                    { timeout => 8 }
                 );
                 $http->get($url);
             }
@@ -1000,7 +1107,9 @@ sub _getArtistTasteScore {
     return 0 if $source eq 'off';
 
     my $range = $profile ? ($profile->{tasteRange} || 'year') : ($prefs->get('tasteRange') || 'year');
-    my $keyName = lc($artistName);
+    my $keyName = _normalizeArtistKey($artistName);
+    my $rawKey  = lc($artistName);
+    $rawKey =~ s/^\s+|\s+$//g;
     my $lbScore = 0;
     my $lfmScore = 0;
 
@@ -1008,8 +1117,10 @@ sub _getArtistTasteScore {
         my $lbUser = $prefs->get('listenbrainzUsername') || '';
         $lbUser =~ s/^\s+|\s+$//g;
         if (length $lbUser) {
-            my $map = $cache->get("lb_artists_${lbUser}_${range}");
-            $lbScore = $map->{$keyName} || 0 if ref $map eq 'HASH';
+            my $map = $cache->get("lb_artists_${lbUser}_${range}_500");
+            if (ref $map eq 'HASH') {
+                $lbScore = $map->{$keyName} || $map->{$rawKey} || 0;
+            }
         }
     }
 
@@ -1017,8 +1128,10 @@ sub _getArtistTasteScore {
         my $lfmUser = $prefs->get('lastfmUsername') || '';
         $lfmUser =~ s/^\s+|\s+$//g;
         if (length $lfmUser) {
-            my $map = $cache->get("lfm_artists_${lfmUser}_${range}");
-            $lfmScore = $map->{$keyName} || 0 if ref $map eq 'HASH';
+            my $map = $cache->get("lfm_artists_${lfmUser}_${range}_250");
+            if (ref $map eq 'HASH') {
+                $lfmScore = $map->{$keyName} || $map->{$rawKey} || 0;
+            }
         }
     }
 
@@ -1097,9 +1210,50 @@ sub _isExcludedTrack {
     return 0;
 }
 
+sub _batchFetchPersistentMeta {
+    my ($urlsRef) = @_;
+    my %meta;
+    return \%meta unless $urlsRef && @$urlsRef;
+
+    my $dbh = eval { Slim::Schema->dbh };
+    return \%meta unless $dbh;
+
+    my $chunkSize = 250;
+    for (my $i = 0; $i < @$urlsRef; $i += $chunkSize) {
+        my $end = $i + $chunkSize - 1;
+        $end = $#$urlsRef if $end > $#$urlsRef;
+        my @slice = @{$urlsRef}[$i .. $end];
+        next unless @slice;
+        my $placeholders = join(',', ('?') x @slice);
+        eval {
+            my $rows = $dbh->selectall_arrayref(
+                "SELECT url, rating, lastPlayed FROM tracks_persistent WHERE url IN ($placeholders)",
+                undef,
+                @slice
+            );
+            if ($rows && ref $rows eq 'ARRAY') {
+                for my $row (@$rows) {
+                    next unless $row && defined $row->[0];
+                    $meta{$row->[0]} = {
+                        rating     => $row->[1],
+                        lastPlayed => $row->[2],
+                    };
+                }
+            }
+        };
+    }
+
+    return \%meta;
+}
+
 sub _getTrackLastPlayed {
-    my ($track) = @_;
+    my ($track, $metaMap) = @_;
     my $url = $track->url;
+
+    if ($metaMap && exists $metaMap->{$url}) {
+        my $lp = $metaMap->{$url}->{lastPlayed};
+        return (defined $lp && $lp > 0) ? $lp : undef;
+    }
 
     # Primary: LMS tracks_persistent (persist.db)
     if (my $persistent = eval { $track->persistent }) {
@@ -1123,27 +1277,33 @@ sub _getTrackLastPlayed {
 }
 
 sub _getTrackRating {
-    my ($track) = @_;
+    my ($track, $metaMap) = @_;
     my $source = $prefs->get('ratingSource') || 'lms_persistent';
     my $url    = $track->url;
 
-    # Primary: LMS tracks_persistent (persist.db)
-    if (my $persistent = eval { $track->persistent }) {
-        my $r = eval { $persistent->rating };
+    if ($metaMap && exists $metaMap->{$url}) {
+        my $r = $metaMap->{$url}->{rating};
         return $r if defined $r && $r > 0;
     }
+    elsif (!$metaMap) {
+        # Primary: LMS tracks_persistent (persist.db)
+        if (my $persistent = eval { $track->persistent }) {
+            my $r = eval { $persistent->rating };
+            return $r if defined $r && $r > 0;
+        }
 
-    # Direct SQL fallback on tracks_persistent
-    my $sqlRating = eval {
-        my $dbh = Slim::Schema->dbh;
-        my ($r) = $dbh->selectrow_array(
-            'SELECT rating FROM tracks_persistent WHERE url = ?',
-            undef,
-            $url
-        );
-        return $r;
-    };
-    return $sqlRating if defined $sqlRating && $sqlRating > 0;
+        # Direct SQL fallback on tracks_persistent
+        my $sqlRating = eval {
+            my $dbh = Slim::Schema->dbh;
+            my ($r) = $dbh->selectrow_array(
+                'SELECT rating FROM tracks_persistent WHERE url = ?',
+                undef,
+                $url
+            );
+            return $r;
+        };
+        return $sqlRating if defined $sqlRating && $sqlRating > 0;
+    }
 
     # Optional RatingsLight fallback
     if ($source eq 'ratings_light' && Slim::Utils::PluginManager->isEnabled('Plugins::RatingsLight::Plugin')) {
@@ -1166,17 +1326,16 @@ sub _getTrackRating {
     return undef;
 }
 
-sub _violatesCooldown {
-    my ($client, $track, $pendingTracks, $profile) = @_;
-    $profile ||= _buildLegacyProfile();
+sub _buildCooldownSnapshot {
+    my ($client, $pendingTracks) = @_;
     my $cid = $client->id;
     my $history = $clientHistory{$cid} || [];
 
     my @combined;
-    my %seenInCombined;
+    my %seen;
     for my $h (@$history) {
         next unless $h && $h->{url};
-        $seenInCombined{$h->{url}} = 1;
+        $seen{$h->{url}} = 1;
         push @combined, $h;
     }
     my $playlist = Slim::Player::Playlist::playList($client) || [];
@@ -1184,24 +1343,51 @@ sub _violatesCooldown {
         my $item = _resolveTrackObject($rawItem);
         next unless $item && $item->can('url');
         my $u = $item->url;
-        next if !$u || $seenInCombined{$u};
-        $seenInCombined{$u} = 1;
+        next if !$u || $seen{$u};
+        $seen{$u} = 1;
         push @combined, {
             url    => $u,
             artist => lc($item->artistName || ''),
             album  => lc($item->albumname  || ''),
         };
     }
-    for my $p (@$pendingTracks) {
-        my $u = $p->url;
-        next if !$u || $seenInCombined{$u};
-        $seenInCombined{$u} = 1;
-        push @combined, {
-            url    => $u,
-            artist => lc($p->artistName || ''),
-            album  => lc($p->albumname  || ''),
-        };
+    if ($pendingTracks) {
+        for my $p (@$pendingTracks) {
+            my $u = $p->url;
+            next if !$u || $seen{$u};
+            $seen{$u} = 1;
+            push @combined, {
+                url    => $u,
+                artist => lc($p->artistName || ''),
+                album  => lc($p->albumname  || ''),
+            };
+        }
     }
+
+    return {
+        combined => \@combined,
+        seen     => \%seen,
+    };
+}
+
+sub _appendCooldownSnapshot {
+    my ($snap, $track) = @_;
+    return unless $snap && $track && $track->can('url');
+    my $u = $track->url;
+    return if !$u || $snap->{seen}->{$u};
+    $snap->{seen}->{$u} = 1;
+    push @{$snap->{combined}}, {
+        url    => $u,
+        artist => lc($track->artistName || ''),
+        album  => lc($track->albumname  || ''),
+    };
+}
+
+sub _violatesCooldown {
+    my ($client, $track, $pendingTracks, $profile, $snap) = @_;
+    $profile ||= _buildLegacyProfile();
+    $snap    ||= _buildCooldownSnapshot($client, $pendingTracks);
+    my $combined = $snap->{combined};
 
     my $trackCd  = $profile->{trackCooldown}  || 0;
     my $artistCd = $profile->{artistCooldown} || 0;
@@ -1212,23 +1398,23 @@ sub _violatesCooldown {
     my $candAlbum  = lc($track->albumname  || '');
 
     if ($trackCd > 0) {
-        my $start = @combined > $trackCd ? @combined - $trackCd : 0;
-        for my $i ($start .. $#combined) {
-            return 1 if $combined[$i]->{url} eq $candUrl;
+        my $start = @$combined > $trackCd ? @$combined - $trackCd : 0;
+        for my $i ($start .. $#$combined) {
+            return 1 if $combined->[$i]->{url} eq $candUrl;
         }
     }
 
     if ($artistCd > 0 && $candArtist) {
-        my $start = @combined > $artistCd ? @combined - $artistCd : 0;
-        for my $i ($start .. $#combined) {
-            return 1 if $combined[$i]->{artist} && $combined[$i]->{artist} eq $candArtist;
+        my $start = @$combined > $artistCd ? @$combined - $artistCd : 0;
+        for my $i ($start .. $#$combined) {
+            return 1 if $combined->[$i]->{artist} && $combined->[$i]->{artist} eq $candArtist;
         }
     }
 
     if ($albumCd > 0 && $candAlbum) {
-        my $start = @combined > $albumCd ? @combined - $albumCd : 0;
-        for my $i ($start .. $#combined) {
-            return 1 if $combined[$i]->{album} && $combined[$i]->{album} eq $candAlbum;
+        my $start = @$combined > $albumCd ? @$combined - $albumCd : 0;
+        for my $i ($start .. $#$combined) {
+            return 1 if $combined->[$i]->{album} && $combined->[$i]->{album} eq $candAlbum;
         }
     }
 
@@ -1265,8 +1451,8 @@ sub _finalizeSelection {
             my $track = $entry->{track};
             my $acoustic = $entry->{acoustic} || 50;
             my $taste = $tasteSource ne 'off' ? _getArtistTasteScore($track->artistName || '', $profile) : 0;
-            # Soft boost only when artist has a taste score, keeping MusicIP order for unknown artists
-            my $score = $taste > 0
+            # Apply the same hybrid weighting across all fallback candidates so taste=0 does not outrank taste>0
+            my $score = $tasteSource ne 'off'
                 ? (((1 - $wBoost) * $acoustic) + ($wBoost * $taste))
                 : $acoustic;
             push @rankedFallback, {
@@ -1279,12 +1465,13 @@ sub _finalizeSelection {
 
         @rankedFallback = sort { $b->{score} <=> $a->{score} } @rankedFallback;
 
+        my $fbCooldownSnap = _buildCooldownSnapshot($client, $state->{selected});
         my %alreadySelected = map { $_->url => 1 } @{$state->{selected}};
         for my $cand (@rankedFallback) {
             last if scalar @{$state->{selected}} >= $state->{wanted};
             my $track = $cand->{track};
             next if $alreadySelected{$track->url};
-            if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
+            if (_violatesCooldown($client, $track, $state->{selected}, $profile, $fbCooldownSnap)) {
                 $st->{cooldown}++;
                 next;
             }
@@ -1297,6 +1484,7 @@ sub _finalizeSelection {
                 $cand->{score}
             ));
             push @{$state->{selected}}, $track;
+            _appendCooldownSnapshot($fbCooldownSnap, $track);
             $alreadySelected{$track->url} = 1;
         }
     }
@@ -1331,6 +1519,8 @@ sub _finalizeSelection {
         my $tasteWeight = $profile->{tasteWeight} || 0;
 
         my $lvUrls = _getLibraryViewTrackUrls($libraryId, 200);
+        my $lvMetaMap = _batchFetchPersistentMeta($lvUrls);
+        my $lvCooldownSnap = _buildCooldownSnapshot($client, $state->{selected});
         my @lvRated;
         my @lvUnrated;
 
@@ -1360,14 +1550,14 @@ sub _finalizeSelection {
             }
 
             if ($repeatDays > 0) {
-                my $lastPlayed = _getTrackLastPlayed($track);
+                my $lastPlayed = _getTrackLastPlayed($track, $lvMetaMap);
                 if (defined $lastPlayed && $lastPlayed > 0 && (time() - $lastPlayed) < ($repeatDays * 86400)) {
                     $st->{repeatDays}++;
                     next;
                 }
             }
 
-            my $rating = _getTrackRating($track);
+            my $rating = _getTrackRating($track, $lvMetaMap);
             if (!defined $rating || $rating <= 0) {
                 if ($unratedMode eq 'allow') {
                     push @lvRated, $track;
@@ -1404,7 +1594,7 @@ sub _finalizeSelection {
         for my $track (@lvRated) {
             last if scalar @{$state->{selected}} >= $state->{wanted};
             next if $alreadySelected{$track->url};
-            if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
+            if (_violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap)) {
                 $st->{cooldown}++;
                 next;
             }
@@ -1415,6 +1605,7 @@ sub _finalizeSelection {
                 $libraryId
             ));
             push @{$state->{selected}}, $track;
+            _appendCooldownSnapshot($lvCooldownSnap, $track);
             $alreadySelected{$track->url} = 1;
         }
 
@@ -1422,7 +1613,7 @@ sub _finalizeSelection {
             for my $track (@lvUnrated) {
                 last if scalar @{$state->{selected}} >= $state->{wanted};
                 next if $alreadySelected{$track->url};
-                if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
+                if (_violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap)) {
                     $st->{cooldown}++;
                     next;
                 }
@@ -1433,14 +1624,26 @@ sub _finalizeSelection {
                     $libraryId
                 ));
                 push @{$state->{selected}}, $track;
+                _appendCooldownSnapshot($lvCooldownSnap, $track);
                 $alreadySelected{$track->url} = 1;
             }
         }
     }
 
+    my $finalTasteSrc = $profile->{tasteSource} || 'off';
+    $log->info(sprintf(
+        'Taste summary: source=%s, range=%s, cached=%d, hits=%d/%d, elapsed=%dms',
+        $finalTasteSrc,
+        ($profile->{tasteRange} || 'year'),
+        ($state->{tasteCached} || 0),
+        ($state->{tasteHits} || 0),
+        ($state->{tasteChecked} || 0),
+        ($state->{elapsedMs} || 0)
+    ));
+
     if (!scalar @{$state->{selected}}) {
         $log->warn(sprintf(
-            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, repeatDays=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, cooldown=%d). LMS may fall back to Song Mix (Nummermix).',
+            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, repeatDays=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, cooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
             $state->{wanted},
             $state->{attempt},
             ($profile->{name} || $profile->{id} || 'default'),
@@ -1459,17 +1662,19 @@ sub _finalizeSelection {
             $st->{unrated},
             $st->{unratedNoSlot},
             $st->{ratingLow},
-            $st->{cooldown}
+            $st->{cooldown},
+            ($state->{elapsedMs} || 0)
         ));
     }
     elsif (scalar @{$state->{selected}} < $state->{wanted}) {
         $log->info(sprintf(
-            'DSTM finished after %d attempt(s) with %d/%d tracks (profile=%s, minRating=%d, no low-rated fallback).',
+            'DSTM finished after %d attempt(s) with %d/%d tracks (profile=%s, minRating=%d, elapsed=%dms, no low-rated fallback).',
             $state->{attempt},
             scalar @{$state->{selected}},
             $state->{wanted},
             ($profile->{name} || $profile->{id} || 'default'),
-            $minRating
+            $minRating,
+            ($state->{elapsedMs} || 0)
         ));
     }
 

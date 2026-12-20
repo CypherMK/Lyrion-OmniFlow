@@ -13,9 +13,10 @@ It uses acoustic **MusicIP** mix logic and filters candidates using a **configur
 - Exclusion rules for genres, artists, folders/path patterns, keywords, and compilation albums (`_isExcludedTrack`)
 - Track duration filter: 90s - 720s (`$track->secs`)
 - Cooldowns for artist (6), album (4), and track (20)
-- Optional taste profile weighting: disabled
+- Optional taste profile weighting: disabled — fetches up to **500** ListenBrainz artists (normalized keys, multi-profile cache warmup, in-flight deduplication) and logs a concise `Taste summary` with hit counts and elapsed time per mix
+- Fast candidate filtering: batches `tracks_persistent` `rating` and `lastPlayed` lookups into a single SQL query per response and builds the cooldown snapshot once per attempt
 - **Library Views (Virtual Libraries)**: restrict DSTM mixes to the entire library, the player's active Library View (`Slim::Music::VirtualLibraries->getLibraryIdForClient`), or a fixed Library View ID via SQL lookup on `library_track`
-- **Multiple Mix Profiles**: define multiple named profiles (default: Default Flow, Focus, Discovery); manage them from tabs at the top of the settings page with a `+` button to add a profile. Each profile registers its own DSTM provider entry so different players can use tailored mixes
+- **Multiple Mix Profiles**: define multiple named profiles (default: Default Flow, Focus, Discovery); manage them from tabs at the top of the settings page with `+` to add and a quick Duplicate button. New profiles inherit global taste defaults and show an inline warning if required account details are missing
 - **Separate General Settings page**: MusicIP server host/port, HTTP timeout, rating source, path mapping, taste cache & accounts, and debug logging live on their own **General Settings** page under **Settings -> Advanced** (also linked directly from the Mix Profiles tab bar)
 - Path mapping between MusicIP (`/mnt/music`) and LMS (`/music`)
 - Retries with additional recent seeds / wider variety (retry_next_seed) without ever queuing lower-rated tracks
@@ -38,8 +39,4 @@ It uses acoustic **MusicIP** mix logic and filters candidates using a **configur
 
 ## Automated Releases (GitHub Actions)
 
-Pushing a version tag (e.g. `git tag v1.0.1 && git push origin v1.0.1`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.0.1.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
-
-### Development & AI Transparency
-This plugin is developed with AI-assisted engineering for architectural consistency, robust Perl state-machine design, comprehensive unit testing, and documentation. All network protocols (HTTP XML/Direct and Telnet), volume sync routines, and safety guards are verified against real Marantz and Denon AVR hardware. Pull requests and feedback in the Lyrion community forum are always welcome! 
-https://forums.lyrion.org/forum/user-forums/3rd-party-software/1847241-announce-omniflow-intelligent-dstm-mix-engine
+Pushing a version tag (e.g. `git tag v1.0.2 && git push origin v1.0.2`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.0.2.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
