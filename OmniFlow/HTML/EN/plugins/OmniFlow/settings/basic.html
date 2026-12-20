@@ -1,162 +1,667 @@
 [% PROCESS settings/header.html %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_HOST" desc="PLUGIN_OMNIFLOW_MUSICIP_HOST" %]
-    <input type="text" class="stdedit" name="pref_musicipHost" id="musicipHost" value="[% prefs.musicipHost | html %]" size="30">
-  [% END %]
+<style type="text/css">
+  .of-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid #cbd5e1;
+    margin: 6px 0 14px 0;
+    padding-bottom: 0;
+  }
+  .of-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  .of-tab {
+    appearance: none;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    color: #334155;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    line-height: 1.3;
+  }
+  .of-tab:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .of-tab-active {
+    background: #ffffff;
+    border-color: #94a3b8;
+    color: #0f172a;
+    margin-bottom: -1px;
+    padding-bottom: 7px;
+  }
+  .of-tab-default {
+    font-weight: 400;
+    font-size: 11px;
+    color: #64748b;
+    margin-left: 4px;
+  }
+  .of-tab-add {
+    background: #ffffff;
+    border: 1px dashed #94a3b8;
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    color: #1d4ed8;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.1;
+    padding: 5px 11px;
+  }
+  .of-tab-add:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+  }
+  .of-general-link {
+    font-size: 12px;
+    font-weight: 600;
+    color: #1d4ed8;
+    text-decoration: none;
+    padding: 6px 2px;
+    white-space: nowrap;
+  }
+  .of-general-link:hover {
+    text-decoration: underline;
+  }
+  .of-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-left: 8px;
+  }
+  .of-default-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #166534;
+    padding: 2px 6px;
+    border: 1px solid #bbf7d0;
+    background: #f0fdf4;
+    border-radius: 3px;
+  }
+  .of-note {
+    font-size: 11px;
+    color: #64748b;
+    margin-left: 6px;
+  }
+</style>
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_PORT" desc="PLUGIN_OMNIFLOW_MUSICIP_PORT" %]
-    <input type="text" class="stdedit" name="pref_musicipPort" id="musicipPort" value="[% prefs.musicipPort | html %]" size="8">
-  [% END %]
+  <input type="hidden" name="pref_defaultProfileId" id="defaultProfileId" value="[% prefs.defaultProfileId | html %]">
+  <textarea name="pref_profilesJson" id="profilesJson" style="display:none;">[% prefs.profilesJson | html %]</textarea>
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_RATING" desc="PLUGIN_OMNIFLOW_MIN_RATING" %]
-    <input type="text" class="stdedit" name="pref_minRating" id="minRating" value="[% prefs.minRating | html %]" size="6">
-    <span>[% "PLUGIN_OMNIFLOW_MIN_RATING_HINT" | string %]</span>
-  [% END %]
+  <div id="ofI18n" style="display:none;"
+    data-add="[% "PLUGIN_OMNIFLOW_PROFILES_ADD" | string | html %]"
+    data-default="[% "PLUGIN_OMNIFLOW_PROFILE_IS_DEFAULT" | string | html %]"
+    data-set-default="[% "PLUGIN_OMNIFLOW_PROFILE_SET_DEFAULT" | string | html %]"
+    data-dup="[% "PLUGIN_OMNIFLOW_PROFILES_DUPLICATE" | string | html %]"
+    data-del="[% "PLUGIN_OMNIFLOW_PROFILES_DELETE" | string | html %]"
+    data-no-min="[% "PLUGIN_OMNIFLOW_MIN_RATING_NONE" | string | html %]">
+  </div>
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_MODE" desc="PLUGIN_OMNIFLOW_UNRATED_MODE" %]
-    <select class="stdedit" name="pref_unratedMode" id="unratedMode">
-      <option value="exclude" [% IF prefs.unratedMode == 'exclude' || !prefs.unratedMode %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_UNRATED_MODE_EXCLUDE" | string %]</option>
-      <option value="ratio" [% IF prefs.unratedMode == 'ratio' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_UNRATED_MODE_RATIO" | string %]</option>
-      <option value="allow" [% IF prefs.unratedMode == 'allow' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_UNRATED_MODE_ALLOW" | string %]</option>
-    </select>
-  [% END %]
+  <div class="of-topbar">
+    <div class="of-tabs" id="ofProfileTabs" role="tablist"></div>
+    <a class="of-general-link" href="general.html" title="[% "PLUGIN_OMNIFLOW_GENERAL_LINK_HINT" | string | html %]">[% "PLUGIN_OMNIFLOW_OPEN_GENERAL" | string %] &rarr;</a>
+  </div>
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" %]
-    <input type="text" class="stdedit" name="pref_unratedRatioCount" id="unratedRatioCount" value="[% prefs.unratedRatioCount | html %]" size="6">
-  [% END %]
+  <div id="ofProfileForm">
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_PROFILE_NAME" desc="PLUGIN_OMNIFLOW_PROFILE_NAME_DESC" %]
+      <input type="text" class="stdedit" id="pf_name" size="26">
+      <span class="of-actions" id="ofProfileActions">
+        <span class="of-default-tag" id="ofDefaultTag" style="display:none;">[% "PLUGIN_OMNIFLOW_PROFILE_IS_DEFAULT" | string %]</span>
+        <button type="button" class="stdclick" id="ofSetDefaultBtn">[% "PLUGIN_OMNIFLOW_PROFILE_SET_DEFAULT" | string %]</button>
+        <button type="button" class="stdclick" id="ofDupProfileBtn">[% "PLUGIN_OMNIFLOW_PROFILES_DUPLICATE" | string %]</button>
+        <button type="button" class="stdclick" id="ofDelProfileBtn">[% "PLUGIN_OMNIFLOW_PROFILES_DELETE" | string %]</button>
+      </span>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" %]
-    <input type="text" class="stdedit" name="pref_unratedRatioInterval" id="unratedRatioInterval" value="[% prefs.unratedRatioInterval | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE" desc="PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE_DESC" %]
+      <select class="stdedit" id="pf_libraryViewMode">
+        <option value="all">[% "PLUGIN_OMNIFLOW_LIBRARY_VIEW_ALL" | string %]</option>
+        <option value="follow_player">[% "PLUGIN_OMNIFLOW_LIBRARY_VIEW_FOLLOW" | string %]</option>
+        <option value="fixed">[% "PLUGIN_OMNIFLOW_LIBRARY_VIEW_FIXED" | string %]</option>
+      </select>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" desc="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" %]
-    <input type="text" class="stdedit" name="pref_trackRepeatDays" id="trackRepeatDays" value="[% prefs.trackRepeatDays | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LIBRARY_VIEW_ID" desc="PLUGIN_OMNIFLOW_LIBRARY_VIEW_ID_DESC" %]
+      [% IF libraryViews && libraryViews.size %]
+        <select class="stdedit" id="pf_libraryViewPicker">
+          <option value="">--</option>
+          [% FOREACH lv = libraryViews %]
+            <option value="[% lv.id | html %]">[% lv.name | html %] ([% lv.id | html %])</option>
+          [% END %]
+        </select>
+      [% END %]
+      <input type="text" class="stdedit" id="pf_libraryViewId" size="32">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" desc="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" %]
-    <input type="text" class="stdedit" name="pref_excludedGenres" id="excludedGenres" value="[% prefs.excludedGenres | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_RATING" desc="PLUGIN_OMNIFLOW_MIN_RATING" %]
+      <select class="stdedit" id="pf_minRating">
+        <option value="0">[% "PLUGIN_OMNIFLOW_MIN_RATING_NONE" | string %]</option>
+        <option value="20">20 (1.0 / 5)</option>
+        <option value="40">40 (2.0 / 5)</option>
+        <option value="50">50 (2.5 / 5)</option>
+        <option value="60">60 (3.0 / 5)</option>
+        <option value="70">70 (3.5 / 5)</option>
+        <option value="80">80 (4.0 / 5)</option>
+        <option value="90">90 (4.5 / 5)</option>
+        <option value="100">100 (5.0 / 5)</option>
+      </select>
+      <span class="of-note">[% "PLUGIN_OMNIFLOW_MIN_RATING_HINT" | string %]</span>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" desc="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" %]
-    <input type="text" class="stdedit" name="pref_excludedArtists" id="excludedArtists" value="[% prefs.excludedArtists | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_MODE" desc="PLUGIN_OMNIFLOW_UNRATED_MODE" %]
+      <select class="stdedit" id="pf_unratedMode">
+        <option value="exclude">[% "PLUGIN_OMNIFLOW_UNRATED_MODE_EXCLUDE" | string %]</option>
+        <option value="ratio">[% "PLUGIN_OMNIFLOW_UNRATED_MODE_RATIO" | string %]</option>
+        <option value="allow">[% "PLUGIN_OMNIFLOW_UNRATED_MODE_ALLOW" | string %]</option>
+      </select>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" desc="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" %]
-    <input type="text" class="stdedit" name="pref_excludedPathPatterns" id="excludedPathPatterns" value="[% prefs.excludedPathPatterns | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" %]
+      <input type="text" class="stdedit" id="pf_unratedRatioCount" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" desc="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" %]
-    <input type="text" class="stdedit" name="pref_excludedTitleKeywords" id="excludedTitleKeywords" value="[% prefs.excludedTitleKeywords | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" %]
+      <input type="text" class="stdedit" id="pf_unratedRatioInterval" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" desc="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" %]
-    <input type="checkbox" name="pref_excludeCompilations" id="excludeCompilations" value="1" [% IF prefs.excludeCompilations %]checked="checked"[% END %]>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" desc="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" %]
+      <input type="text" class="stdedit" id="pf_trackRepeatDays" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" %]
-    <input type="text" class="stdedit" name="pref_minDurationSec" id="minDurationSec" value="[% prefs.minDurationSec | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" desc="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" %]
+      <input type="text" class="stdedit" id="pf_excludedGenres" size="40">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" %]
-    <input type="text" class="stdedit" name="pref_maxDurationSec" id="maxDurationSec" value="[% prefs.maxDurationSec | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" desc="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" %]
+      <input type="text" class="stdedit" id="pf_excludedArtists" size="40">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_SOURCE" desc="PLUGIN_OMNIFLOW_RATING_SOURCE" %]
-    <select class="stdedit" name="pref_ratingSource" id="ratingSource">
-      <option value="lms_persistent" [% IF prefs.ratingSource == 'lms_persistent' %]selected="selected"[% END %]>LMS tracks_persistent</option>
-      <option value="ratings_light" [% IF prefs.ratingSource == 'ratings_light' %]selected="selected"[% END %]>RatingsLight fallback</option>
-      <option value="trackstat" [% IF prefs.ratingSource == 'trackstat' %]selected="selected"[% END %]>TrackStat fallback</option>
-    </select>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" desc="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" %]
+      <input type="text" class="stdedit" id="pf_excludedPathPatterns" size="40">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SIZE" desc="PLUGIN_OMNIFLOW_MIX_SIZE" %]
-    <input type="text" class="stdedit" name="pref_mixSize" id="mixSize" value="[% prefs.mixSize | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" desc="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" %]
+      <input type="text" class="stdedit" id="pf_excludedTitleKeywords" size="40">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" desc="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" %]
-    <input type="text" class="stdedit" name="pref_tracksToAdd" id="tracksToAdd" value="[% prefs.tracksToAdd | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" desc="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" %]
+      <input type="checkbox" id="pf_excludeCompilations" value="1">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_STYLE" desc="PLUGIN_OMNIFLOW_STYLE" %]
-    <input type="text" class="stdedit" name="pref_style" id="style" value="[% prefs.style | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" %]
+      <input type="text" class="stdedit" id="pf_minDurationSec" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_VARIETY" desc="PLUGIN_OMNIFLOW_VARIETY" %]
-    <input type="text" class="stdedit" name="pref_variety" id="variety" value="[% prefs.variety | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" %]
+      <input type="text" class="stdedit" id="pf_maxDurationSec" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_GENRE" desc="PLUGIN_OMNIFLOW_MIX_GENRE" %]
-    <input type="checkbox" name="pref_mixGenre" id="mixGenre" value="1" [% IF prefs.mixGenre %]checked="checked"[% END %]>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SIZE" desc="PLUGIN_OMNIFLOW_MIX_SIZE" %]
+      <input type="text" class="stdedit" id="pf_mixSize" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_SIZE" desc="PLUGIN_OMNIFLOW_REJECT_SIZE" %]
-    <input type="text" class="stdedit" name="pref_rejectSize" id="rejectSize" value="[% prefs.rejectSize | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" desc="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" %]
+      <input type="text" class="stdedit" id="pf_tracksToAdd" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_TYPE" desc="PLUGIN_OMNIFLOW_REJECT_TYPE" %]
-    <select class="stdedit" name="pref_rejectType" id="rejectType">
-      <option value="artist" [% IF prefs.rejectType == 'artist' %]selected="selected"[% END %]>artist</option>
-      <option value="album" [% IF prefs.rejectType == 'album' %]selected="selected"[% END %]>album</option>
-      <option value="song" [% IF prefs.rejectType == 'song' %]selected="selected"[% END %]>song</option>
-    </select>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_STYLE" desc="PLUGIN_OMNIFLOW_STYLE" %]
+      <input type="text" class="stdedit" id="pf_style" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" desc="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" %]
-    <input type="text" class="stdedit" name="pref_artistCooldown" id="artistCooldown" value="[% prefs.artistCooldown | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_VARIETY" desc="PLUGIN_OMNIFLOW_VARIETY" %]
+      <input type="text" class="stdedit" id="pf_variety" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" desc="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" %]
-    <input type="text" class="stdedit" name="pref_albumCooldown" id="albumCooldown" value="[% prefs.albumCooldown | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_GENRE" desc="PLUGIN_OMNIFLOW_MIX_GENRE" %]
+      <input type="checkbox" id="pf_mixGenre" value="1">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" desc="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" %]
-    <input type="text" class="stdedit" name="pref_trackCooldown" id="trackCooldown" value="[% prefs.trackCooldown | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_SIZE" desc="PLUGIN_OMNIFLOW_REJECT_SIZE" %]
+      <input type="text" class="stdedit" id="pf_rejectSize" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_PREFIX" desc="PLUGIN_OMNIFLOW_MUSICIP_PREFIX_DESC" %]
-    <input type="text" class="stdedit" name="pref_musicipPathPrefix" id="musicipPathPrefix" value="[% prefs.musicipPathPrefix | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_TYPE" desc="PLUGIN_OMNIFLOW_REJECT_TYPE" %]
+      <select class="stdedit" id="pf_rejectType">
+        <option value="artist">artist</option>
+        <option value="album">album</option>
+        <option value="song">song</option>
+      </select>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LMS_PREFIX" desc="PLUGIN_OMNIFLOW_LMS_PREFIX_DESC" %]
-    <input type="text" class="stdedit" name="pref_lmsPathPrefix" id="lmsPathPrefix" value="[% prefs.lmsPathPrefix | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" desc="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" %]
+      <input type="text" class="stdedit" id="pf_artistCooldown" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_SOURCE" desc="PLUGIN_OMNIFLOW_TASTE_SOURCE" %]
-    <select class="stdedit" name="pref_tasteSource" id="tasteSource">
-      <option value="off" [% IF prefs.tasteSource == 'off' || !prefs.tasteSource %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_OFF" | string %]</option>
-      <option value="listenbrainz" [% IF prefs.tasteSource == 'listenbrainz' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_LB" | string %]</option>
-      <option value="lastfm" [% IF prefs.tasteSource == 'lastfm' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_LFM" | string %]</option>
-      <option value="both" [% IF prefs.tasteSource == 'both' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_BOTH" | string %]</option>
-    </select>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" desc="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" %]
+      <input type="text" class="stdedit" id="pf_albumCooldown" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_WEIGHT" desc="PLUGIN_OMNIFLOW_TASTE_WEIGHT_DESC" %]
-    <input type="text" class="stdedit" name="pref_tasteWeight" id="tasteWeight" value="[% prefs.tasteWeight | html %]" size="6">
-    <span>[% "PLUGIN_OMNIFLOW_TASTE_WEIGHT_HINT" | string %]</span>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" desc="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" %]
+      <input type="text" class="stdedit" id="pf_trackCooldown" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_RANGE" desc="PLUGIN_OMNIFLOW_TASTE_RANGE" %]
-    <select class="stdedit" name="pref_tasteRange" id="tasteRange">
-      <option value="month" [% IF prefs.tasteRange == 'month' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_RANGE_MONTH" | string %]</option>
-      <option value="year" [% IF prefs.tasteRange == 'year' || !prefs.tasteRange %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_RANGE_YEAR" | string %]</option>
-      <option value="all_time" [% IF prefs.tasteRange == 'all_time' %]selected="selected"[% END %]>[% "PLUGIN_OMNIFLOW_TASTE_RANGE_ALL" | string %]</option>
-    </select>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_RETRIES" desc="PLUGIN_OMNIFLOW_MAX_RETRIES" %]
+      <input type="text" class="stdedit" id="pf_maxRetries" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS" desc="PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS" %]
-    <input type="text" class="stdedit" name="pref_tasteCacheHours" id="tasteCacheHours" value="[% prefs.tasteCacheHours | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR" desc="PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR" %]
+      <select class="stdedit" id="pf_fallbackBehavior">
+        <option value="retry_next_seed">[% "PLUGIN_OMNIFLOW_FALLBACK_RETRY_SEED" | string %]</option>
+        <option value="widen_variety">[% "PLUGIN_OMNIFLOW_FALLBACK_WIDEN" | string %]</option>
+        <option value="stop_strict">[% "PLUGIN_OMNIFLOW_FALLBACK_STOP" | string %]</option>
+      </select>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LB_USERNAME" desc="PLUGIN_OMNIFLOW_LB_USERNAME" %]
-    <input type="text" class="stdedit" name="pref_listenbrainzUsername" id="listenbrainzUsername" value="[% prefs.listenbrainzUsername | html %]" size="30">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_SOURCE" desc="PLUGIN_OMNIFLOW_TASTE_SOURCE" %]
+      <select class="stdedit" id="pf_tasteSource">
+        <option value="off">[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_OFF" | string %]</option>
+        <option value="listenbrainz">[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_LB" | string %]</option>
+        <option value="lastfm">[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_LFM" | string %]</option>
+        <option value="both">[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_BOTH" | string %]</option>
+      </select>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_USERNAME" desc="PLUGIN_OMNIFLOW_LFM_USERNAME" %]
-    <input type="text" class="stdedit" name="pref_lastfmUsername" id="lastfmUsername" value="[% prefs.lastfmUsername | html %]" size="30">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_WEIGHT" desc="PLUGIN_OMNIFLOW_TASTE_WEIGHT_DESC" %]
+      <input type="text" class="stdedit" id="pf_tasteWeight" size="6">
+      <span class="of-note">[% "PLUGIN_OMNIFLOW_TASTE_WEIGHT_HINT" | string %]</span>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_API_KEY" desc="PLUGIN_OMNIFLOW_LFM_API_KEY" %]
-    <input type="password" class="stdedit" name="pref_lastfmApiKey" id="lastfmApiKey" value="[% prefs.lastfmApiKey | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_RANGE" desc="PLUGIN_OMNIFLOW_TASTE_RANGE" %]
+      <select class="stdedit" id="pf_tasteRange">
+        <option value="month">[% "PLUGIN_OMNIFLOW_TASTE_RANGE_MONTH" | string %]</option>
+        <option value="year">[% "PLUGIN_OMNIFLOW_TASTE_RANGE_YEAR" | string %]</option>
+        <option value="all_time">[% "PLUGIN_OMNIFLOW_TASTE_RANGE_ALL" | string %]</option>
+      </select>
+    [% END %]
+  </div>
+
+  <script type="text/javascript">
+  (function () {
+    var field = document.getElementById('profilesJson');
+    var defField = document.getElementById('defaultProfileId');
+    var tabBar = document.getElementById('ofProfileTabs');
+    var i18nEl = document.getElementById('ofI18n');
+    if (!field || !tabBar) return;
+
+    var i18n = {
+      add: (i18nEl && i18nEl.getAttribute('data-add')) || 'Add profile',
+      def: (i18nEl && i18nEl.getAttribute('data-default')) || 'Default',
+      noMin: (i18nEl && i18nEl.getAttribute('data-no-min')) || '0 (no minimum)'
+    };
+
+    var defaults = {
+      id: 'default',
+      name: 'Default Flow',
+      minRating: 60,
+      unratedMode: 'exclude',
+      unratedRatioCount: 1,
+      unratedRatioInterval: 10,
+      trackRepeatDays: 7,
+      excludedGenres: '',
+      excludedArtists: '',
+      excludedPathPatterns: '',
+      excludedTitleKeywords: '',
+      excludeCompilations: false,
+      minDurationSec: 0,
+      maxDurationSec: 0,
+      mixSize: 50,
+      tracksToAdd: 2,
+      style: 140,
+      variety: 3,
+      mixGenre: false,
+      rejectSize: 12,
+      rejectType: 'artist',
+      artistCooldown: 6,
+      albumCooldown: 4,
+      trackCooldown: 20,
+      maxRetries: 3,
+      fallbackBehavior: 'retry_next_seed',
+      tasteSource: 'off',
+      tasteWeight: 25,
+      tasteRange: 'year',
+      libraryViewMode: 'all',
+      libraryViewId: ''
+    };
+
+    function clone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function slugify(s) {
+      return String(s || 'profile').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'profile';
+    }
+
+    function uniqueId(base, existing) {
+      var slug = slugify(base);
+      var id = slug;
+      var n = 2;
+      while (existing[id]) {
+        id = slug + '_' + n;
+        n++;
+      }
+      return id;
+    }
+
+    var profiles = [];
+    try {
+      var parsed = JSON.parse(field.value || '[]');
+      if (Array.isArray(parsed)) profiles = parsed;
+    } catch (e) {
+      profiles = [];
+    }
+    if (!profiles.length) {
+      profiles = [clone(defaults)];
+    }
+
+    profiles = profiles.map(function (p, i) {
+      var merged = clone(defaults);
+      if (p && typeof p === 'object') {
+        for (var k in p) {
+          if (Object.prototype.hasOwnProperty.call(p, k)) merged[k] = p[k];
+        }
+      }
+      merged.id = merged.id ? slugify(merged.id) : 'profile_' + (i + 1);
+      merged.name = merged.name || merged.id;
+      return merged;
+    });
+
+    if (defField && (!defField.value || !profiles.some(function (p) { return p.id === defField.value; }))) {
+      defField.value = profiles[0].id;
+    }
+
+    var activeId = (defField && defField.value) || profiles[0].id;
+    try {
+      var remembered = sessionStorage.getItem('of_active_profile_OmniFlow');
+      if (remembered && profiles.some(function (p) { return p.id === remembered; })) {
+        activeId = remembered;
+      }
+    } catch (e) {}
+
+    var numericFields = [
+      ['minRating', 60, 0, 100],
+      ['unratedRatioCount', 1, 1, 100],
+      ['unratedRatioInterval', 10, 1, 100],
+      ['trackRepeatDays', 0, 0, 365],
+      ['minDurationSec', 0, 0, 3600],
+      ['maxDurationSec', 0, 0, 7200],
+      ['mixSize', 50, 1, 200],
+      ['tracksToAdd', 2, 1, 20],
+      ['style', 140, 0, 200],
+      ['variety', 3, 0, 9],
+      ['rejectSize', 12, 0, 50],
+      ['artistCooldown', 0, 0, 100],
+      ['albumCooldown', 0, 0, 100],
+      ['trackCooldown', 0, 0, 200],
+      ['maxRetries', 3, 1, 8],
+      ['tasteWeight', 25, 0, 100]
+    ];
+
+    var stringFields = [
+      'name',
+      'libraryViewMode',
+      'libraryViewId',
+      'unratedMode',
+      'excludedGenres',
+      'excludedArtists',
+      'excludedPathPatterns',
+      'excludedTitleKeywords',
+      'rejectType',
+      'fallbackBehavior',
+      'tasteSource',
+      'tasteRange'
+    ];
+
+    var boolFields = ['excludeCompilations', 'mixGenre'];
+
+    function getActiveIndex() {
+      for (var i = 0; i < profiles.length; i++) {
+        if (profiles[i].id === activeId) return i;
+      }
+      return 0;
+    }
+
+    function getActive() {
+      return profiles[getActiveIndex()];
+    }
+
+    function syncHidden() {
+      field.value = JSON.stringify(profiles);
+      try {
+        sessionStorage.setItem('of_active_profile_OmniFlow', activeId);
+      } catch (e) {}
+    }
+
+    function ensureMinRatingOption(val) {
+      var sel = document.getElementById('pf_minRating');
+      if (!sel) return;
+      var target = String(val);
+      for (var i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === target) {
+          sel.value = target;
+          return;
+        }
+      }
+      var opt = document.createElement('option');
+      opt.value = target;
+      opt.text = target === '0' ? i18n.noMin : target + ' (' + (Number(target) / 20).toFixed(1) + ' / 5)';
+      sel.appendChild(opt);
+      sel.value = target;
+    }
+
+    function loadActiveIntoForm() {
+      var p = getActive();
+      if (!p) return;
+
+      stringFields.forEach(function (key) {
+        var el = document.getElementById('pf_' + key);
+        if (el) el.value = p[key] != null ? String(p[key]) : '';
+      });
+
+      numericFields.forEach(function (spec) {
+        var key = spec[0];
+        var fallback = spec[1];
+        var val = p[key] != null ? p[key] : fallback;
+        if (key === 'minRating') {
+          ensureMinRatingOption(val);
+        } else {
+          var el = document.getElementById('pf_' + key);
+          if (el) el.value = String(val);
+        }
+      });
+
+      boolFields.forEach(function (key) {
+        var el = document.getElementById('pf_' + key);
+        if (el) el.checked = !!p[key];
+      });
+
+      var picker = document.getElementById('pf_libraryViewPicker');
+      if (picker) {
+        var found = false;
+        for (var i = 0; i < picker.options.length; i++) {
+          if (picker.options[i].value === (p.libraryViewId || '')) {
+            picker.value = picker.options[i].value;
+            found = true;
+            break;
+          }
+        }
+        if (!found) picker.value = '';
+      }
+
+      var isDef = defField && defField.value === p.id;
+      var defTag = document.getElementById('ofDefaultTag');
+      var setDefBtn = document.getElementById('ofSetDefaultBtn');
+      var delBtn = document.getElementById('ofDelProfileBtn');
+      if (defTag) defTag.style.display = isDef ? 'inline-block' : 'none';
+      if (setDefBtn) setDefBtn.style.display = isDef ? 'none' : 'inline-block';
+      if (delBtn) delBtn.style.display = profiles.length > 1 ? 'inline-block' : 'none';
+    }
+
+    function readFormIntoActive() {
+      var p = getActive();
+      if (!p) return;
+
+      stringFields.forEach(function (key) {
+        var el = document.getElementById('pf_' + key);
+        if (el) p[key] = el.value;
+      });
+      if (!String(p.name || '').trim()) p.name = p.id;
+
+      numericFields.forEach(function (spec) {
+        var key = spec[0];
+        var fallback = spec[1];
+        var min = spec[2];
+        var max = spec[3];
+        var el = document.getElementById('pf_' + key);
+        if (!el) return;
+        var v = parseInt(el.value, 10);
+        p[key] = isNaN(v) ? fallback : Math.max(min, Math.min(max, v));
+      });
+
+      boolFields.forEach(function (key) {
+        var el = document.getElementById('pf_' + key);
+        if (el) p[key] = !!el.checked;
+      });
+
+      syncHidden();
+    }
+
+    function renderTabs() {
+      tabBar.innerHTML = '';
+      profiles.forEach(function (p) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'tab');
+        var isActive = p.id === activeId;
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.className = 'of-tab' + (isActive ? ' of-tab-active' : '');
+        btn.appendChild(document.createTextNode(p.name || p.id));
+        if (defField && defField.value === p.id) {
+          var badge = document.createElement('span');
+          badge.className = 'of-tab-default';
+          badge.textContent = '(' + i18n.def + ')';
+          btn.appendChild(badge);
+        }
+        btn.onclick = function () {
+          readFormIntoActive();
+          activeId = p.id;
+          syncHidden();
+          renderTabs();
+          loadActiveIntoForm();
+        };
+        tabBar.appendChild(btn);
+      });
+
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.id = 'addProfileTabBtn';
+      addBtn.className = 'of-tab-add';
+      addBtn.title = i18n.add;
+      addBtn.setAttribute('aria-label', i18n.add);
+      addBtn.textContent = '+';
+      addBtn.onclick = function () {
+        readFormIntoActive();
+        var map = {};
+        profiles.forEach(function (item) { map[item.id] = true; });
+        var num = profiles.length + 1;
+        var next = clone(defaults);
+        next.name = 'Profile ' + num;
+        next.id = uniqueId('profile_' + num, map);
+        profiles.push(next);
+        activeId = next.id;
+        syncHidden();
+        renderTabs();
+        loadActiveIntoForm();
+        var nameInput = document.getElementById('pf_name');
+        if (nameInput) nameInput.focus();
+      };
+      tabBar.appendChild(addBtn);
+    }
+
+    var formContainer = document.getElementById('ofProfileForm');
+    if (formContainer) {
+      formContainer.addEventListener('change', function (e) {
+        if (e.target && e.target.id === 'pf_libraryViewPicker') {
+          var idInput = document.getElementById('pf_libraryViewId');
+          if (idInput && e.target.value) idInput.value = e.target.value;
+        }
+        readFormIntoActive();
+        if (e.target && e.target.id === 'pf_name') renderTabs();
+      });
+      formContainer.addEventListener('input', function (e) {
+        readFormIntoActive();
+        if (e.target && e.target.id === 'pf_name') renderTabs();
+      });
+    }
+
+    var setDefBtn = document.getElementById('ofSetDefaultBtn');
+    if (setDefBtn) {
+      setDefBtn.onclick = function () {
+        readFormIntoActive();
+        if (defField) defField.value = activeId;
+        syncHidden();
+        renderTabs();
+        loadActiveIntoForm();
+      };
+    }
+
+    var dupBtn = document.getElementById('ofDupProfileBtn');
+    if (dupBtn) {
+      dupBtn.onclick = function () {
+        readFormIntoActive();
+        var p = getActive();
+        var map = {};
+        profiles.forEach(function (item) { map[item.id] = true; });
+        var copy = clone(p);
+        copy.name = (p.name || 'Profile') + ' Copy';
+        copy.id = uniqueId(copy.name, map);
+        profiles.push(copy);
+        activeId = copy.id;
+        syncHidden();
+        renderTabs();
+        loadActiveIntoForm();
+      };
+    }
+
+    var delBtn = document.getElementById('ofDelProfileBtn');
+    if (delBtn) {
+      delBtn.onclick = function () {
+        if (profiles.length <= 1) return;
+        var idx = getActiveIndex();
+        var removed = profiles.splice(idx, 1)[0];
+        activeId = profiles[Math.max(0, idx - 1)].id;
+        if (defField && removed && defField.value === removed.id) {
+          defField.value = profiles[0].id;
+        }
+        syncHidden();
+        renderTabs();
+        loadActiveIntoForm();
+      };
+    }
+
+    var parentForm = field.form;
+    if (parentForm) {
+      parentForm.addEventListener('submit', function () {
+        readFormIntoActive();
+      });
+    }
+
+    syncHidden();
+    renderTabs();
+    loadActiveIntoForm();
+  })();
+  </script>
 
 [% PROCESS settings/footer.html %]

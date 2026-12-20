@@ -20,46 +20,52 @@ sub prefs {
     return (
         $prefs,
         qw(
-            musicipHost
-            musicipPort
-            httpTimeoutSec
-            minRating
-            unratedMode
-            unratedRatioCount
-            unratedRatioInterval
-            trackRepeatDays
-            excludedGenres
-            excludedArtists
-            excludedPathPatterns
-            excludedTitleKeywords
-            excludeCompilations
-            minDurationSec
-            maxDurationSec
-            ratingSource
-            mixSize
-            tracksToAdd
-            style
-            variety
-            mixGenre
-            rejectSize
-            rejectType
-            artistCooldown
-            albumCooldown
-            trackCooldown
-            maxRetries
-            fallbackBehavior
-            musicipPathPrefix
-            lmsPathPrefix
-            debugLogging
-            tasteSource
-            tasteWeight
-            tasteCacheHours
-            tasteRange
-            listenbrainzUsername
-            lastfmUsername
-            lastfmApiKey
+            defaultProfileId
+            profilesJson
         )
     );
+}
+
+sub handler {
+    my ($class, $client, $params) = @_;
+
+    my @views;
+    my $libs = eval {
+        require Slim::Music::VirtualLibraries;
+        return Slim::Music::VirtualLibraries->getLibraries();
+    };
+    if ($libs && ref $libs eq 'HASH') {
+        for my $id (sort { lc($libs->{$a}->{name} || $a) cmp lc($libs->{$b}->{name} || $b) } keys %$libs) {
+            push @views, {
+                id   => $id,
+                name => $libs->{$id}->{name} || $id,
+            };
+        }
+    }
+    $params->{libraryViews} = \@views;
+
+    # Ensure profilesJson always holds a valid JSON array before rendering basic.html
+    my $existing = $prefs->get('profilesJson');
+    if (!defined $existing || $existing !~ /^\s*\[/) {
+        my $fallback = eval {
+            require Plugins::OmniFlow::Plugin;
+            return Plugins::OmniFlow::Plugin::getProfilesJsonForSettings();
+        };
+        if (defined $fallback && length $fallback) {
+            $prefs->set('profilesJson', $fallback);
+        }
+    }
+
+    my $result = $class->SUPER::handler($client, $params);
+
+    if ($params->{saveSettings}) {
+        eval {
+            require Plugins::OmniFlow::Plugin;
+            Plugins::OmniFlow::Plugin::onSettingsSaved();
+        };
+    }
+
+    return $result;
 }
 
 1;

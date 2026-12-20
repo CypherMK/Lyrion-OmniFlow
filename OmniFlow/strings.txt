@@ -413,3 +413,243 @@ PLUGIN_OMNIFLOW_LFM_API_KEY
 	FR	Clé API Last.fm (requise pour Last.fm)
 	ES	Clave API de Last.fm (obligatoria para Last.fm)
 	IT	Chiave API Last.fm (richiesta per Last.fm)
+
+PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE
+	EN	Restrict mixes to Library View
+	NL	Mixen beperken tot bibliotheekweergave
+	DE	Mixe auf Bibliotheksansicht beschränken
+	FR	Limiter les mix à une vue de bibliothèque
+	ES	Restringir mezclas a una vista de biblioteca
+	IT	Limita i mix a una vista libreria
+
+PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE_DESC
+	EN	Limit DSTM candidates using LMS Virtual Libraries (entire library, the player's active Library View, or a fixed Library View ID).
+	NL	Beperk DSTM-kandidaten via LMS Virtual Libraries (volledige bibliotheek, actieve weergave van de speler of een vaste bibliotheekweergave-ID).
+	DE	Begrenzt DSTM-Kandidaten über LMS Virtual Libraries (gesamte Bibliothek, aktive Ansicht des Players oder feste Bibliotheksansicht-ID).
+	FR	Limite les candidats DSTM via LMS Virtual Libraries (toute la bibliothèque, vue active du lecteur ou ID fixe).
+	ES	Limita los candidatos DSTM mediante LMS Virtual Libraries (toda la biblioteca, vista activa del reproductor o ID fijo).
+	IT	Limita i candidati DSTM tramite LMS Virtual Libraries (intera libreria, vista attiva del lettore o ID fisso).
+
+PLUGIN_OMNIFLOW_LIBRARY_VIEW_ALL
+	EN	Entire library (no restriction)
+	NL	Volledige bibliotheek (geen beperking)
+	DE	Gesamte Bibliothek (keine Einschränkung)
+	FR	Toute la bibliothèque (aucune restriction)
+	ES	Toda la biblioteca (sin restricción)
+	IT	Intera libreria (nessuna restrizione)
+
+PLUGIN_OMNIFLOW_LIBRARY_VIEW_FOLLOW
+	EN	Follow player's active Library View
+	NL	Actieve bibliotheekweergave van speler volgen
+	DE	Aktiver Bibliotheksansicht des Players folgen
+	FR	Suivre la vue de bibliothèque active du lecteur
+	ES	Seguir la vista de biblioteca activa del reproductor
+	IT	Segui la vista libreria attiva del lettore
+
+PLUGIN_OMNIFLOW_LIBRARY_VIEW_FIXED
+	EN	Fixed Library View
+	NL	Vaste bibliotheekweergave
+	DE	Feste Bibliotheksansicht
+	FR	Vue de bibliothèque fixe
+	ES	Vista de biblioteca fija
+	IT	Vista libreria fissa
+
+PLUGIN_OMNIFLOW_LIBRARY_VIEW_ID
+	EN	Fixed Library View ID
+	NL	ID vaste bibliotheekweergave
+	DE	ID der festen Bibliotheksansicht
+	FR	ID de la vue de bibliothèque fixe
+	ES	ID de la vista de biblioteca fija
+	IT	ID vista libreria fissa
+
+PLUGIN_OMNIFLOW_LIBRARY_VIEW_ID_DESC
+	EN	Select a detected LMS Virtual Library or enter its library_id when Fixed Library View is chosen.
+	NL	Kies een gedetecteerde LMS Virtual Library of vul de library_id in bij Vaste bibliotheekweergave.
+	DE	Wählen Sie eine erkannte LMS Virtual Library oder geben Sie die library_id für die feste Ansicht ein.
+	FR	Sélectionnez une vue virtuelle LMS détectée ou saisissez son library_id si la vue fixe est choisie.
+	ES	Seleccione una vista virtual de LMS detectada o introduzca su library_id si elige vista fija.
+	IT	Seleziona una libreria virtuale LMS rilevata o inserisci il suo library_id per la vista fissa.
+
+PLUGIN_OMNIFLOW_DEFAULT_PROFILE
+	EN	Default mix profile
+	NL	Standaard mixprofiel
+	DE	Standard-Mixprofil
+	FR	Profil de mix par défaut
+	ES	Perfil de mezcla predeterminado
+	IT	Profilo mix predefinito
+
+PLUGIN_OMNIFLOW_PROFILES
+	EN	Mix profiles
+	NL	Mixprofielen
+	DE	Mixprofile
+	FR	Profils de mix
+	ES	Perfiles de mezcla
+	IT	Profili mix
+
+PLUGIN_OMNIFLOW_PROFILES_DESC
+	EN	Each profile registers its own Don't Stop The Music provider entry so every player can pick a tailored mix profile.
+	NL	Elk profiel registreert een eigen Don't Stop The Music-keuze zodat elke speler een eigen mixprofiel kan gebruiken.
+	DE	Jedes Profil registriert einen eigenen Don't Stop The Music-Eintrag für individuelle Mixe pro Player.
+	FR	Chaque profil enregistre sa propre entrée Don't Stop The Music afin que chaque lecteur choisisse son style de mix.
+	ES	Cada perfil registra su propia entrada en Don't Stop The Music para elegir un estilo distinto por reproductor.
+	IT	Ogni profilo registra una propria voce Don't Stop The Music così ogni lettore può scegliere il proprio stile.
+
+PLUGIN_OMNIFLOW_PROFILES_ADD
+	EN	Add profile
+	NL	Profiel toevoegen
+	DE	Profil hinzufügen
+	FR	Ajouter un profil
+	ES	Añadir perfil
+	IT	Aggiungi profilo
+
+PLUGIN_OMNIFLOW_PROFILES_DUPLICATE
+	EN	Duplicate
+	NL	Dupliceren
+	DE	Duplizieren
+	FR	Dupliquer
+	ES	Duplicar
+	IT	Duplica
+
+PLUGIN_OMNIFLOW_PROFILES_DELETE
+	EN	Delete
+	NL	Verwijderen
+	DE	Löschen
+	FR	Supprimer
+	ES	Eliminar
+	IT	Elimina
+
+PLUGIN_OMNIFLOW_PROFILE_NAME
+	EN	Profile name
+	NL	Profielnaam
+	DE	Profilname
+	FR	Nom du profil
+	ES	Nombre del perfil
+	IT	Nome del profilo
+
+PLUGIN_OMNIFLOW_PROFILE_NAME_DESC
+	EN	Name shown on the profile tab and in the Don't Stop The Music menu.
+	NL	Naam op het profieltabblad en in het Don't Stop The Music-menu.
+	DE	Name auf dem Profil-Tab und im Don't Stop The Music-Menü.
+	FR	Nom affiché sur l'onglet du profil et dans le menu Don't Stop The Music.
+	ES	Nombre mostrado en la pestaña del perfil y en el menú Don't Stop The Music.
+	IT	Nome mostrato nella scheda del profilo e nel menu Don't Stop The Music.
+
+PLUGIN_OMNIFLOW_PROFILE_SET_DEFAULT
+	EN	Set as default
+	NL	Als standaard instellen
+	DE	Als Standard festlegen
+	FR	Définir par défaut
+	ES	Establecer como predeterminado
+	IT	Imposta come predefinito
+
+PLUGIN_OMNIFLOW_PROFILE_IS_DEFAULT
+	EN	Default
+	NL	Standaard
+	DE	Standard
+	FR	Par défaut
+	ES	Predeterminado
+	IT	Predefinito
+
+PLUGIN_OMNIFLOW_MIN_RATING_NONE
+	EN	0 (no minimum)
+	NL	0 (geen minimum)
+	DE	0 (kein Minimum)
+	FR	0 (aucun minimum)
+	ES	0 (sin mínimo)
+	IT	0 (nessun minimo)
+
+PLUGIN_OMNIFLOW_GENERAL_SETTINGS
+	EN	OmniFlow - General Settings
+	NL	OmniFlow - Algemene instellingen
+	DE	OmniFlow - Allgemeine Einstellungen
+	FR	OmniFlow - Paramètres généraux
+	ES	OmniFlow - Ajustes generales
+	IT	OmniFlow - Impostazioni generali
+
+PLUGIN_OMNIFLOW_OPEN_GENERAL
+	EN	General settings
+	NL	Algemene instellingen
+	DE	Allgemeine Einstellungen
+	FR	Paramètres généraux
+	ES	Ajustes generales
+	IT	Impostazioni generali
+
+PLUGIN_OMNIFLOW_GENERAL_LINK_HINT
+	EN	MusicIP server, rating source, path mapping, taste accounts and logging
+	NL	MusicIP-server, ratingbron, padvertaling, smaakaccounts en logging
+	DE	MusicIP-Server, Bewertungsquelle, Pfadmapping, Accounts und Protokollierung
+	FR	Serveur MusicIP, source de notes, chemins, comptes et journaux
+	ES	Servidor MusicIP, fuente de valoraciones, rutas, cuentas y registro
+	IT	Server MusicIP, fonte valutazioni, percorsi, account e log
+
+PLUGIN_OMNIFLOW_BACK_TO_PROFILES
+	EN	Mix profiles
+	NL	Mixprofielen
+	DE	Mixprofile
+	FR	Profils de mix
+	ES	Perfiles de mezcla
+	IT	Profili mix
+
+PLUGIN_OMNIFLOW_PROFILES_LINK_HINT
+	EN	Edit mix profiles and per-profile filters
+	NL	Bewerk mixprofielen en filters per profiel
+	DE	Mixprofile und profilspezifische Filter bearbeiten
+	FR	Modifier les profils de mix et leurs filtres
+	ES	Editar perfiles de mezcla y filtros por perfil
+	IT	Modifica i profili mix e i filtri per profilo
+
+PLUGIN_OMNIFLOW_HTTP_TIMEOUT
+	EN	HTTP timeout (seconds)
+	NL	HTTP-timeout (seconden)
+	DE	HTTP-Zeitüberschreitung (Sekunden)
+	FR	Délai d'expiration HTTP (secondes)
+	ES	Tiempo de espera HTTP (segundos)
+	IT	Timeout HTTP (secondi)
+
+PLUGIN_OMNIFLOW_DEBUG_LOGGING
+	EN	Debug logging
+	NL	Debug-logging
+	DE	Debug-Protokollierung
+	FR	Journalisation de débogage
+	ES	Registro de depuración
+	IT	Log di debug
+
+PLUGIN_OMNIFLOW_MAX_RETRIES
+	EN	Max retries per request
+	NL	Max. aantal pogingen per verzoek
+	DE	Max. Versuche pro Anfrage
+	FR	Tentatives max par requête
+	ES	Reintentos máximos por solicitud
+	IT	Tentativi massimi per richiesta
+
+PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR
+	EN	Fallback when too few tracks match
+	NL	Terugval als te weinig nummers passen
+	DE	Fallback bei zu wenigen Treffern
+	FR	Repli si trop peu de pistes correspondent
+	ES	Respaldo si coinciden pocas pistas
+	IT	Fallback se troppo pochi brani corrispondono
+
+PLUGIN_OMNIFLOW_FALLBACK_RETRY_SEED
+	EN	Retry with another recent seed
+	NL	Opnieuw proberen met ander recent nummer
+	DE	Mit anderem aktuellen Titel erneut versuchen
+	FR	Réessayer avec un autre titre récent
+	ES	Reintentar con otra pista reciente
+	IT	Riprova con un altro brano recente
+
+PLUGIN_OMNIFLOW_FALLBACK_WIDEN
+	EN	Widen variety while keeping minimum rating
+	NL	Variatie verbreden met behoud van minimumrating
+	DE	Vielfalt erweitern bei gleicher Mindestbewertung
+	FR	Élargir la variété en gardant la note minimale
+	ES	Ampliar variedad manteniendo la nota mínima
+	IT	Amplia varietà mantenendo il voto minimo
+
+PLUGIN_OMNIFLOW_FALLBACK_STOP
+	EN	Stop strictly (add fewer tracks)
+	NL	Strikt stoppen (minder nummers toevoegen)
+	DE	Strikt stoppen (weniger Titel hinzufügen)
+	FR	Arrêter strictement (ajouter moins de pistes)
+	ES	Detener estrictamente (añadir menos pistas)
+	IT	Ferma rigorosamente (aggiungi meno brani)

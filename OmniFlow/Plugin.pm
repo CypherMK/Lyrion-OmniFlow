@@ -2,13 +2,14 @@ package Plugins::OmniFlow::Plugin;
 
 # OmniFlow
 # Lyrion Music Server (LMS) DSTM plugin using OmniFlow / MusicIP mix logic.
-# Filters candidates against the configured minimum persistent track rating (0-100, 0 = no minimum).
+# Filters candidates against the configured minimum persistent track rating (0-100, 0 = no minimum),
+# optional LMS Library Views (Virtual Libraries), and multiple per-player Mix Profiles.
 
 use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.0.0';
+our $VERSION = '1.0.1';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -21,9 +22,11 @@ use Slim::Utils::Cache;
 use Slim::Utils::Log;
 use Slim::Utils::Misc;
 use Slim::Utils::Prefs;
+use Slim::Utils::Strings;
 
 if (main::WEBUI) {
     require Plugins::OmniFlow::Settings;
+    require Plugins::OmniFlow::GeneralSettings;
 }
 
 my $log = Slim::Utils::Log->addLogCategory({
@@ -39,6 +42,8 @@ my $cache = Slim::Utils::Cache->new('omniflow');
 my %clientHistory;
 # Per-client counter of total tracks added by DSTM (used for X unrated per Y ratio)
 my %clientAddedCount;
+# Dynamic per-profile DSTM handler tokens currently registered with LMS
+my @registeredProfileTokens;
 
 sub initPlugin {
     my $class = shift;
@@ -82,10 +87,15 @@ sub initPlugin {
         listenbrainzUsername => '',
         lastfmUsername       => '',
         lastfmApiKey         => '',
+        libraryViewMode      => 'all',
+        libraryViewId        => '',
+        defaultProfileId     => 'default',
+        profilesJson         => '[{"id":"default","name":"Default Flow","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"artist","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"artist","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"artist","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":""}]',
     });
 
     if (main::WEBUI) {
         Plugins::OmniFlow::Settings->new;
+        Plugins::OmniFlow::GeneralSettings->new;
     }
 
     $class->SUPER::initPlugin(@_);
@@ -96,6 +106,7 @@ sub initPlugin {
             'PLUGIN_OMNIFLOW_DSTM',
             \&dontStopTheMusic
         );
+        _registerProfileHandlers();
         $log->info('Registered DSTM handler: PLUGIN_OMNIFLOW_DSTM (minRating=' . $prefs->get('minRating') . ')');
     }
     else {
@@ -105,21 +116,252 @@ sub initPlugin {
     _refreshTasteCacheIfNeeded();
 }
 
+sub onSettingsSaved {
+    _registerProfileHandlers();
+    _refreshTasteCacheIfNeeded();
+}
+
+sub _sanitizeProfileId {
+    my ($raw) = @_;
+    $raw = '' unless defined $raw;
+    $raw = lc($raw);
+    $raw =~ s/[^a-z0-9]+/_/g;
+    $raw =~ s/^_+|_+$//g;
+    return length($raw) ? $raw : 'profile';
+}
+
+sub _buildLegacyProfile {
+    return {
+        id                   => 'default',
+        name                 => 'Default Flow',
+        minRating            => defined $prefs->get('minRating') ? $prefs->get('minRating') : 60,
+        unratedMode          => $prefs->get('unratedMode') || 'exclude',
+        unratedRatioCount    => defined $prefs->get('unratedRatioCount') ? $prefs->get('unratedRatioCount') : 1,
+        unratedRatioInterval => $prefs->get('unratedRatioInterval') || 10,
+        trackRepeatDays      => $prefs->get('trackRepeatDays') || 0,
+        excludedGenres       => $prefs->get('excludedGenres') || '',
+        excludedArtists      => $prefs->get('excludedArtists') || '',
+        excludedPathPatterns => $prefs->get('excludedPathPatterns') || '',
+        excludedTitleKeywords => $prefs->get('excludedTitleKeywords') || '',
+        excludeCompilations  => $prefs->get('excludeCompilations') ? 1 : 0,
+        minDurationSec       => $prefs->get('minDurationSec') || 0,
+        maxDurationSec       => $prefs->get('maxDurationSec') || 0,
+        mixSize              => $prefs->get('mixSize') || 50,
+        tracksToAdd          => $prefs->get('tracksToAdd') || 2,
+        style                => defined $prefs->get('style') ? $prefs->get('style') : 140,
+        variety              => defined $prefs->get('variety') ? $prefs->get('variety') : 3,
+        mixGenre             => $prefs->get('mixGenre') ? 1 : 0,
+        rejectSize           => defined $prefs->get('rejectSize') ? $prefs->get('rejectSize') : 12,
+        rejectType           => $prefs->get('rejectType') || 'artist',
+        artistCooldown       => $prefs->get('artistCooldown') || 0,
+        albumCooldown        => $prefs->get('albumCooldown') || 0,
+        trackCooldown        => $prefs->get('trackCooldown') || 0,
+        maxRetries           => $prefs->get('maxRetries') || 3,
+        fallbackBehavior     => $prefs->get('fallbackBehavior') || 'retry_next_seed',
+        tasteSource          => $prefs->get('tasteSource') || 'off',
+        tasteWeight          => $prefs->get('tasteWeight') || 0,
+        tasteRange           => $prefs->get('tasteRange') || 'year',
+        libraryViewMode      => $prefs->get('libraryViewMode') || 'all',
+        libraryViewId        => $prefs->get('libraryViewId') || '',
+    };
+}
+
+sub _getProfiles {
+    my $raw = $prefs->get('profilesJson');
+    my $decoded;
+    if (defined $raw && length $raw) {
+        $decoded = eval { from_json($raw) };
+    }
+    if (!$decoded || ref $decoded ne 'ARRAY' || !@$decoded) {
+        return [ _buildLegacyProfile() ];
+    }
+
+    my @profiles;
+    my %seen;
+    for my $item (@$decoded) {
+        next unless ref $item eq 'HASH';
+        my $id = _sanitizeProfileId($item->{id} || $item->{name} || 'profile');
+        next if $seen{$id};
+        $seen{$id} = 1;
+        my $base = _buildLegacyProfile();
+        my %merged = (%$base, %$item, id => $id);
+        $merged{name} = $id unless defined $merged{name} && length $merged{name};
+        push @profiles, \%merged;
+    }
+
+    return @profiles ? \@profiles : [ _buildLegacyProfile() ];
+}
+
+sub getProfilesJsonForSettings {
+    return to_json(_getProfiles());
+}
+
+sub _getEffectiveProfile {
+    my ($client, $profileIdOverride) = @_;
+    my $profiles = _getProfiles();
+    my $targetId = defined $profileIdOverride && length $profileIdOverride
+        ? _sanitizeProfileId($profileIdOverride)
+        : _sanitizeProfileId($prefs->get('defaultProfileId') || '');
+
+    if (length $targetId) {
+        for my $p (@$profiles) {
+            return $p if $p->{id} eq $targetId;
+        }
+    }
+
+    return $profiles->[0];
+}
+
+sub _registerProfileHandlers {
+    return unless Slim::Utils::PluginManager->isEnabled('Slim::Plugin::DontStopTheMusic::Plugin');
+    require Slim::Plugin::DontStopTheMusic::Plugin;
+
+    # Unregister previously registered dynamic profile handlers if LMS supports it
+    for my $oldToken (@registeredProfileTokens) {
+        if (Slim::Plugin::DontStopTheMusic::Plugin->can('unregisterHandler')) {
+            eval { Slim::Plugin::DontStopTheMusic::Plugin->unregisterHandler($oldToken) };
+        }
+    }
+    @registeredProfileTokens = ();
+
+    my $profiles = _getProfiles();
+    for my $p (@$profiles) {
+        my $pid = $p->{id};
+        my $pname = $p->{name} || $pid;
+        my $token = 'PLUGIN_OMNIFLOW_PROFILE_' . uc($pid);
+        my $label = 'OmniFlow: ' . $pname;
+
+        eval { Slim::Utils::Strings::setString($token, $label) };
+        Slim::Plugin::DontStopTheMusic::Plugin->registerHandler(
+            $token,
+            sub {
+                my ($client, $cb) = @_;
+                return dontStopTheMusic($client, $cb, $pid);
+            }
+        );
+        push @registeredProfileTokens, $token;
+        $log->info("Registered profile DSTM handler: $token ($label)");
+    }
+}
+
+sub _getActiveLibraryId {
+    my ($client, $profile) = @_;
+    my $mode = $profile ? ($profile->{libraryViewMode} || 'all') : ($prefs->get('libraryViewMode') || 'all');
+
+    if ($mode eq 'fixed') {
+        my $id = $profile ? ($profile->{libraryViewId} || '') : ($prefs->get('libraryViewId') || '');
+        $id =~ s/^\s+|\s+$//g;
+        return $id;
+    }
+
+    if ($mode eq 'follow_player' && $client) {
+        my $libId = eval {
+            require Slim::Music::VirtualLibraries;
+            return Slim::Music::VirtualLibraries->getLibraryIdForClient($client);
+        };
+        if (defined $libId && length $libId) {
+            return $libId;
+        }
+    }
+
+    return '';
+}
+
+sub _isTrackInLibraryView {
+    my ($track, $libraryId) = @_;
+    return 1 unless defined $libraryId && length $libraryId;
+    return 1 unless $track && $track->can('id');
+
+    my $trackId = $track->id;
+    return 0 unless defined $trackId && $trackId ne '';
+
+    my $hit;
+    my $ok = eval {
+        my $dbh = Slim::Schema->dbh;
+        my $sth = $dbh->prepare_cached(
+            'SELECT 1 FROM library_track WHERE library = ? AND track = ? LIMIT 1'
+        );
+        $sth->execute($libraryId, $trackId);
+        ($hit) = $sth->fetchrow_array;
+        $sth->finish;
+        return 1;
+    };
+
+    if (!$ok) {
+        $log->warn("Library View check failed for library '$libraryId': $@");
+        return 1;
+    }
+
+    return $hit ? 1 : 0;
+}
+
+sub _getLibraryViewSize {
+    my ($libraryId) = @_;
+    return 0 unless defined $libraryId && length $libraryId;
+
+    my $count = 0;
+    my $ok = eval {
+        my $dbh = Slim::Schema->dbh;
+        my $sth = $dbh->prepare_cached('SELECT COUNT(*) FROM library_track WHERE library = ?');
+        $sth->execute($libraryId);
+        ($count) = $sth->fetchrow_array;
+        $sth->finish;
+        return 1;
+    };
+
+    if (!$ok) {
+        $log->warn("Library View size lookup failed for library '$libraryId': $@");
+        return -1;
+    }
+
+    return defined $count ? ($count + 0) : 0;
+}
+
+sub _getLibraryViewTrackUrls {
+    my ($libraryId, $limit) = @_;
+    return [] unless defined $libraryId && length $libraryId;
+    $limit = 200 unless defined $limit && $limit > 0;
+
+    my @urls;
+    my $ok = eval {
+        my $dbh = Slim::Schema->dbh;
+        my $sth = $dbh->prepare_cached(
+            'SELECT t.url FROM library_track lt JOIN tracks t ON t.id = lt.track WHERE lt.library = ? AND t.audio = 1 ORDER BY RANDOM() LIMIT ?'
+        );
+        $sth->execute($libraryId, $limit);
+        while (my ($url) = $sth->fetchrow_array) {
+            push @urls, $url if defined $url && length $url;
+        }
+        $sth->finish;
+        return 1;
+    };
+
+    if (!$ok) {
+        $log->warn("Library View track lookup failed for library '$libraryId': $@");
+        return [];
+    }
+
+    return \@urls;
+}
+
 sub getDisplayName {
     return 'PLUGIN_OMNIFLOW';
 }
 
 # Main DSTM entrypoint called by LMS when player queue needs more tracks.
 sub dontStopTheMusic {
-    my ($client, $cb) = @_;
+    my ($client, $cb, $profileIdOverride) = @_;
 
     if (!$client) {
         $cb->($client, []);
         return;
     }
 
+    my $profile = _getEffectiveProfile($client, $profileIdOverride);
+    my $activeLibraryId = _getActiveLibraryId($client, $profile);
+
     # Trigger background taste cache refresh without blocking DSTM
-    _refreshTasteCacheIfNeeded();
+    _refreshTasteCacheIfNeeded($profile);
 
     my $seedTracks = _collectSeedTracks($client);
     if (!scalar @$seedTracks) {
@@ -130,12 +372,12 @@ sub dontStopTheMusic {
 
     my $cid = $client->id;
     my $baseCount = $clientAddedCount{$cid} || 0;
-    my $wanted = $prefs->get('tracksToAdd') || 2;
+    my $wanted = $profile->{tracksToAdd} || 2;
     my $unratedSlots = 0;
 
-    if (($prefs->get('unratedMode') || 'exclude') eq 'ratio') {
-        my $uCount = $prefs->get('unratedRatioCount') || 0;
-        my $uInterval = $prefs->get('unratedRatioInterval') || 10;
+    if (($profile->{unratedMode} || 'exclude') eq 'ratio') {
+        my $uCount = $profile->{unratedRatioCount} || 0;
+        my $uInterval = $profile->{unratedRatioInterval} || 10;
         $uInterval = 1 if $uInterval < 1;
         $uCount = $uInterval if $uCount > $uInterval;
         if ($uCount > 0) {
@@ -146,16 +388,35 @@ sub dontStopTheMusic {
         }
     }
 
+    my %seedUrlSet = map { $_->url => 1 } @$seedTracks;
+    my $viewSize = length $activeLibraryId ? _getLibraryViewSize($activeLibraryId) : 0;
+    my @extraViewSeeds;
+    if (length $activeLibraryId && $viewSize > 0 && scalar @$seedTracks < 3) {
+        my $sampledUrls = _getLibraryViewTrackUrls($activeLibraryId, 8);
+        for my $u (@$sampledUrls) {
+            next if $seedUrlSet{$u};
+            my $t = _resolveTrackObject($u);
+            next unless $t && $t->can('url');
+            push @extraViewSeeds, $t;
+            last if scalar @extraViewSeeds >= 3;
+        }
+    }
+
     my $state = {
-        client       => $client,
-        cb           => $cb,
-        seeds        => $seedTracks,
-        attempt      => 0,
-        maxRetries   => ($prefs->get('fallbackBehavior') || 'retry_next_seed') eq 'stop_strict'
+        client          => $client,
+        cb              => $cb,
+        profile         => $profile,
+        libraryId       => $activeLibraryId,
+        libraryViewSize => $viewSize,
+        seeds           => $seedTracks,
+        extraViewSeeds  => \@extraViewSeeds,
+        seedUrlSet      => \%seedUrlSet,
+        attempt         => 0,
+        maxRetries      => ($profile->{fallbackBehavior} || 'retry_next_seed') eq 'stop_strict'
             ? 1
-            : ($prefs->get('maxRetries') || 3),
-        wanted       => $wanted,
-        unratedSlots => $unratedSlots,
+            : ($profile->{maxRetries} || 3),
+        wanted          => $wanted,
+        unratedSlots    => $unratedSlots,
         selected        => [],
         fallbackUnrated => [],
         seenUrls        => {},
@@ -165,6 +426,7 @@ sub dontStopTheMusic {
             lines         => 0,
             dups          => 0,
             notInDb       => 0,
+            libraryView   => 0,
             genre         => 0,
             excluded      => 0,
             duration      => 0,
@@ -175,6 +437,14 @@ sub dontStopTheMusic {
             cooldown      => 0,
         },
     };
+
+    $log->info(sprintf(
+        'Starting DSTM mix (profile="%s", libraryView="%s"%s) for client %s',
+        ($profile->{name} || $profile->{id} || 'default'),
+        ($activeLibraryId || 'all'),
+        (length $activeLibraryId ? ", libraryViewSize=$viewSize" : ''),
+        $cid
+    ));
 
     # Seed URLs must never be immediately re-added
     $state->{seenUrls}->{$_->url} = 1 for @$seedTracks;
@@ -254,40 +524,53 @@ sub _fetchMusicIpMix {
         return;
     }
 
-    my $fallback = $prefs->get('fallbackBehavior') || 'retry_next_seed';
-    my $seedCount = scalar @{$state->{seeds}};
+    my $profile  = $state->{profile} || _buildLegacyProfile();
+    my $fallback = $profile->{fallbackBehavior} || 'retry_next_seed';
+    my @seedPool = @{$state->{seeds}};
+    if (length($state->{libraryId} || '') && $state->{extraViewSeeds} && @{$state->{extraViewSeeds}}) {
+        push @seedPool, @{$state->{extraViewSeeds}};
+    }
+    my $seedCount = scalar @seedPool;
     my $seedIdx = $fallback eq 'retry_next_seed'
         ? ($state->{attempt} % $seedCount)
         : 0;
-    my $seedTrack = $state->{seeds}->[$seedIdx];
+    my $seedTrack = $seedPool[$seedIdx];
     my $seedUrl = $seedTrack->url;
 
     # Track how many times this exact seed was already queried (crucial for 1-track queues)
     my $seedRetry = $state->{triedSeeds}->{$seedUrl} || 0;
     $state->{triedSeeds}->{$seedUrl} = $seedRetry + 1;
 
-    my $variety = defined $prefs->get('variety') ? $prefs->get('variety') : 0;
+    my $variety = defined $profile->{variety} ? $profile->{variety} : 0;
     my $sizeOverride = undef;
     my $rejectSizeOverride = undef;
+    my $viewSize = $state->{libraryViewSize} || 0;
+    my $hasSmallView = length($state->{libraryId} || '') && $viewSize > 0 && $viewSize <= 500;
+
+    if ($hasSmallView) {
+        my $baseSize = $profile->{mixSize} || 50;
+        $sizeOverride = $baseSize < 200 ? 200 : $baseSize;
+    }
 
     if ($fallback eq 'widen_variety') {
         $variety = $variety + ($state->{attempt} * 2);
         $variety = 9 if $variety > 9;
     }
-    elsif ($seedRetry > 0) {
-        # Same seed is being retried (e.g. only 1 track in queue): widen variety & relax rejectSize
-        $variety = $variety + ($seedRetry * 2);
+    elsif ($seedRetry > 0 || ($hasSmallView && $state->{attempt} > 0)) {
+        # Same seed is being retried or querying a small Library View: widen variety & relax rejectSize
+        my $step = $seedRetry > 0 ? $seedRetry : $state->{attempt};
+        $variety = $variety + ($step * 2);
         $variety = 9 if $variety > 9;
-        my $baseSize = $prefs->get('mixSize') || 50;
+        my $baseSize = $profile->{mixSize} || 50;
         $sizeOverride = $baseSize * 2;
-        $sizeOverride = 100 if $sizeOverride < 100;
+        $sizeOverride = ($hasSmallView ? 200 : 100) if $sizeOverride < ($hasSmallView ? 200 : 100);
         $sizeOverride = 200 if $sizeOverride > 200;
         $rejectSizeOverride = 0;
     }
 
     $state->{attempt}++;
 
-    my $mixUrl = _buildMusicIpMixUrl($seedTrack, $variety, $sizeOverride, $rejectSizeOverride, 0);
+    my $mixUrl = _buildMusicIpMixUrl($seedTrack, $variety, $sizeOverride, $rejectSizeOverride, 0, $profile);
     my $timeout = $prefs->get('httpTimeoutSec') || 10;
 
     $log->info(sprintf(
@@ -327,7 +610,8 @@ sub _fetchMusicIpMix {
                             $variety,
                             $sizeOverride,
                             $rejectSizeOverride,
-                            1
+                            1,
+                            $profile
                         );
                         $log->info("Retrying MusicIP with ISO-8859-1 path encoding: $latin1Url");
                         $sendRequest->($latin1Url, 1);
@@ -369,17 +653,18 @@ sub _encodeSongPath {
 }
 
 sub _buildMusicIpMixUrl {
-    my ($seedTrack, $variety, $sizeOverride, $rejectSizeOverride, $useLatin1) = @_;
+    my ($seedTrack, $variety, $sizeOverride, $rejectSizeOverride, $useLatin1, $profile) = @_;
+    $profile ||= _buildLegacyProfile();
 
     my $host       = $prefs->get('musicipHost') || '127.0.0.1';
     my $port       = $prefs->get('musicipPort') || 10002;
-    my $size       = defined $sizeOverride ? $sizeOverride : ($prefs->get('mixSize') || 50);
-    my $style      = defined $prefs->get('style') ? $prefs->get('style') : 140;
-    my $mixGenre   = $prefs->get('mixGenre') ? 1 : 0;
+    my $size       = defined $sizeOverride ? $sizeOverride : ($profile->{mixSize} || 50);
+    my $style      = defined $profile->{style} ? $profile->{style} : 140;
+    my $mixGenre   = $profile->{mixGenre} ? 1 : 0;
     my $rejectSize = defined $rejectSizeOverride
         ? $rejectSizeOverride
-        : (defined $prefs->get('rejectSize') ? $prefs->get('rejectSize') : 12);
-    my $rejectType = $prefs->get('rejectType') || 'artist';
+        : (defined $profile->{rejectSize} ? $profile->{rejectSize} : 12);
+    my $rejectType = $profile->{rejectType} || 'artist';
 
     my $lmsPath = _urlToFilePath($seedTrack->url);
     my $mipPath = _translatePath(
@@ -405,10 +690,12 @@ sub _buildMusicIpMixUrl {
 sub _handleMusicIpResponse {
     my ($state, $seedTrack, $body) = @_;
     my $client         = $state->{client};
-    my $minRating      = $prefs->get('minRating');
-    my $unratedMode    = $prefs->get('unratedMode') || 'exclude';
-    my $repeatDays     = $prefs->get('trackRepeatDays') || 0;
-    my $mixGenre       = $prefs->get('mixGenre');
+    my $profile        = $state->{profile} || _buildLegacyProfile();
+    my $libraryId      = $state->{libraryId} || '';
+    my $minRating      = defined $profile->{minRating} ? $profile->{minRating} : 0;
+    my $unratedMode    = $profile->{unratedMode} || 'exclude';
+    my $repeatDays     = $profile->{trackRepeatDays} || 0;
+    my $mixGenre       = $profile->{mixGenre};
     my $seedGenre      = $mixGenre ? ($seedTrack->genre ? $seedTrack->genre->name : '') : '';
 
     my $st = $state->{skipStats};
@@ -441,6 +728,13 @@ sub _handleMusicIpResponse {
             next;
         }
 
+        # Optional LMS Library View (Virtual Library) restriction
+        if (length $libraryId && !_isTrackInLibraryView($track, $libraryId)) {
+            $st->{libraryView}++;
+            $log->debug("Skip (outside library view '$libraryId'): " . $track->title);
+            next;
+        }
+
         # Optional genre guard matching mixGenre behavior
         if ($mixGenre && $seedGenre) {
             my $candGenre = $track->genre ? $track->genre->name : '';
@@ -452,14 +746,14 @@ sub _handleMusicIpResponse {
         }
 
         # Exclusion list (genres, artists, folders/paths, title/album keywords, compilations)
-        if (_isExcludedTrack($track, $lmsPath)) {
+        if (_isExcludedTrack($track, $lmsPath, $profile)) {
             $st->{excluded}++;
             next;
         }
 
         # Track duration filter (seconds, 0 = disabled)
-        my $minDur = $prefs->get('minDurationSec') || 0;
-        my $maxDur = $prefs->get('maxDurationSec') || 0;
+        my $minDur = $profile->{minDurationSec} || 0;
+        my $maxDur = $profile->{maxDurationSec} || 0;
         my $secs   = defined $track->secs ? $track->secs : 0;
         if ($minDur > 0 && $secs > 0 && $secs < $minDur) {
             $st->{duration}++;
@@ -526,8 +820,8 @@ sub _handleMusicIpResponse {
     }
 
     # Optional hybrid re-ranking blending MusicIP rank with cached taste profile
-    my $tasteSource = $prefs->get('tasteSource') || 'off';
-    my $tasteWeight = $prefs->get('tasteWeight') || 0;
+    my $tasteSource = $profile->{tasteSource} || 'off';
+    my $tasteWeight = $profile->{tasteWeight} || 0;
     if ($tasteSource ne 'off' && $tasteWeight > 0) {
         my $w = $tasteWeight > 100 ? 1 : ($tasteWeight / 100);
         my $sortByHybrid = sub {
@@ -538,7 +832,7 @@ sub _handleMusicIpResponse {
             for my $i (0 .. ($total - 1)) {
                 my $t = $listRef->[$i];
                 my $acoustic = 100 - int(($i / $total) * 60);
-                my $taste = _getArtistTasteScore($t->artistName || '');
+                my $taste = _getArtistTasteScore($t->artistName || '', $profile);
                 my $hybrid = ((1 - $w) * $acoustic) + ($w * $taste);
                 push @scored, [ $hybrid, $t ];
             }
@@ -553,7 +847,7 @@ sub _handleMusicIpResponse {
     for my $track (@eligibleUnrated) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
         last if $state->{unratedSlots} <= 0;
-        if (_violatesCooldown($client, $track, $state->{selected})) {
+        if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
             $st->{cooldown}++;
             next;
         }
@@ -580,7 +874,7 @@ sub _handleMusicIpResponse {
     # 2. Fill remaining slots with rated >= minRating tracks (safe fallback if no unrated found)
     for my $track (@eligibleRated) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
-        if (_violatesCooldown($client, $track, $state->{selected})) {
+        if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
             $st->{cooldown}++;
             next;
         }
@@ -602,13 +896,14 @@ sub _handleMusicIpResponse {
 }
 
 sub _refreshTasteCacheIfNeeded {
-    my $source = $prefs->get('tasteSource') || 'off';
+    my ($profile) = @_;
+    my $source = $profile ? ($profile->{tasteSource} || 'off') : ($prefs->get('tasteSource') || 'off');
     return if $source eq 'off';
 
     my $ttlHours = $prefs->get('tasteCacheHours') || 24;
     $ttlHours = 1 if $ttlHours < 1;
     my $ttlSec = int($ttlHours * 3600);
-    my $range  = $prefs->get('tasteRange') || 'year';
+    my $range  = $profile ? ($profile->{tasteRange} || 'year') : ($prefs->get('tasteRange') || 'year');
 
     if ($source eq 'listenbrainz' || $source eq 'both') {
         my $lbUser = $prefs->get('listenbrainzUsername') || '';
@@ -699,12 +994,12 @@ sub _refreshTasteCacheIfNeeded {
 }
 
 sub _getArtistTasteScore {
-    my ($artistName) = @_;
+    my ($artistName, $profile) = @_;
     return 0 unless defined $artistName && length $artistName;
-    my $source = $prefs->get('tasteSource') || 'off';
+    my $source = $profile ? ($profile->{tasteSource} || 'off') : ($prefs->get('tasteSource') || 'off');
     return 0 if $source eq 'off';
 
-    my $range = $prefs->get('tasteRange') || 'year';
+    my $range = $profile ? ($profile->{tasteRange} || 'year') : ($prefs->get('tasteRange') || 'year');
     my $keyName = lc($artistName);
     my $lbScore = 0;
     my $lfmScore = 0;
@@ -744,9 +1039,10 @@ sub _parseList {
 }
 
 sub _isExcludedTrack {
-    my ($track, $lmsPath) = @_;
+    my ($track, $lmsPath, $profile) = @_;
+    $profile ||= _buildLegacyProfile();
 
-    my @genres = _parseList($prefs->get('excludedGenres'));
+    my @genres = _parseList($profile->{excludedGenres});
     if (@genres) {
         my $g = lc($track->genre ? $track->genre->name : '');
         for my $entry (@genres) {
@@ -757,7 +1053,7 @@ sub _isExcludedTrack {
         }
     }
 
-    my @artists = _parseList($prefs->get('excludedArtists'));
+    my @artists = _parseList($profile->{excludedArtists});
     if (@artists) {
         my $a = lc($track->artistName || '');
         for my $entry (@artists) {
@@ -768,7 +1064,7 @@ sub _isExcludedTrack {
         }
     }
 
-    my @paths = _parseList($prefs->get('excludedPathPatterns'));
+    my @paths = _parseList($profile->{excludedPathPatterns});
     if (@paths) {
         my $p = lc($lmsPath || '');
         for my $entry (@paths) {
@@ -779,7 +1075,7 @@ sub _isExcludedTrack {
         }
     }
 
-    my @keywords = _parseList($prefs->get('excludedTitleKeywords'));
+    my @keywords = _parseList($profile->{excludedTitleKeywords});
     if (@keywords) {
         my $haystack = lc(($track->title || '') . ' ' . ($track->albumname || ''));
         for my $entry (@keywords) {
@@ -790,7 +1086,7 @@ sub _isExcludedTrack {
         }
     }
 
-    if ($prefs->get('excludeCompilations')) {
+    if ($profile->{excludeCompilations}) {
         my $album = eval { $track->album };
         if ($album && eval { $album->compilation }) {
             $log->debug('Skip (compilation album): ' . $track->title);
@@ -871,7 +1167,8 @@ sub _getTrackRating {
 }
 
 sub _violatesCooldown {
-    my ($client, $track, $pendingTracks) = @_;
+    my ($client, $track, $pendingTracks, $profile) = @_;
+    $profile ||= _buildLegacyProfile();
     my $cid = $client->id;
     my $history = $clientHistory{$cid} || [];
 
@@ -906,9 +1203,9 @@ sub _violatesCooldown {
         };
     }
 
-    my $trackCd  = $prefs->get('trackCooldown')  || 0;
-    my $artistCd = $prefs->get('artistCooldown') || 0;
-    my $albumCd  = $prefs->get('albumCooldown')  || 0;
+    my $trackCd  = $profile->{trackCooldown}  || 0;
+    my $artistCd = $profile->{artistCooldown} || 0;
+    my $albumCd  = $profile->{albumCooldown}  || 0;
 
     my $candUrl    = $track->url;
     my $candArtist = lc($track->artistName || '');
@@ -940,11 +1237,14 @@ sub _violatesCooldown {
 
 sub _finalizeSelection {
     my ($state) = @_;
-    my $client = $state->{client};
-    my $cid    = $client->id;
-    my $st     = $state->{skipStats};
-    my $unratedMode = $prefs->get('unratedMode') || 'exclude';
-    my $fallback    = $prefs->get('fallbackBehavior') || 'retry_next_seed';
+    my $client      = $state->{client};
+    my $cid         = $client->id;
+    my $profile     = $state->{profile} || _buildLegacyProfile();
+    my $libraryId   = $state->{libraryId} || '';
+    my $st          = $state->{skipStats};
+    my $unratedMode = $profile->{unratedMode} || 'exclude';
+    my $fallback    = $profile->{fallbackBehavior} || 'retry_next_seed';
+    my $minRating   = defined $profile->{minRating} ? $profile->{minRating} : 0;
 
     # Ratio fallback: prefer unrated MusicIP matches over LMS Nummermix when no rated tracks remain
     # Low-rated tracks (< minRating) are NEVER added. Next DSTM trigger retries the normal ratio.
@@ -954,8 +1254,8 @@ sub _finalizeSelection {
         && scalar @{$state->{selected}} < $state->{wanted}
         && scalar @{$state->{fallbackUnrated}}
     ) {
-        my $tasteSource = $prefs->get('tasteSource') || 'off';
-        my $tasteWeight = $prefs->get('tasteWeight') || 0;
+        my $tasteSource = $profile->{tasteSource} || 'off';
+        my $tasteWeight = $profile->{tasteWeight} || 0;
         my $boostPct = $tasteWeight + 25;
         $boostPct = 100 if $boostPct > 100;
         my $wBoost = $boostPct / 100;
@@ -964,7 +1264,7 @@ sub _finalizeSelection {
         for my $entry (@{$state->{fallbackUnrated}}) {
             my $track = $entry->{track};
             my $acoustic = $entry->{acoustic} || 50;
-            my $taste = $tasteSource ne 'off' ? _getArtistTasteScore($track->artistName || '') : 0;
+            my $taste = $tasteSource ne 'off' ? _getArtistTasteScore($track->artistName || '', $profile) : 0;
             # Soft boost only when artist has a taste score, keeping MusicIP order for unknown artists
             my $score = $taste > 0
                 ? (((1 - $wBoost) * $acoustic) + ($wBoost * $taste))
@@ -984,7 +1284,7 @@ sub _finalizeSelection {
             last if scalar @{$state->{selected}} >= $state->{wanted};
             my $track = $cand->{track};
             next if $alreadySelected{$track->url};
-            if (_violatesCooldown($client, $track, $state->{selected})) {
+            if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
                 $st->{cooldown}++;
                 next;
             }
@@ -1001,16 +1301,157 @@ sub _finalizeSelection {
         }
     }
 
+    # Small Library View fallback: MusicIP mixes from the full collection and does not know
+    # about LMS Virtual Libraries. When MusicIP candidates were skipped by libraryView and
+    # slots remain, pick strictly filtered tracks directly from the active Library View so
+    # LMS does not fall back to unfiltered Song Mix (Nummermix). Low-rated tracks are NEVER added.
+    my $viewSize = defined $state->{libraryViewSize} ? $state->{libraryViewSize} : 0;
+    if (
+        length $libraryId
+        && $st->{libraryView} > 0
+        && $fallback ne 'stop_strict'
+        && scalar @{$state->{selected}} < $state->{wanted}
+    ) {
+        $log->info(sprintf(
+            'MusicIP returned %d candidate(s) outside libraryView "%s" (libraryViewSize=%d); checking eligible tracks inside the Library View.',
+            $st->{libraryView},
+            $libraryId,
+            $viewSize
+        ));
+
+        my $seedUrlSet = $state->{seedUrlSet} || {};
+        my %alreadySelected = map { $_->url => 1 } @{$state->{selected}};
+        my $mixGenre = $profile->{mixGenre};
+        my $primarySeed = $state->{seeds}->[0];
+        my $seedGenre = ($mixGenre && $primarySeed && $primarySeed->genre) ? $primarySeed->genre->name : '';
+        my $repeatDays = $profile->{trackRepeatDays} || 0;
+        my $minDur = $profile->{minDurationSec} || 0;
+        my $maxDur = $profile->{maxDurationSec} || 0;
+        my $tasteSource = $profile->{tasteSource} || 'off';
+        my $tasteWeight = $profile->{tasteWeight} || 0;
+
+        my $lvUrls = _getLibraryViewTrackUrls($libraryId, 200);
+        my @lvRated;
+        my @lvUnrated;
+
+        for my $url (@$lvUrls) {
+            next if $seedUrlSet->{$url} || $alreadySelected{$url};
+            my $track = Slim::Schema->objectForUrl({ url => $url });
+            next unless $track;
+
+            if ($mixGenre && $seedGenre) {
+                my $candGenre = $track->genre ? $track->genre->name : '';
+                if (lc($candGenre) ne lc($seedGenre)) {
+                    $st->{genre}++;
+                    next;
+                }
+            }
+
+            my $lmsPath = _urlToFilePath($url);
+            if (_isExcludedTrack($track, $lmsPath, $profile)) {
+                $st->{excluded}++;
+                next;
+            }
+
+            my $secs = defined $track->secs ? $track->secs : 0;
+            if (($minDur > 0 && $secs > 0 && $secs < $minDur) || ($maxDur > 0 && $secs > $maxDur)) {
+                $st->{duration}++;
+                next;
+            }
+
+            if ($repeatDays > 0) {
+                my $lastPlayed = _getTrackLastPlayed($track);
+                if (defined $lastPlayed && $lastPlayed > 0 && (time() - $lastPlayed) < ($repeatDays * 86400)) {
+                    $st->{repeatDays}++;
+                    next;
+                }
+            }
+
+            my $rating = _getTrackRating($track);
+            if (!defined $rating || $rating <= 0) {
+                if ($unratedMode eq 'allow') {
+                    push @lvRated, $track;
+                }
+                elsif ($unratedMode eq 'ratio') {
+                    push @lvUnrated, $track;
+                }
+                else {
+                    $st->{unrated}++;
+                }
+                next;
+            }
+            elsif ($rating < $minRating) {
+                $st->{ratingLow}++;
+                next;
+            }
+
+            push @lvRated, $track;
+        }
+
+        if ($tasteSource ne 'off' && $tasteWeight > 0) {
+            my $sortByTaste = sub {
+                my ($listRef) = @_;
+                return unless @$listRef > 1;
+                @$listRef = map { $_->[1] }
+                    sort { $b->[0] <=> $a->[0] }
+                    map { [ _getArtistTasteScore($_->artistName || '', $profile), $_ ] }
+                    @$listRef;
+            };
+            $sortByTaste->(\@lvRated);
+            $sortByTaste->(\@lvUnrated);
+        }
+
+        for my $track (@lvRated) {
+            last if scalar @{$state->{selected}} >= $state->{wanted};
+            next if $alreadySelected{$track->url};
+            if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
+                $st->{cooldown}++;
+                next;
+            }
+            $log->info(sprintf(
+                'Accepted Library View fallback track "%s" by %s (libraryView=%s, taste-aware).',
+                ($track->title || $track->url),
+                ($track->artistName || 'Unknown'),
+                $libraryId
+            ));
+            push @{$state->{selected}}, $track;
+            $alreadySelected{$track->url} = 1;
+        }
+
+        if ($unratedMode eq 'ratio' && scalar @{$state->{selected}} < $state->{wanted}) {
+            for my $track (@lvUnrated) {
+                last if scalar @{$state->{selected}} >= $state->{wanted};
+                next if $alreadySelected{$track->url};
+                if (_violatesCooldown($client, $track, $state->{selected}, $profile)) {
+                    $st->{cooldown}++;
+                    next;
+                }
+                $log->info(sprintf(
+                    'Accepted unrated Library View fallback track "%s" by %s (libraryView=%s, no low-rated fallback).',
+                    ($track->title || $track->url),
+                    ($track->artistName || 'Unknown'),
+                    $libraryId
+                ));
+                push @{$state->{selected}}, $track;
+                $alreadySelected{$track->url} = 1;
+            }
+        }
+    }
+
     if (!scalar @{$state->{selected}}) {
         $log->warn(sprintf(
-            'OmniFlow found 0/%d tracks after %d attempt(s) (minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, genre=%d, excluded=%d, duration=%d, repeatDays=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, cooldown=%d). LMS may fall back to Song Mix (Nummermix).',
+            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, repeatDays=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, cooldown=%d). LMS may fall back to Song Mix (Nummermix).',
             $state->{wanted},
             $state->{attempt},
-            $prefs->get('minRating'),
+            ($profile->{name} || $profile->{id} || 'default'),
+            ($libraryId || 'all'),
+            (length $libraryId ? ", libraryViewSize=$viewSize" : ''),
+            $minRating,
             scalar @{$state->{seeds}},
             $st->{lines},
             $st->{dups},
             $st->{notInDb},
+            $st->{libraryView},
             $st->{genre},
             $st->{excluded},
             $st->{duration},
@@ -1023,11 +1464,12 @@ sub _finalizeSelection {
     }
     elsif (scalar @{$state->{selected}} < $state->{wanted}) {
         $log->info(sprintf(
-            'DSTM finished after %d attempt(s) with %d/%d tracks (minRating=%d, no low-rated fallback).',
+            'DSTM finished after %d attempt(s) with %d/%d tracks (profile=%s, minRating=%d, no low-rated fallback).',
             $state->{attempt},
             scalar @{$state->{selected}},
             $state->{wanted},
-            $prefs->get('minRating')
+            ($profile->{name} || $profile->{id} || 'default'),
+            $minRating
         ));
     }
 
