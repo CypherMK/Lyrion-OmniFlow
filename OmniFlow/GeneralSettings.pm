@@ -22,6 +22,8 @@ sub prefs {
         qw(
             musicipHost
             musicipPort
+            blissHost
+            blissPort
             httpTimeoutSec
             ratingSource
             musicipPathPrefix

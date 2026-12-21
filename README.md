@@ -1,12 +1,12 @@
 # OmniFlow
 
 A Lyrion Music Server (LMS) plugin providing a **Don't Stop The Music (DSTM)** provider.
-It uses acoustic **MusicIP** mix logic and filters candidates using a **configurable minimum track rating** (0-100, 0 = no minimum), exclusion lists, cooldowns, and track duration limits.
+It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and filters every candidate through the exact same **configurable minimum track rating** (0-100, 0 = no minimum), exclusion lists, cooldowns, Library Views, and track duration limits.
 
 ## Key Features
 
 - Registers directly with LMS via `Slim::Plugin::DontStopTheMusic::Plugin->registerHandler`
-- Uses non-blocking HTTP requests (`Slim::Networking::SimpleAsyncHTTP`) to MusicIP (`/api/mix`)
+- **Selectable Mix Source per profile**: choose between **MusicIP** (`GET /api/mix`) and **Bliss Mixer** (`POST /api/mix` with automatic fallback to `Plugins::BlissMixer::Plugin` over LMS CLI when running with an ephemeral port)
 - Checks every candidate against `tracks_persistent.rating >= 60` (with optional RatingsLight / TrackStat fallback)
 - Strictly excludes unrated tracks.
 - Track repeat guard: minimum 7 day(s) via tracks_persistent.lastPlayed
@@ -17,7 +17,7 @@ It uses acoustic **MusicIP** mix logic and filters candidates using a **configur
 - Fast candidate filtering: batches `tracks_persistent` `rating` and `lastPlayed` lookups into a single SQL query per response and builds the cooldown snapshot once per attempt
 - **Library Views (Virtual Libraries)**: restrict DSTM mixes to the entire library, the player's active Library View (`Slim::Music::VirtualLibraries->getLibraryIdForClient`), or a fixed Library View ID via SQL lookup on `library_track`
 - **Multiple Mix Profiles**: define multiple named profiles (default: Default Flow, Focus, Discovery); manage them from tabs at the top of the settings page with `+` to add and a quick Duplicate button. New profiles inherit global taste defaults and show an inline warning if required account details are missing
-- **Separate General Settings page**: MusicIP server host/port, HTTP timeout, rating source, path mapping, taste cache & accounts, and debug logging live on their own **General Settings** page under **Settings -> Advanced** (also linked directly from the Mix Profiles tab bar)
+- **Separate General Settings page**: MusicIP and Bliss Mixer server hosts/ports, HTTP timeout, rating source, path mapping, taste cache & accounts, and debug logging live on their own **General Settings** page under **Settings -> Advanced** (also linked directly from the Mix Profiles tab bar)
 - Path mapping between MusicIP (`/mnt/music`) and LMS (`/music`)
 - Retries with additional recent seeds / wider variety (retry_next_seed) without ever queuing lower-rated tracks
 - Localized LMS settings strings in EN (default), NL, DE, FR, ES, and IT
@@ -33,10 +33,10 @@ It uses acoustic **MusicIP** mix logic and filters candidates using a **configur
 ### Option 2: Manual ZIP Install
 1. Download the latest `OmniFlow.v*.zip` from [GitHub Releases](https://github.com/CypherMK/Lyrion-OmniFlow/releases) and extract it into your LMS `Plugins/` directory so `Plugins/OmniFlow/Plugin.pm` exists.
 2. Restart Lyrion Music Server.
-3. Under **Settings -> Advanced -> OmniFlow - General Settings**, verify the MusicIP host (`127.0.0.1:10002`) and leave the path prefixes empty unless LMS and MusicIP use different root paths.
-4. Under **Settings -> Advanced -> OmniFlow**, switch between profile tabs (or click `+` to add one) to customize filters and Library Views per profile.
+3. Under **Settings -> Advanced -> OmniFlow - General Settings**, verify the MusicIP (`127.0.0.1:10002`) or Bliss Mixer (`127.0.0.1:12000`) server settings. Leave prefixes empty unless LMS and MusicIP use different root paths; Bliss Mixer resolves LMS media directories automatically and falls back to the installed LMS Bliss Mixer plugin if needed.
+4. Under **Settings -> Advanced -> OmniFlow**, switch between profile tabs (or click `+` to add one) to choose MusicIP or Bliss Mixer and customize filters and Library Views per profile.
 5. Enable the desired profile per player under **Settings -> Player -> Don't Stop The Music -> OmniFlow**.
 
 ## Automated Releases (GitHub Actions)
 
-Pushing a version tag (e.g. `git tag v1.0.2 && git push origin v1.0.2`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.0.2.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
+Pushing a version tag (e.g. `git tag v1.1.0 && git push origin v1.1.0`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.1.0.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.

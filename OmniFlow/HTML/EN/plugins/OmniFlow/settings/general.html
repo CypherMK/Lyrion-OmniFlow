@@ -37,6 +37,14 @@
     <input type="text" class="stdedit" name="pref_musicipPort" id="musicipPort" value="[% prefs.musicipPort | html %]" size="8">
   [% END %]
 
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_BLISS_HOST" desc="PLUGIN_OMNIFLOW_BLISS_HOST_DESC" %]
+    <input type="text" class="stdedit" name="pref_blissHost" id="blissHost" value="[% prefs.blissHost | html %]" size="30">
+  [% END %]
+
+  [% WRAPPER setting title="PLUGIN_OMNIFLOW_BLISS_PORT" desc="PLUGIN_OMNIFLOW_BLISS_PORT" %]
+    <input type="text" class="stdedit" name="pref_blissPort" id="blissPort" value="[% prefs.blissPort | html %]" size="8">
+  [% END %]
+
   [% WRAPPER setting title="PLUGIN_OMNIFLOW_HTTP_TIMEOUT" desc="PLUGIN_OMNIFLOW_HTTP_TIMEOUT" %]
     <input type="text" class="stdedit" name="pref_httpTimeoutSec" id="httpTimeoutSec" value="[% prefs.httpTimeoutSec | html %]" size="6">
   [% END %]

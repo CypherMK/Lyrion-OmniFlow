@@ -7,12 +7,12 @@ PLUGIN_OMNIFLOW
 	IT	OmniFlow
 
 PLUGIN_OMNIFLOW_DESC
-	EN	Don't Stop The Music provider using OmniFlow/MusicIP mix logic with a configurable minimum track rating filter, exclusions, and duration bounds.
-	NL	Don't Stop The Music-provider op basis van OmniFlow/MusicIP-logica met instelbaar ratingfilter, uitsluitlijst en trackduurfilter.
-	DE	Don't Stop The Music-Anbieter mit OmniFlow/MusicIP-Mixlogik, einstellbarem Bewertungsfilter, Ausschlussliste und Titellängenfilter.
-	FR	Fournisseur Don't Stop The Music basé sur la logique OmniFlow/MusicIP avec filtre de notes, liste d'exclusion et limites de durée.
-	ES	Proveedor Don't Stop The Music basado en la lógica OmniFlow/MusicIP con filtro de puntuación, exclusiones y límites de duración.
-	IT	Provider Don't Stop The Music basato sulla logica OmniFlow/MusicIP con filtro valutazione, esclusioni e limiti di durata.
+	EN	Don't Stop The Music provider using MusicIP or Bliss Mixer mix logic with a configurable minimum track rating filter, exclusions, and duration bounds.
+	NL	Don't Stop The Music-provider op basis van MusicIP- of Bliss Mixer-logica met instelbaar ratingfilter, uitsluitlijst en trackduurfilter.
+	DE	Don't Stop The Music-Anbieter mit MusicIP- oder Bliss Mixer-Mixlogik, einstellbarem Bewertungsfilter, Ausschlussliste und Titellängenfilter.
+	FR	Fournisseur Don't Stop The Music basé sur MusicIP ou Bliss Mixer avec filtre de notes, liste d'exclusion et limites de durée.
+	ES	Proveedor Don't Stop The Music basado en MusicIP o Bliss Mixer con filtro de puntuación, exclusiones y límites de duración.
+	IT	Provider Don't Stop The Music basato su MusicIP o Bliss Mixer con filtro valutazione, esclusioni e limiti di durata.
 
 PLUGIN_OMNIFLOW_DSTM
 	EN	OmniFlow
@@ -21,6 +21,38 @@ PLUGIN_OMNIFLOW_DSTM
 	FR	OmniFlow
 	ES	OmniFlow
 	IT	OmniFlow
+
+PLUGIN_OMNIFLOW_MIX_SOURCE
+	EN	Mix source
+	NL	Mixbron
+	DE	Mix-Quelle
+	FR	Source de mix
+	ES	Fuente de mezcla
+	IT	Sorgente mix
+
+PLUGIN_OMNIFLOW_MIX_SOURCE_DESC
+	EN	Choose whether candidate tracks come from MusicIP or Bliss Mixer. All OmniFlow filters (rating, unrated ratio, cooldowns, Library View, exclusions, taste weighting) work identically for both.
+	NL	Kies of kandidaat-tracks uit MusicIP of Bliss Mixer komen. Alle OmniFlow-filters (rating, ongerate ratio, cooldowns, bibliotheekweergave, uitsluitingen en smaakweging) werken voor beide precies hetzelfde.
+	DE	Wählen Sie, ob Mix-Kandidaten von MusicIP oder Bliss Mixer stammen. Alle OmniFlow-Filter gelten für beide Quellen identisch.
+	FR	Choisissez si les pistes candidates proviennent de MusicIP ou de Bliss Mixer. Tous les filtres OmniFlow s'appliquent à l'identique.
+	ES	Elige si las pistas candidatas provienen de MusicIP o Bliss Mixer. Todos los filtros de OmniFlow se aplican igual a ambos.
+	IT	Scegli se i brani candidati provengono da MusicIP o Bliss Mixer. Tutti i filtri OmniFlow si applicano allo stesso modo.
+
+PLUGIN_OMNIFLOW_MIX_SOURCE_MUSICIP
+	EN	MusicIP
+	NL	MusicIP
+	DE	MusicIP
+	FR	MusicIP
+	ES	MusicIP
+	IT	MusicIP
+
+PLUGIN_OMNIFLOW_MIX_SOURCE_BLISS
+	EN	Bliss Mixer
+	NL	Bliss Mixer
+	DE	Bliss Mixer
+	FR	Bliss Mixer
+	ES	Bliss Mixer
+	IT	Bliss Mixer
 
 PLUGIN_OMNIFLOW_MUSICIP_HOST
 	EN	MusicIP Host
@@ -37,6 +69,30 @@ PLUGIN_OMNIFLOW_MUSICIP_PORT
 	FR	Port MusicIP
 	ES	Puerto de MusicIP
 	IT	Porta MusicIP
+
+PLUGIN_OMNIFLOW_BLISS_HOST
+	EN	Bliss Mixer Host
+	NL	Bliss Mixer-host
+	DE	Bliss Mixer-Host
+	FR	Hôte Bliss Mixer
+	ES	Host de Bliss Mixer
+	IT	Host Bliss Mixer
+
+PLUGIN_OMNIFLOW_BLISS_HOST_DESC
+	EN	Only needed for a standalone/remote bliss-mixer HTTP server (default 127.0.0.1:12000). When the Bliss Mixer plugin is installed in LMS on this server, leave this at 127.0.0.1 and OmniFlow uses it automatically.
+	NL	Alleen nodig voor een losse of externe bliss-mixer HTTP-server (standaard 127.0.0.1:12000). Als de Bliss Mixer-plugin in LMS draait, laat dit op 127.0.0.1 staan; OmniFlow gebruikt die dan automatisch.
+	DE	Nur für einen separaten/externen bliss-mixer HTTP-Server nötig (Standard 127.0.0.1:12000). Wenn das Bliss Mixer-Plugin in LMS aktiv ist, auf 127.0.0.1 lassen – OmniFlow nutzt es automatisch.
+	FR	Uniquement requis pour un serveur HTTP bliss-mixer autonome ou distant (127.0.0.1:12000 par défaut). Si le plugin Bliss Mixer est installé dans LMS, laissez 127.0.0.1 : OmniFlow l'utilisera automatiquement.
+	ES	Solo necesario para un servidor HTTP bliss-mixer independiente o remoto (por defecto 127.0.0.1:12000). Si el plugin Bliss Mixer está instalado en LMS, déjelo en 127.0.0.1 y OmniFlow lo usará automáticamente.
+	IT	Necessario solo per un server HTTP bliss-mixer autonomo o remoto (predefinito 127.0.0.1:12000). Se il plugin Bliss Mixer è installato in LMS, lascia 127.0.0.1: OmniFlow lo userà automaticamente.
+
+PLUGIN_OMNIFLOW_BLISS_PORT
+	EN	Bliss Mixer Port
+	NL	Bliss Mixer-poort
+	DE	Bliss Mixer-Port
+	FR	Port Bliss Mixer
+	ES	Puerto de Bliss Mixer
+	IT	Porta Bliss Mixer
 
 PLUGIN_OMNIFLOW_MIN_RATING
 	EN	Minimum track rating (0-100, 0 = no minimum)
@@ -175,12 +231,12 @@ PLUGIN_OMNIFLOW_RATING_SOURCE
 	IT	Origine valutazioni
 
 PLUGIN_OMNIFLOW_MIX_SIZE
-	EN	MusicIP mix pool size
-	NL	MusicIP-mixgrootte (kandidaten per aanroep)
-	DE	MusicIP-Mixgröße (Kandidaten pro Abruf)
-	FR	Taille du mix MusicIP (candidats par appel)
-	ES	Tamaño de mezcla MusicIP (candidatos por llamada)
-	IT	Dimensione mix MusicIP (candidati per chiamata)
+	EN	Mix pool size (candidates per request)
+	NL	Mixgrootte (kandidaten per aanroep)
+	DE	Mixgröße (Kandidaten pro Abruf)
+	FR	Taille du mix (candidats par appel)
+	ES	Tamaño de mezcla (candidatos por llamada)
+	IT	Dimensione mix (candidati per chiamata)
 
 PLUGIN_OMNIFLOW_TRACKS_TO_ADD
 	EN	Tracks to add per DSTM trigger
@@ -295,12 +351,12 @@ PLUGIN_OMNIFLOW_TASTE_SOURCE
 	IT	Ponderazione profilo gusti (ListenBrainz / Last.fm)
 
 PLUGIN_OMNIFLOW_TASTE_SOURCE_OFF
-	EN	Off (pure MusicIP order)
-	NL	Uit (pure MusicIP-volgorde)
-	DE	Aus (reine MusicIP-Reihenfolge)
-	FR	Désactivé (ordre MusicIP pur)
-	ES	Desactivado (orden puro de MusicIP)
-	IT	Spento (ordine puro MusicIP)
+	EN	Off (pure mixer order)
+	NL	Uit (pure mixvolgorde)
+	DE	Aus (reine Mix-Reihenfolge)
+	FR	Désactivé (ordre du mix pur)
+	ES	Desactivado (orden puro de mezcla)
+	IT	Spento (ordine mix puro)
 
 PLUGIN_OMNIFLOW_TASTE_SOURCE_LB
 	EN	ListenBrainz (public username)
@@ -335,20 +391,20 @@ PLUGIN_OMNIFLOW_TASTE_WEIGHT
 	IT	Peso profilo gusti (0-100 percento)
 
 PLUGIN_OMNIFLOW_TASTE_WEIGHT_HINT
-	EN	(0-100, e.g. 25 = 75% MusicIP / 25% taste)
-	NL	(0-100, bijv. 25 = 75% MusicIP / 25% smaak)
-	DE	(0-100, z. B. 25 = 75% MusicIP / 25% Geschmack)
-	FR	(0-100, ex. 25 = 75% MusicIP / 25% goût)
-	ES	(0-100, ej. 25 = 75% MusicIP / 25% gustos)
-	IT	(0-100, es. 25 = 75% MusicIP / 25% gusti)
+	EN	(0-100, e.g. 25 = 75% mix / 25% taste)
+	NL	(0-100, bijv. 25 = 75% mix / 25% smaak)
+	DE	(0-100, z. B. 25 = 75% Mix / 25% Geschmack)
+	FR	(0-100, ex. 25 = 75% mix / 25% goût)
+	ES	(0-100, ej. 25 = 75% mezcla / 25% gustos)
+	IT	(0-100, es. 25 = 75% mix / 25% gusti)
 
 PLUGIN_OMNIFLOW_TASTE_WEIGHT_DESC
-	EN	Percentage (0-100) for your ListenBrainz/Last.fm top artists in the mix ranking. Recommended: 20-30%. At 100%, MusicIP acoustic order no longer counts within candidates, which can reduce variety and cause bigger style jumps. No tracks are filtered out; hard filters always apply.
-	NL	Percentage (0-100) voor je ListenBrainz/Last.fm topartiesten in de volgorde. Aanbevolen: 20-30%. Bij 100% telt de akoestische MusicIP-volgorde niet meer mee binnen de kandidaten, met kans op minder variatie en grotere stijlsprongen. Er worden geen tracks weggefilterd; harde filters blijven leidend.
-	DE	Prozentsatz (0-100) für deine ListenBrainz/Last.fm Top-Künstler in der Sortierung. Empfohlen: 20-30%. Bei 100% zählt die akustische MusicIP-Reihenfolge nicht mehr, was die Vielfalt senken kann. Es werden keine Titel gefiltert; harte Filter gelten immer.
-	FR	Pourcentage (0-100) pour vos top artistes ListenBrainz/Last.fm dans le classement. Recommandé : 20-30%. À 100%, l'ordre acoustique MusicIP ne compte plus, ce qui peut réduire la variété. Aucun titre n'est filtré ; les filtres stricts restent prioritaires.
-	ES	Porcentaje (0-100) para tus artistas principales de ListenBrainz/Last.fm en la clasificación. Recomendado: 20-30%. Al 100%, el orden acústico de MusicIP ya no cuenta. No se filtran pistas; los filtros estrictos siempre se aplican.
-	IT	Percentuale (0-100) per i tuoi top artisti ListenBrainz/Last.fm nell'ordine. Consigliato: 20-30%. Al 100%, l'ordine acustico MusicIP non conta più. Nessun brano viene scartato; i filtri rigidi restano prioritari.
+	EN	Percentage (0-100) for your ListenBrainz/Last.fm top artists in the mix ranking. Recommended: 20-30%. At 100%, the acoustic mix order no longer counts within candidates, which can reduce variety and cause bigger style jumps. No tracks are filtered out; hard filters always apply.
+	NL	Percentage (0-100) voor je ListenBrainz/Last.fm topartiesten in de volgorde. Aanbevolen: 20-30%. Bij 100% telt de akoestische mixvolgorde niet meer mee binnen de kandidaten, met kans op minder variatie en grotere stijlsprongen. Er worden geen tracks weggefilterd; harde filters blijven leidend.
+	DE	Prozentsatz (0-100) für deine ListenBrainz/Last.fm Top-Künstler in der Sortierung. Empfohlen: 20-30%. Bei 100% zählt die akustische Mix-Reihenfolge nicht mehr, was die Vielfalt senken kann. Es werden keine Titel gefiltert; harte Filter gelten immer.
+	FR	Pourcentage (0-100) pour vos top artistes ListenBrainz/Last.fm dans le classement. Recommandé : 20-30%. À 100%, l'ordre acoustique du mix ne compte plus, ce qui peut réduire la variété. Aucun titre n'est filtré ; les filtres stricts restent prioritaires.
+	ES	Porcentaje (0-100) para tus artistas principales de ListenBrainz/Last.fm en la clasificación. Recomendado: 20-30%. Al 100%, el orden acústico de mezcla ya no cuenta. No se filtran pistas; los filtros estrictos siempre se aplican.
+	IT	Percentuale (0-100) per i tuoi top artisti ListenBrainz/Last.fm nell'ordine. Consigliato: 20-30%. Al 100%, l'ordine acustico del mix non conta più. Nessun brano viene scartato; i filtri rigidi restano prioritari.
 
 PLUGIN_OMNIFLOW_TASTE_RANGE
 	EN	Taste profile period
@@ -575,12 +631,12 @@ PLUGIN_OMNIFLOW_OPEN_GENERAL
 	IT	Impostazioni generali
 
 PLUGIN_OMNIFLOW_GENERAL_LINK_HINT
-	EN	MusicIP server, rating source, path mapping, taste accounts and logging
-	NL	MusicIP-server, ratingbron, padvertaling, smaakaccounts en logging
-	DE	MusicIP-Server, Bewertungsquelle, Pfadmapping, Accounts und Protokollierung
-	FR	Serveur MusicIP, source de notes, chemins, comptes et journaux
-	ES	Servidor MusicIP, fuente de valoraciones, rutas, cuentas y registro
-	IT	Server MusicIP, fonte valutazioni, percorsi, account e log
+	EN	MusicIP & Bliss Mixer servers, rating source, path mapping, taste accounts and logging
+	NL	MusicIP- en Bliss Mixer-servers, ratingbron, padvertaling, smaakaccounts en logging
+	DE	MusicIP- & Bliss Mixer-Server, Bewertungsquelle, Pfadmapping, Accounts und Protokollierung
+	FR	Serveurs MusicIP et Bliss Mixer, source de notes, chemins, comptes et journaux
+	ES	Servidores MusicIP y Bliss Mixer, fuente de valoraciones, rutas, cuentas y registro
+	IT	Server MusicIP e Bliss Mixer, fonte valutazioni, percorsi, account e log
 
 PLUGIN_OMNIFLOW_BACK_TO_PROFILES
 	EN	Mix profiles

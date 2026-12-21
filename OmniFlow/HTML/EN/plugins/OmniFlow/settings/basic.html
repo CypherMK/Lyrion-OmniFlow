@@ -248,6 +248,13 @@
       <input type="text" class="stdedit" id="pf_maxDurationSec" size="6">
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SOURCE" desc="PLUGIN_OMNIFLOW_MIX_SOURCE_DESC" %]
+      <select class="stdedit" id="pf_mixSource">
+        <option value="musicip">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_MUSICIP" | string %]</option>
+        <option value="bliss">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_BLISS" | string %]</option>
+      </select>
+    [% END %]
+
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SIZE" desc="PLUGIN_OMNIFLOW_MIX_SIZE" %]
       <input type="text" class="stdedit" id="pf_mixSize" size="6">
     [% END %]
@@ -353,6 +360,7 @@
     var defaults = {
       id: 'default',
       name: 'Default Flow',
+      mixSource: 'musicip',
       minRating: 60,
       unratedMode: 'exclude',
       unratedRatioCount: 1,
@@ -459,6 +467,7 @@
 
     var stringFields = [
       'name',
+      'mixSource',
       'libraryViewMode',
       'libraryViewId',
       'unratedMode',
@@ -556,6 +565,18 @@
       if (setDefBtn) setDefBtn.style.display = isDef ? 'none' : 'inline-block';
       if (delBtn) delBtn.style.display = profiles.length > 1 ? 'inline-block' : 'none';
       updateTasteWarning();
+      updateMixSourceControls();
+    }
+
+    function updateMixSourceControls() {
+      var srcEl = document.getElementById('pf_mixSource');
+      var isBliss = srcEl && srcEl.value === 'bliss';
+      ['pf_style', 'pf_variety', 'pf_rejectSize', 'pf_rejectType'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.disabled = !!isBliss;
+        el.style.opacity = isBliss ? '0.5' : '1';
+      });
     }
 
     function updateTasteWarning() {
@@ -704,6 +725,7 @@
         readFormIntoActive();
         if (e.target && e.target.id === 'pf_name') renderTabs();
         if (e.target && e.target.id === 'pf_tasteSource') updateTasteWarning();
+        if (e.target && e.target.id === 'pf_mixSource') updateMixSourceControls();
       });
       formContainer.addEventListener('input', function (e) {
         readFormIntoActive();
