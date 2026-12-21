@@ -263,12 +263,12 @@ PLUGIN_OMNIFLOW_VARIETY
 	IT	MusicIP Variety (0-9)
 
 PLUGIN_OMNIFLOW_MIX_GENRE
-	EN	Restrict mix to matching genre
-	NL	Beperk mix tot zelfde genre
-	DE	Mix auf gleiches Genre beschränken
-	FR	Limiter le mix au même genre
-	ES	Limitar mezcla al mismo género
-	IT	Limita il mix allo stesso genere
+	EN	Restrict mix to matching genre (LMS filter; Bliss Mixer uses genregroups when configured)
+	NL	Beperk mix tot zelfde genre (LMS-filter; Bliss Mixer gebruikt alleen geconfigureerde genregroups)
+	DE	Mix auf gleiches Genre beschränken (LMS-Filter; Bliss Mixer nutzt nur konfigurierte genregroups)
+	FR	Limiter le mix au même genre (filtre LMS ; Bliss Mixer utilise genregroups si configuré)
+	ES	Limitar mezcla al mismo género (filtro LMS; Bliss Mixer solo usa genregroups configurados)
+	IT	Limita il mix allo stesso genere (filtro LMS; Bliss Mixer usa solo genregroups configurati)
 
 PLUGIN_OMNIFLOW_REJECT_SIZE
 	EN	MusicIP rejectsize
@@ -279,12 +279,12 @@ PLUGIN_OMNIFLOW_REJECT_SIZE
 	IT	MusicIP rejectsize
 
 PLUGIN_OMNIFLOW_REJECT_TYPE
-	EN	MusicIP rejecttype (artist, album, song)
-	NL	MusicIP rejecttype (artist, album, song)
-	DE	MusicIP rejecttype (artist, album, song)
-	FR	MusicIP rejecttype (artist, album, song)
-	ES	MusicIP rejecttype (artist, album, song)
-	IT	MusicIP rejecttype (artist, album, song)
+	EN	MusicIP rejecttype (tracks, min, mbytes)
+	NL	MusicIP rejecttype (tracks, min, mbytes)
+	DE	MusicIP rejecttype (tracks, min, mbytes)
+	FR	MusicIP rejecttype (tracks, min, mbytes)
+	ES	MusicIP rejecttype (tracks, min, mbytes)
+	IT	MusicIP rejecttype (tracks, min, mbytes)
 
 PLUGIN_OMNIFLOW_ARTIST_COOLDOWN
 	EN	Artist cooldown (tracks)

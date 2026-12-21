@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.1.0';
+our $VERSION = '1.1.1';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -78,7 +78,7 @@ sub initPlugin {
         variety           => 3,
         mixGenre          => 0,
         rejectSize        => 12,
-        rejectType        => 'artist',
+        rejectType        => 'tracks',
         artistCooldown    => 6,
         albumCooldown     => 4,
         trackCooldown     => 20,
@@ -97,7 +97,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"artist","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"artist","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"artist","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip"}]',
     });
 
     if (main::WEBUI) {
@@ -107,6 +107,8 @@ sub initPlugin {
 
     $class->SUPER::initPlugin(@_);
 
+    _applyLogLevel();
+
     if (Slim::Utils::PluginManager->isEnabled('Slim::Plugin::DontStopTheMusic::Plugin')) {
         require Slim::Plugin::DontStopTheMusic::Plugin;
         Slim::Plugin::DontStopTheMusic::Plugin->registerHandler(
@@ -114,6 +116,7 @@ sub initPlugin {
             \&dontStopTheMusic
         );
         _registerProfileHandlers();
+        _reconcileClientProfiles();
         $log->info('Registered DSTM handler: PLUGIN_OMNIFLOW_DSTM (minRating=' . $prefs->get('minRating') . ')');
     }
     else {
@@ -124,8 +127,27 @@ sub initPlugin {
 }
 
 sub onSettingsSaved {
+    _applyLogLevel();
     _registerProfileHandlers();
+    _reconcileClientProfiles();
     _refreshTasteCacheForAllProfiles();
+}
+
+sub _applyLogLevel {
+    my $level = $prefs->get('debugLogging') ? 'DEBUG' : 'INFO';
+    eval {
+        my $logger = Slim::Utils::Log::logger('plugin.omniflow') || $log;
+        if ($logger && $logger->can('level')) {
+            $logger->level($level);
+        }
+    };
+}
+
+sub _normalizeRejectType {
+    my ($raw) = @_;
+    my $val = lc(defined $raw ? $raw : '');
+    return $val if $val eq 'tracks' || $val eq 'min' || $val eq 'mbytes';
+    return 'tracks';
 }
 
 sub _sanitizeProfileId {
@@ -160,7 +182,7 @@ sub _buildLegacyProfile {
         variety              => defined $prefs->get('variety') ? $prefs->get('variety') : 3,
         mixGenre             => $prefs->get('mixGenre') ? 1 : 0,
         rejectSize           => defined $prefs->get('rejectSize') ? $prefs->get('rejectSize') : 12,
-        rejectType           => $prefs->get('rejectType') || 'artist',
+        rejectType           => _normalizeRejectType($prefs->get('rejectType')),
         artistCooldown       => $prefs->get('artistCooldown') || 0,
         albumCooldown        => $prefs->get('albumCooldown') || 0,
         trackCooldown        => $prefs->get('trackCooldown') || 0,
@@ -252,6 +274,33 @@ sub _registerProfileHandlers {
     }
 }
 
+sub _reconcileClientProfiles {
+    return unless Slim::Utils::PluginManager->isEnabled('Slim::Plugin::DontStopTheMusic::Plugin');
+    my %validTokens = map { $_ => 1 } ('PLUGIN_OMNIFLOW_DSTM', @registeredProfileTokens);
+    my $prefix = 'PLUGIN_OMNIFLOW_PROFILE_';
+
+    eval {
+        my $dstmPrefs = preferences('plugin.dontstopthemusic');
+        return unless $dstmPrefs;
+        require Slim::Player::Client;
+        my @clients = Slim::Player::Client::clients();
+        for my $client (@clients) {
+            next unless $client;
+            my $cprefs = $dstmPrefs->client($client);
+            next unless $cprefs;
+            my $current = $cprefs->get('provider') || '';
+            if (index($current, $prefix) == 0 && !$validTokens{$current}) {
+                $cprefs->set('provider', 'PLUGIN_OMNIFLOW_DSTM');
+                $log->info(sprintf(
+                    'Reset client %s from deleted DSTM profile %s to PLUGIN_OMNIFLOW_DSTM',
+                    $client->id,
+                    $current
+                ));
+            }
+        }
+    };
+}
+
 sub _getActiveLibraryId {
     my ($client, $profile) = @_;
     my $mode = $profile ? ($profile->{libraryViewMode} || 'all') : ($prefs->get('libraryViewMode') || 'all');
@@ -303,6 +352,45 @@ sub _isTrackInLibraryView {
     return $hit ? 1 : 0;
 }
 
+sub _batchFetchLibraryViewTrackIds {
+    my ($libraryId, $trackIdsRef) = @_;
+    my %inView;
+    return \%inView unless defined $libraryId && length $libraryId;
+    return \%inView unless $trackIdsRef && ref $trackIdsRef eq 'ARRAY' && @$trackIdsRef;
+
+    my %seen;
+    my @unique = grep { defined $_ && $_ ne '' && !$seen{$_}++ } @$trackIdsRef;
+    return \%inView unless @unique;
+
+    my $chunkSize = 500;
+    my $ok = eval {
+        my $dbh = Slim::Schema->dbh;
+        for (my $i = 0; $i < @unique; $i += $chunkSize) {
+            my $end = $i + $chunkSize - 1;
+            $end = $#unique if $end > $#unique;
+            my @chunk = @unique[$i .. $end];
+            my $placeholders = join(',', ('?') x scalar(@chunk));
+            my $sth = $dbh->prepare(
+                "SELECT track FROM library_track WHERE library = ? AND track IN ($placeholders)"
+            );
+            $sth->execute($libraryId, @chunk);
+            while (my ($tid) = $sth->fetchrow_array) {
+                $inView{$tid} = 1 if defined $tid;
+            }
+            $sth->finish;
+        }
+        return 1;
+    };
+
+    if (!$ok) {
+        $log->warn("Batched Library View lookup failed for library '$libraryId': $@");
+        # Fail open to preserve existing behavior on DB error
+        $inView{$_} = 1 for @unique;
+    }
+
+    return \%inView;
+}
+
 sub _getLibraryViewSize {
     my ($libraryId) = @_;
     return 0 unless defined $libraryId && length $libraryId;
@@ -331,6 +419,7 @@ sub _getLibraryViewTrackUrls {
     $limit = 200 unless defined $limit && $limit > 0;
 
     my @urls;
+    # Intentional random sample for fallback candidates so small Library Views do not repeat the same first tracks
     my $ok = eval {
         my $dbh = Slim::Schema->dbh;
         my $sth = $dbh->prepare_cached(
@@ -360,109 +449,127 @@ sub getDisplayName {
 sub dontStopTheMusic {
     my ($client, $cb, $profileIdOverride) = @_;
 
-    if (!$client) {
-        $cb->($client, []);
-        return;
-    }
-
-    my $profile = _getEffectiveProfile($client, $profileIdOverride);
-    my $activeLibraryId = _getActiveLibraryId($client, $profile);
-
-    # Trigger background taste cache refresh without blocking DSTM
-    _refreshTasteCacheIfNeeded($profile);
-
-    my $seedTracks = _collectSeedTracks($client);
-    if (!scalar @$seedTracks) {
-        $log->warn('No seed tracks available on client ' . $client->id);
-        $cb->($client, []);
-        return;
-    }
-
-    my $cid = $client->id;
-    my $baseCount = $clientAddedCount{$cid} || 0;
-    my $wanted = $profile->{tracksToAdd} || 2;
-    my $unratedSlots = 0;
-
-    if (($profile->{unratedMode} || 'exclude') eq 'ratio') {
-        my $uCount = $profile->{unratedRatioCount} || 0;
-        my $uInterval = $profile->{unratedRatioInterval} || 10;
-        $uInterval = 1 if $uInterval < 1;
-        $uCount = $uInterval if $uCount > $uInterval;
-        if ($uCount > 0) {
-            for my $slot (0 .. ($wanted - 1)) {
-                my $pos = ($baseCount + $slot) % $uInterval;
-                $unratedSlots++ if $pos >= ($uInterval - $uCount);
-            }
-        }
-    }
-
-    my %seedUrlSet = map { $_->url => 1 } @$seedTracks;
-    my $viewSize = length $activeLibraryId ? _getLibraryViewSize($activeLibraryId) : 0;
-    my @extraViewSeeds;
-    if (length $activeLibraryId && $viewSize > 0 && scalar @$seedTracks < 3) {
-        my $sampledUrls = _getLibraryViewTrackUrls($activeLibraryId, 8);
-        for my $u (@$sampledUrls) {
-            next if $seedUrlSet{$u};
-            my $t = _resolveTrackObject($u);
-            next unless $t && $t->can('url');
-            push @extraViewSeeds, $t;
-            last if scalar @extraViewSeeds >= 3;
-        }
-    }
-
-    my $state = {
-        client          => $client,
-        cb              => $cb,
-        profile         => $profile,
-        libraryId       => $activeLibraryId,
-        libraryViewSize => $viewSize,
-        seeds           => $seedTracks,
-        extraViewSeeds  => \@extraViewSeeds,
-        seedUrlSet      => \%seedUrlSet,
-        attempt         => 0,
-        maxRetries      => ($profile->{fallbackBehavior} || 'retry_next_seed') eq 'stop_strict'
-            ? 1
-            : ($profile->{maxRetries} || 3),
-        wanted          => $wanted,
-        unratedSlots    => $unratedSlots,
-        selected        => [],
-        fallbackUnrated => [],
-        seenUrls        => {},
-        triedSeeds      => {},
-        latin1Retried   => {},
-        tasteHits       => 0,
-        tasteChecked    => 0,
-        tasteCached     => 0,
-        elapsedMs       => 0,
-        skipStats       => {
-            lines         => 0,
-            dups          => 0,
-            notInDb       => 0,
-            libraryView   => 0,
-            genre         => 0,
-            excluded      => 0,
-            duration      => 0,
-            repeatDays    => 0,
-            unrated       => 0,
-            unratedNoSlot => 0,
-            ratingLow     => 0,
-            cooldown      => 0,
-        },
+    my $cbCalled = 0;
+    my $safeCb = sub {
+        return if $cbCalled;
+        $cbCalled = 1;
+        my ($retClient, $urlsRef) = @_;
+        $urlsRef = [] unless ref $urlsRef eq 'ARRAY';
+        $cb->($retClient, $urlsRef) if $cb;
     };
 
-    $log->info(sprintf(
-        'Starting DSTM mix (profile="%s", source=%s, libraryView="%s"%s) for client %s',
-        ($profile->{name} || $profile->{id} || 'default'),
-        ($profile->{mixSource} || 'musicip'),
-        ($activeLibraryId || 'all'),
-        (length $activeLibraryId ? ", libraryViewSize=$viewSize" : ''),
-        $cid
-    ));
+    if (!$client) {
+        $safeCb->($client, []);
+        return;
+    }
 
-    # Seed URLs must never be immediately re-added
-    $state->{seenUrls}->{$_->url} = 1 for @$seedTracks;
+    my $ok = eval {
+        my $profile = _getEffectiveProfile($client, $profileIdOverride);
+        my $activeLibraryId = _getActiveLibraryId($client, $profile);
 
-    _fetchNextMixBatch($state);
+        # Trigger background taste cache refresh without blocking DSTM
+        _refreshTasteCacheIfNeeded($profile);
+
+        my $seedTracks = _collectSeedTracks($client);
+        if (!scalar @$seedTracks) {
+            $log->warn('No local seed tracks available on client ' . $client->id);
+            $safeCb->($client, []);
+            return 1;
+        }
+
+        my $cid = $client->id;
+        my $baseCount = $clientAddedCount{$cid} || 0;
+        my $wanted = $profile->{tracksToAdd} || 2;
+        my $unratedSlots = 0;
+
+        if (($profile->{unratedMode} || 'exclude') eq 'ratio') {
+            my $uCount = $profile->{unratedRatioCount} || 0;
+            my $uInterval = $profile->{unratedRatioInterval} || 10;
+            $uInterval = 1 if $uInterval < 1;
+            $uCount = $uInterval if $uCount > $uInterval;
+            if ($uCount > 0) {
+                for my $slot (0 .. ($wanted - 1)) {
+                    my $pos = ($baseCount + $slot) % $uInterval;
+                    $unratedSlots++ if $pos >= ($uInterval - $uCount);
+                }
+            }
+        }
+
+        my %seedUrlSet = map { $_->url => 1 } @$seedTracks;
+        my $viewSize = length $activeLibraryId ? _getLibraryViewSize($activeLibraryId) : 0;
+        my @extraViewSeeds;
+        if (length $activeLibraryId && $viewSize > 0 && scalar @$seedTracks < 3) {
+            my $sampledUrls = _getLibraryViewTrackUrls($activeLibraryId, 8);
+            for my $u (@$sampledUrls) {
+                next if $seedUrlSet{$u};
+                my $t = _resolveTrackObject($u);
+                next unless $t && $t->can('url');
+                push @extraViewSeeds, $t;
+                last if scalar @extraViewSeeds >= 3;
+            }
+        }
+
+        my $state = {
+            client          => $client,
+            cb              => $safeCb,
+            finalized       => 0,
+            profile         => $profile,
+            libraryId       => $activeLibraryId,
+            libraryViewSize => $viewSize,
+            seeds           => $seedTracks,
+            extraViewSeeds  => \@extraViewSeeds,
+            seedUrlSet      => \%seedUrlSet,
+            attempt         => 0,
+            maxRetries      => ($profile->{fallbackBehavior} || 'retry_next_seed') eq 'stop_strict'
+                ? 1
+                : ($profile->{maxRetries} || 3),
+            wanted          => $wanted,
+            unratedSlots    => $unratedSlots,
+            selected        => [],
+            fallbackUnrated => [],
+            seenUrls        => {},
+            triedSeeds      => {},
+            latin1Retried   => {},
+            tasteHits       => 0,
+            tasteChecked    => 0,
+            tasteCached     => 0,
+            elapsedMs       => 0,
+            skipStats       => {
+                lines         => 0,
+                dups          => 0,
+                notInDb       => 0,
+                libraryView   => 0,
+                genre         => 0,
+                excluded      => 0,
+                duration      => 0,
+                repeatDays    => 0,
+                unrated       => 0,
+                unratedNoSlot => 0,
+                ratingLow     => 0,
+                cooldown      => 0,
+            },
+        };
+
+        $log->info(sprintf(
+            'Starting DSTM mix (profile="%s", source=%s, libraryView="%s"%s) for client %s',
+            ($profile->{name} || $profile->{id} || 'default'),
+            ($profile->{mixSource} || 'musicip'),
+            ($activeLibraryId || 'all'),
+            (length $activeLibraryId ? ", libraryViewSize=$viewSize" : ''),
+            $cid
+        ));
+
+        # Seed URLs must never be immediately re-added
+        $state->{seenUrls}->{$_->url} = 1 for @$seedTracks;
+
+        _fetchNextMixBatch($state);
+        return 1;
+    };
+
+    if (!$ok) {
+        $log->error("Unhandled error in dontStopTheMusic (resetting DSTM active flag via empty callback): $@");
+        $safeCb->($client, []);
+    }
 }
 
 sub _resolveTrackObject {
@@ -474,10 +581,21 @@ sub _resolveTrackObject {
     if (!ref $item && length $item) {
         return eval { Slim::Schema->objectForUrl({ url => $item }) };
     }
-    if (ref $item eq 'HASH' && $item->{url}) {
-        return eval { Slim::Schema->objectForUrl({ url => $item->{url} }) };
+    if (ref $item eq 'HASH') {
+        if ($item->{url}) {
+            return eval { Slim::Schema->objectForUrl({ url => $item->{url} }) };
+        }
+        if (defined $item->{id} && length $item->{id}) {
+            return eval { Slim::Schema->find('Track', $item->{id}) };
+        }
     }
     return undef;
+}
+
+sub _isLocalFileUrl {
+    my ($url) = @_;
+    return 0 unless defined $url && length $url;
+    return $url =~ m{^file://}i ? 1 : 0;
 }
 
 sub _collectSeedTracks {
@@ -491,6 +609,10 @@ sub _collectSeedTracks {
         return unless $track && $track->can('url');
         my $url = $track->url;
         return unless defined $url && length $url;
+        if (!_isLocalFileUrl($url)) {
+            $log->debug("Skipping non-local seed URL for acoustic mix: $url");
+            return;
+        }
         return if $seen{$url};
         $seen{$url} = 1;
         push @seeds, $track;
@@ -551,7 +673,7 @@ sub _pickSeedForAttempt {
     my $profile  = $state->{profile} || _buildLegacyProfile();
     my $fallback = $state->{fallbackOverride} || $profile->{fallbackBehavior} || 'retry_next_seed';
     my @seedPool = @{$state->{seeds}};
-    if ((length($state->{libraryId} || '') || $state->{blissSeedRescued}) && $state->{extraViewSeeds} && @{$state->{extraViewSeeds}}) {
+    if (length($state->{libraryId} || '') && $state->{extraViewSeeds} && @{$state->{extraViewSeeds}}) {
         push @seedPool, @{$state->{extraViewSeeds}};
     }
     my $seedCount = scalar @seedPool;
@@ -667,11 +789,20 @@ sub _fetchBlissMix {
     $state->{triedSeeds}->{$seedUrl} = ($state->{triedSeeds}->{$seedUrl} || 0) + 1;
     $state->{attempt}++;
 
-    my $count = $profile->{mixSize} || 50;
-    $count = 50 if $count > 50;
-    $count = 1  if $count < 1;
+    my $rawCount = int($profile->{mixSize} || 50);
+    my $count = $rawCount;
+    if ($count > 50) {
+        $log->info("Bliss Mixer count clamped from $rawCount to 50 (Bliss API maximum).");
+        $count = 50;
+    }
+    $count = 1 if $count < 1;
 
     my $seedRel = _trackToBlissPath($seedTrack, \@mediaDirs);
+    if (!length $seedRel) {
+        $log->warn('Skipping Bliss Mixer seed with empty relative path: ' . ($seedUrl || 'unknown'));
+        _fetchNextMixBatch($state);
+        return;
+    }
     my @previous;
     my $playlist = eval { Slim::Player::Playlist::playList($state->{client}) } || [];
     for my $item (reverse @$playlist) {
@@ -749,13 +880,19 @@ sub _fetchBlissMix {
         },
         sub {
             my ($httpObj, $error) = @_;
-            if ($blissPluginEnabled) {
+            my $isHttpStatusError = (($error || '') =~ /\b[45]\d\d\b/) ? 1 : 0;
+            if ($blissPluginEnabled && !$isHttpStatusError) {
                 $state->{blissHttpUnreachable} = 1;
                 $log->info("Bliss Mixer HTTP ($url) unreachable ($error); falling back to LMS BlissMixer plugin.");
                 _fetchBlissMixerCli($state, $seedTrack, $count, 'list', \@mediaDirs);
                 return;
             }
-            $log->error("Bliss Mixer request failed: $error");
+            if ($isHttpStatusError) {
+                $log->error("Bliss Mixer HTTP ($url) returned error status ($error); not switching to LMS CLI fallback.");
+            }
+            else {
+                $log->error("Bliss Mixer request failed: $error");
+            }
             _fetchNextMixBatch($state);
         },
         {
@@ -813,19 +950,23 @@ sub _findBlissDbPath {
     return '';
 }
 
-sub _diagnoseAndRescueBlissDb {
+sub _diagnoseBlissDb {
     my ($state, $seedTrack, $cliCount, $mediaDirsRef) = @_;
     my $dbPath = _findBlissDbPath();
     my $seedRel = _trackToBlissPath($seedTrack, $mediaDirsRef);
     my $dbTracks = -1;
     my $seedInDb = 0;
     my $sampleFile = '';
-    my @rescuedSeeds;
 
     if (length $dbPath) {
         eval {
             require DBI;
-            my $dbh = DBI->connect("dbi:SQLite:dbname=$dbPath", '', '', { RaiseError => 0, PrintError => 0 });
+            my $dbh = DBI->connect(
+                "dbi:SQLite:dbname=$dbPath",
+                '',
+                '',
+                { RaiseError => 0, PrintError => 0, ReadOnly => 1 }
+            );
             if ($dbh) {
                 my $sth = $dbh->prepare('SELECT COUNT(1) FROM TracksV2 WHERE COALESCE(Ignore, 0) = 0');
                 if ($sth && $sth->execute()) {
@@ -850,28 +991,13 @@ sub _diagnoseAndRescueBlissDb {
                 }
                 $sthSample->finish() if $sthSample;
 
-                if ($dbTracks > 0 && !$seedInDb && !$state->{blissSeedRescued}) {
-                    my $sthAlt = $dbh->prepare('SELECT File FROM TracksV2 WHERE COALESCE(Ignore, 0) = 0 ORDER BY RANDOM() LIMIT 12');
-                    if ($sthAlt && $sthAlt->execute()) {
-                        while (my ($f) = $sthAlt->fetchrow_array()) {
-                            next unless defined $f && length $f;
-                            my ($tr) = _blissPathToTrack($f, $mediaDirsRef);
-                            next unless $tr && $tr->can('url');
-                            next if $state->{seedUrlSet}->{$tr->url};
-                            push @rescuedSeeds, $tr;
-                            last if scalar @rescuedSeeds >= 3;
-                        }
-                    }
-                    $sthAlt->finish() if $sthAlt;
-                }
-
                 $dbh->disconnect();
             }
         };
     }
 
     $log->info(sprintf(
-        'Bliss Mixer diagnostic: cliCount=%s, blissDb=%s, dbTracks=%s, seedInDb=%d, seedRel="%s", sampleDbFile="%s"',
+        'Bliss Mixer diagnostic (read-only): cliCount=%s, blissDb=%s, dbTracks=%s, seedInDb=%d, seedRel="%s", sampleDbFile="%s"',
         (defined $cliCount ? $cliCount : 'undef'),
         (length $dbPath ? $dbPath : 'missing'),
         ($dbTracks >= 0 ? $dbTracks : 'unreadable'),
@@ -879,16 +1005,6 @@ sub _diagnoseAndRescueBlissDb {
         $seedRel,
         $sampleFile
     ));
-
-    if (@rescuedSeeds && !$state->{blissSeedRescued}) {
-        $state->{blissSeedRescued} = 1;
-        push @{$state->{extraViewSeeds}}, @rescuedSeeds;
-        $state->{fallbackOverride} = 'retry_next_seed';
-        if ($state->{attempt} >= $state->{maxRetries}) {
-            $state->{maxRetries} = $state->{attempt} + 1;
-        }
-        $log->info('Seed track is not in bliss.db; queued ' . scalar(@rescuedSeeds) . ' analyzed track(s) from bliss.db as fallback seeds.');
-    }
 }
 
 sub _fetchBlissViaDstmPlugin {
@@ -905,38 +1021,59 @@ sub _fetchBlissViaDstmPlugin {
     $log->info('Trying Plugins::BlissMixer::Plugin::_dstmMix as fallback candidate source.');
 
     my $called = 0;
+    my $watchdogSub;
+    my $finishDstm = sub {
+        my ($urlsRef, $timedOut) = @_;
+        return if $called;
+        $called = 1;
+        if ($watchdogSub) {
+            eval { Slim::Utils::Timers::killTimers($state, $watchdogSub) };
+            undef $watchdogSub;
+        }
+        $urlsRef = [] unless ref $urlsRef eq 'ARRAY';
+        $st->{lines} += scalar(@$urlsRef);
+        if ($timedOut) {
+            $log->warn('Bliss Mixer (_dstmMix) timed out waiting for callback; continuing.');
+        }
+        else {
+            $log->info('Bliss Mixer (_dstmMix) returned ' . scalar(@$urlsRef) . ' candidate URL(s).');
+        }
+
+        my @resolved;
+        for my $u (@$urlsRef) {
+            next unless defined $u && length $u;
+            if ($state->{seenUrls}->{$u}) {
+                $st->{dups}++;
+                next;
+            }
+            $state->{seenUrls}->{$u} = 1;
+            my $track = eval { Slim::Schema->objectForUrl({ url => $u }) };
+            if (!$track) {
+                $st->{notInDb}++;
+                next;
+            }
+            push @resolved, {
+                track   => $track,
+                lmsPath => _urlToFilePath($u),
+                url     => $u,
+            };
+        }
+
+        _evaluateCandidateTracks($state, $seedTrack, \@resolved, 'Bliss Mixer');
+    };
+
+    my $deadlineSec = ($prefs->get('httpTimeoutSec') || 10) + 15;
+    $watchdogSub = sub {
+        $finishDstm->([], 1);
+    };
+    eval { Slim::Utils::Timers::setTimer($state, Time::HiRes::time() + $deadlineSec, $watchdogSub) };
+
     my $ok = eval {
         Plugins::BlissMixer::Plugin::_dstmMix(
             $client,
             sub {
-                return if $called;
-                $called = 1;
                 my ($retClient, $urlsRef) = @_;
-                $urlsRef = [] unless ref $urlsRef eq 'ARRAY';
-                $st->{lines} += scalar(@$urlsRef);
-                $log->info('Bliss Mixer (_dstmMix) returned ' . scalar(@$urlsRef) . ' candidate URL(s).');
-
-                my @resolved;
-                for my $u (@$urlsRef) {
-                    next unless defined $u && length $u;
-                    if ($state->{seenUrls}->{$u}) {
-                        $st->{dups}++;
-                        next;
-                    }
-                    $state->{seenUrls}->{$u} = 1;
-                    my $track = eval { Slim::Schema->objectForUrl({ url => $u }) };
-                    if (!$track) {
-                        $st->{notInDb}++;
-                        next;
-                    }
-                    push @resolved, {
-                        track   => $track,
-                        lmsPath => _urlToFilePath($u),
-                        url     => $u,
-                    };
-                }
-
-                _evaluateCandidateTracks($state, $seedTrack, \@resolved, 'Bliss Mixer');
+                $finishDstm->($urlsRef, 0);
             },
             ($profile->{mixGenre} ? 1 : 0),
             0
@@ -945,6 +1082,10 @@ sub _fetchBlissViaDstmPlugin {
     };
 
     if (!$ok) {
+        if ($watchdogSub) {
+            eval { Slim::Utils::Timers::killTimers($state, $watchdogSub) };
+            undef $watchdogSub;
+        }
         $log->warn("Bliss Mixer (_dstmMix) call failed: $@");
         return 0;
     }
@@ -1028,7 +1169,7 @@ sub _fetchBlissMixerCli {
                 }
                 if (!$state->{blissDiagnosed}->{$seedTrack->url}) {
                     $state->{blissDiagnosed}->{$seedTrack->url} = 1;
-                    _diagnoseAndRescueBlissDb($state, $seedTrack, $cliCount, $mediaDirsRef);
+                    _diagnoseBlissDb($state, $seedTrack, $cliCount, $mediaDirsRef);
                 }
                 if (_fetchBlissViaDstmPlugin($state, $seedTrack)) {
                     return;
@@ -1213,7 +1354,7 @@ sub _buildMusicIpMixUrl {
     my $rejectSize = defined $rejectSizeOverride
         ? $rejectSizeOverride
         : (defined $profile->{rejectSize} ? $profile->{rejectSize} : 12);
-    my $rejectType = $profile->{rejectType} || 'artist';
+    my $rejectType = _normalizeRejectType($profile->{rejectType});
 
     my $lmsPath = _urlToFilePath($seedTrack->url);
     my $mipPath = _translatePath(
@@ -1282,22 +1423,39 @@ sub _evaluateCandidateTracks {
     my @eligibleRated;
     my @eligibleUnrated;
 
+    my @resolvedTracks;
     for my $cand (@$candidatesRef) {
         my $lmsPath = $cand->{lmsPath};
         my $url     = $cand->{url};
-
-        my $track = $cand->{track} || Slim::Schema->objectForUrl({ url => $url });
+        my $track   = $cand->{track} || Slim::Schema->objectForUrl({ url => $url });
         if (!$track) {
             $st->{notInDb}++;
             $log->debug("Skip (not in LMS DB): $lmsPath");
             next;
         }
+        push @resolvedTracks, { track => $track, lmsPath => $lmsPath, url => $url };
+    }
 
-        # Optional LMS Library View (Virtual Library) restriction
-        if (length $libraryId && !_isTrackInLibraryView($track, $libraryId)) {
-            $st->{libraryView}++;
-            $log->debug("Skip (outside library view '$libraryId'): " . $track->title);
-            next;
+    my $viewSet;
+    if (length $libraryId && @resolvedTracks) {
+        my @trackIds = map { $_->{track}->can('id') ? $_->{track}->id : () } @resolvedTracks;
+        $viewSet = _batchFetchLibraryViewTrackIds($libraryId, \@trackIds);
+    }
+
+    for my $cand (@resolvedTracks) {
+        my $lmsPath = $cand->{lmsPath};
+        my $url     = $cand->{url};
+        my $track   = $cand->{track};
+
+        # Optional LMS Library View (Virtual Library) restriction (batched lookup)
+        if (length $libraryId) {
+            my $tid = $track->can('id') ? $track->id : undef;
+            my $allowed = (defined $tid && $viewSet) ? $viewSet->{$tid} : _isTrackInLibraryView($track, $libraryId);
+            if (!$allowed) {
+                $st->{libraryView}++;
+                $log->debug("Skip (outside library view '$libraryId'): " . $track->title);
+                next;
+            }
         }
 
         # Optional genre guard matching mixGenre behavior
@@ -1970,6 +2128,8 @@ sub _violatesCooldown {
 
 sub _finalizeSelection {
     my ($state) = @_;
+    return if !$state || $state->{finalized};
+    $state->{finalized} = 1;
     my $client      = $state->{client};
     my $cid         = $client->id;
     my $profile     = $state->{profile} || _buildLegacyProfile();

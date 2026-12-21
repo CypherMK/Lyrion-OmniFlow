@@ -281,9 +281,9 @@
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_TYPE" desc="PLUGIN_OMNIFLOW_REJECT_TYPE" %]
       <select class="stdedit" id="pf_rejectType">
-        <option value="artist">artist</option>
-        <option value="album">album</option>
-        <option value="song">song</option>
+        <option value="tracks">tracks</option>
+        <option value="min">min</option>
+        <option value="mbytes">mbytes</option>
       </select>
     [% END %]
 
@@ -379,7 +379,7 @@
       variety: 3,
       mixGenre: false,
       rejectSize: 12,
-      rejectType: 'artist',
+      rejectType: 'tracks',
       artistCooldown: 6,
       albumCooldown: 4,
       trackCooldown: 20,
