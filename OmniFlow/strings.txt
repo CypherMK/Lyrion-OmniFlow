@@ -1117,3 +1117,155 @@ PLUGIN_OMNIFLOW_TASTE_MISSING_LFM
 	FR	Le nom d'utilisateur ou la clé API Last.fm est vide dans les Paramètres généraux.
 	ES	El usuario o la clave API de Last.fm están vacíos en Configuración general.
 	IT	Nome utente o chiave API Last.fm vuoti nelle Impostazioni generali.
+
+PLUGIN_OMNIFLOW_TEST_TAB
+	EN	Test profile
+	NL	Test profiel
+	DE	Profil testen
+	FR	Tester le profil
+	ES	Probar perfil
+	IT	Testa profilo
+
+PLUGIN_OMNIFLOW_TEST_TITLE
+	EN	Test profile (dry run)
+	NL	Test profiel (proeflijst)
+	DE	Profil testen (Vorschau)
+	FR	Tester le profil (aperçu)
+	ES	Probar perfil (vista previa)
+	IT	Testa profilo (anteprima)
+
+PLUGIN_OMNIFLOW_TEST_DESC
+	EN	Build a preview list of up to 50 tracks (30-second limit) using the selected profile without changing your active playlist.
+	NL	Maak een proeflijst van maximaal 50 nummers (tijdlimiet 30 seconden) met het gekozen profiel zonder je actieve afspeellijst aan te passen.
+	DE	Erstellt eine Vorschau mit bis zu 50 Titeln (30s-Limit) für das gewählte Profil, ohne die laufende Wiedergabeliste zu ändern.
+	FR	Génère un aperçu allant jusqu’à 50 pistes (limite 30 s) avec le profil sélectionné sans modifier la liste de lecture active.
+	ES	Genera una vista previa de hasta 50 pistas (límite 30 s) con el perfil seleccionado sin modificar la lista activa.
+	IT	Genera un’anteprima fino a 50 brani (limite 30 s) con il profilo selezionato senza modificare la playlist attiva.
+
+PLUGIN_OMNIFLOW_TEST_PROFILE
+	EN	Profile
+	NL	Profiel
+	DE	Profil
+	FR	Profil
+	ES	Perfil
+	IT	Profilo
+
+PLUGIN_OMNIFLOW_TEST_ARTIST
+	EN	Seed artist (optional)
+	NL	Seed artiest (optioneel)
+	DE	Start-Interpret (optional)
+	FR	Artiste source (optionnel)
+	ES	Artista semilla (opcional)
+	IT	Artista seed (opzionale)
+
+PLUGIN_OMNIFLOW_TEST_TRACK
+	EN	Seed track (optional)
+	NL	Seed nummer (optioneel)
+	DE	Start-Titel (optional)
+	FR	Titre source (optionnel)
+	ES	Pista semilla (opcional)
+	IT	Brano seed (opzionale)
+
+PLUGIN_OMNIFLOW_TEST_SEED_HINT
+	EN	Leave artist and track empty to start from a frequently played track.
+	NL	Laat artiest en nummer leeg om te starten vanaf een vaak gespeeld nummer.
+	DE	Leer lassen, um mit einem häufig gespielten Titel zu starten.
+	FR	Laissez vide pour démarrer depuis un titre souvent écouté.
+	ES	Déjalo vacío para empezar con una pista reproducida con frecuencia.
+	IT	Lascia vuoto per partire da un brano ascoltato di frequente.
+
+PLUGIN_OMNIFLOW_TEST_RUN
+	EN	Run test
+	NL	Start test
+	DE	Test starten
+	FR	Lancer le test
+	ES	Ejecutar prueba
+	IT	Avvia test
+
+PLUGIN_OMNIFLOW_TEST_RUNNING
+	EN	Building preview playlist...
+	NL	Proeflijst wordt opgebouwd...
+	DE	Vorschau wird erstellt...
+	FR	Génération de l’aperçu...
+	ES	Generando vista previa...
+	IT	Creazione anteprima...
+
+PLUGIN_OMNIFLOW_TEST_SUMMARY
+	EN	Summary
+	NL	Samenvatting
+	DE	Zusammenfassung
+	FR	Résumé
+	ES	Resumen
+	IT	Riepilogo
+
+PLUGIN_OMNIFLOW_TEST_DEBUG_HINT
+	EN	For full candidate-by-candidate details, check server.log.
+	NL	Voor volledige details per nummer: zie server.log.
+	DE	Für vollständige Details je Titel siehe server.log.
+	FR	Pour les détails complets piste par piste, consultez server.log.
+	ES	Para ver el detalle completo pista por pista, consulta server.log.
+	IT	Per i dettagli completi brano per brano, controlla server.log.
+
+PLUGIN_OMNIFLOW_TEST_NO_SEED
+	EN	No matching seed track found in your LMS library.
+	NL	Geen passend seed-nummer gevonden in je LMS-bibliotheek.
+	DE	Kein passender Start-Titel in der LMS-Bibliothek gefunden.
+	FR	Aucun titre source correspondant trouvé dans votre bibliothèque LMS.
+	ES	No se encontró ninguna pista semilla coincidente en tu biblioteca LMS.
+	IT	Nessun brano seed corrispondente trovato nella libreria LMS.
+
+PLUGIN_OMNIFLOW_TEST_ERROR
+	EN	Test run failed. Check server.log for details.
+	NL	Test mislukt. Zie server.log voor details.
+	DE	Test fehlgeschlagen. Details siehe server.log.
+	FR	Échec du test. Consultez server.log.
+	ES	La prueba falló. Revisa server.log.
+	IT	Test non riuscito. Controlla server.log.
+
+PLUGIN_OMNIFLOW_TEST_COL_TRACK
+	EN	Track
+	NL	Nummer
+	DE	Titel
+	FR	Piste
+	ES	Pista
+	IT	Brano
+
+PLUGIN_OMNIFLOW_TEST_COL_ARTIST
+	EN	Artist
+	NL	Artiest
+	DE	Interpret
+	FR	Artiste
+	ES	Artista
+	IT	Artista
+
+PLUGIN_OMNIFLOW_TEST_COL_GENRE
+	EN	Genre
+	NL	Genre
+	DE	Genre
+	FR	Genre
+	ES	Género
+	IT	Genere
+
+PLUGIN_OMNIFLOW_TEST_COL_RATING
+	EN	Rating
+	NL	Rating
+	DE	Bewertung
+	FR	Note
+	ES	Puntuación
+	IT	Voto
+
+PLUGIN_OMNIFLOW_TEST_COL_ROUND
+	EN	Round
+	NL	Ronde
+	DE	Runde
+	FR	Tour
+	ES	Ronda
+	IT	Round
+
+PLUGIN_OMNIFLOW_TEST_EMPTY
+	EN	No tracks matched your profile filters.
+	NL	Geen nummers voldeden aan je profielfilters.
+	DE	Keine Titel entsprachen den Profilfiltern.
+	FR	Aucune piste ne correspond aux filtres de ce profil.
+	ES	Ninguna pista cumplió los filtros del perfil.
+	IT	Nessun brano ha soddisfatto i filtri del profilo.

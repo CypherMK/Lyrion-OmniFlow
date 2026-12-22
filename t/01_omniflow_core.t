@@ -299,5 +299,162 @@ is($dedupe_state->{skipStats}{songVersion}, 2, 'dedupeSongVersions tracks both r
 is($dedupe_state->{skipStats}{repeatDays}, 0, 'dedupeSongVersions does not inflate repeatDays counter');
 is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate cooldown counter');
 
+# 13. Test Profile dry-run builder (custom seed + frequent fallback + 50/30s cap + summary)
+{
+    local %main::MOCK_PERSISTENT = %main::MOCK_PERSISTENT;
+    my @dr_pool;
+    for my $i (1 .. 6) {
+        my $t = MockTrack->new(
+            id     => 400 + $i,
+            url    => "file:///music/Test/track_$i.flac",
+            title  => "DryTrack $i",
+            artist => "DryArtist $i",
+            album  => "DryAlbum $i",
+            secs   => 200,
+            genre  => 'Rock',
+        );
+        $main::TRACKS_BY_URL{$t->url} = $t;
+        $main::MOCK_PERSISTENT{$t->url} = { rating => 85, lastPlayed => 0, playCount => (100 - $i) };
+        push @dr_pool, $t;
+    }
+    my $dr_low = MockTrack->new(
+        id => 499, url => 'file:///music/Test/low.flac', title => 'DryLow', artist => 'DryLowArtist', album => 'Low', secs => 200, genre => 'Rock'
+    );
+    $main::TRACKS_BY_URL{$dr_low->url} = $dr_low;
+    $main::MOCK_PERSISTENT{$dr_low->url} = { rating => 20, lastPlayed => 0, playCount => 1 };
+
+    # Mock MusicIP returning pool + low-rated track once per seed
+    my $dr_calls = 0;
+    no warnings 'redefine';
+    local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+        my ($self, $url, %args) = @_;
+        $dr_calls++;
+        my $body = join("\n", map { my $p = $_->url; $p =~ s{^file://}{}; $p } ($dr_low, @dr_pool)) . "\n";
+        $self->{mock_content} = $body;
+        if ($self->{cb}) {
+            $self->{cb}->($self);
+        }
+    };
+    local *Slim::Networking::SimpleAsyncHTTP::content = sub {
+        my $self = shift;
+        return defined $self->{mock_content} ? $self->{mock_content} : '';
+    };
+    use warnings 'redefine';
+
+    my $dr_prof = {
+        id => 'test_prof', name => 'Test Prof', mixSource => 'musicip',
+        minRating => 60, unratedMode => 'exclude', trackRepeatDays => 0,
+        dedupeSongVersions => 0, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0,
+        excludedGenres => '', excludedArtists => '', excludedPathPatterns => '', excludedTitleKeywords => '',
+        excludeCompilations => 0, minDurationSec => 0, maxDurationSec => 0,
+        mixSize => 50, tracksToAdd => 2, style => 140, variety => 3, mixGenre => 0,
+        rejectSize => 0, rejectType => 'tracks', maxRetries => 1, fallbackBehavior => 'retry_next_seed',
+        tasteSource => 'off', tasteWeight => 0, tasteRange => 'year', libraryViewMode => 'all', libraryViewId => '',
+    };
+
+    my $jobId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile           => $dr_prof,
+        artist            => 'DryArtist 1',
+        title             => 'DryTrack 1',
+        targetCount       => 50,
+        timeLimitSec      => 30,
+        deterministicSeed => 1,
+    });
+    my $st = Plugins::OmniFlow::Plugin::getProfileTestStatus($jobId);
+    is($st->{status}, 'done', 'dry-run test profile job finishes cleanly');
+    is($st->{timeLimitSec}, 30, 'dry-run defaults/accepts 30s time limit');
+    is($st->{maxRounds}, 100, 'dry-run defaults maxRounds to 100');
+    is($st->{seedOrigin}, 'custom', 'dry-run honors explicit artist/title seed');
+    is($st->{seedTitle}, 'DryTrack 1', 'dry-run uses matched seed track');
+    ok($st->{foundCount} >= 1, 'dry-run collects eligible tracks');
+    ok(($st->{skipSummary}{ratingLow} || 0) >= 1, 'dry-run records ratingLow skips in summary');
+
+    # Empty seed picks most frequently played track automatically
+    my $autoId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile           => $dr_prof,
+        targetCount       => 50,
+        deterministicSeed => 1,
+    });
+    my $autoSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($autoId);
+    is($autoSt->{status}, 'done', 'dry-run with empty seed finishes cleanly');
+    is($autoSt->{timeLimitSec}, 30, 'dry-run defaults to 30s when timeLimitSec omitted');
+    is($autoSt->{seedOrigin}, 'frequent', 'dry-run with empty seed picks frequent track');
+    is($autoSt->{seedTitle}, 'DryTrack 1', 'dry-run picks highest playCount track deterministically');
+
+    # Empty seed returns no_seed_match when query matches nothing
+    my $missId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile      => $dr_prof,
+        artist       => 'NoSuchArtistXYZ',
+        title        => 'NoSuchTrackXYZ',
+        targetCount  => 50,
+        timeLimitSec => 30,
+    });
+    my $missSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($missId);
+    is($missSt->{status}, 'error', 'dry-run reports error when explicit seed is missing');
+    is($missSt->{error}, 'no_seed_match', 'dry-run error code is no_seed_match');
+
+    # Ratio mode (1 unrated per 10 tracks) must NOT let unrated tracks fill all slots ahead of rated tracks
+    my @ratio_pool;
+    for my $i (1 .. 18) {
+        my $t = MockTrack->new(
+            id     => 500 + $i,
+            url    => "file:///music/Ratio/rated_$i.flac",
+            title  => "RatioRated $i",
+            artist => "RatioRatedArtist $i",
+            album  => "RatioRatedAlbum $i",
+            secs   => 200,
+            genre  => 'Rock',
+        );
+        $main::TRACKS_BY_URL{$t->url} = $t;
+        $main::MOCK_PERSISTENT{$t->url} = { rating => 80, lastPlayed => 0, playCount => 50 };
+        push @ratio_pool, $t;
+    }
+    my @ratio_unrated;
+    for my $i (1 .. 15) {
+        my $u = MockTrack->new(
+            id     => 600 + $i,
+            url    => "file:///music/Ratio/unrated_$i.flac",
+            title  => "RatioUnrated $i",
+            artist => "RatioUnratedArtist $i",
+            album  => "RatioUnratedAlbum $i",
+            secs   => 200,
+            genre  => 'Rock',
+        );
+        $main::TRACKS_BY_URL{$u->url} = $u;
+        $main::MOCK_PERSISTENT{$u->url} = { rating => 0, lastPlayed => 0, playCount => 5 };
+        push @ratio_unrated, $u;
+    }
+
+    no warnings 'redefine';
+    local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+        my ($self, $url, %args) = @_;
+        my $body = join("\n", map { my $p = $_->url; $p =~ s{^file://}{}; $p } (@ratio_unrated, @ratio_pool)) . "\n";
+        $self->{mock_content} = $body;
+        $self->{cb}->($self) if $self->{cb};
+    };
+    use warnings 'redefine';
+
+    my $ratio_prof = {
+        %$dr_prof,
+        unratedMode          => 'ratio',
+        unratedRatioCount    => 1,
+        unratedRatioInterval => 10,
+    };
+    my $ratioId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile           => $ratio_prof,
+        artist            => 'RatioRatedArtist 1',
+        title             => 'RatioRated 1',
+        targetCount       => 20,
+        timeLimitSec      => 30,
+        deterministicSeed => 1,
+    });
+    my $ratioSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($ratioId);
+    my $unratedFound = scalar grep { $_->{unrated} } @{$ratioSt->{tracks} || []};
+    my $ratedFound   = scalar grep { !$_->{unrated} } @{$ratioSt->{tracks} || []};
+    is($ratioSt->{status}, 'done', 'dry-run with ratio mode completes');
+    ok($ratedFound >= 15, "dry-run ratio mode preserves rated tracks first (got rated=$ratedFound, unrated=$unratedFound)");
+    ok($unratedFound <= 2, "dry-run ratio mode caps unrated tracks to 1-per-10 ratio (got $unratedFound)");
+}
+
 print "1..$tests\n";
 exit($failures ? 1 : 0);

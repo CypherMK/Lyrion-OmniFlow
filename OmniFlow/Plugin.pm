@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.1.5';
+our $VERSION = '1.1.6';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -48,6 +48,9 @@ my %clientAddedCount;
 my @registeredProfileTokens;
 # Deduplicate concurrent background taste-cache refreshes
 my %tasteFetchInFlight;
+# Active & recent dry-run profile test jobs (reusable by future daily playlist maker)
+my %profileTestJobs;
+my $profileTestSeq = 0;
 
 sub initPlugin {
     my $class = shift;
@@ -96,12 +99,24 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false}]',
     });
 
     if (main::WEBUI) {
         Plugins::OmniFlow::Settings->new;
         Plugins::OmniFlow::GeneralSettings->new;
+        eval {
+            if (Slim::Web::HTTP->can('addPageFunction')) {
+                Slim::Web::HTTP::addPageFunction(
+                    qr{^plugins/OmniFlow/test/start\.json$},
+                    \&_handleWebTestStart
+                );
+                Slim::Web::HTTP::addPageFunction(
+                    qr{^plugins/OmniFlow/test/status\.json$},
+                    \&_handleWebTestStatus
+                );
+            }
+        };
     }
 
     $class->SUPER::initPlugin(@_);
@@ -869,6 +884,13 @@ sub _fetchBlissMix {
     my $host    = $prefs->get('blissHost') || '127.0.0.1';
     my $port    = $prefs->get('blissPort') || 12000;
     my $timeout = $prefs->get('httpTimeoutSec') || 10;
+    if ($state->{dryRun} && $state->{testJobId} && $profileTestJobs{$state->{testJobId}}) {
+        my $job = $profileTestJobs{$state->{testJobId}};
+        my $rem = ($job->{timeLimitSec} || 30) - tv_interval($job->{startedAt});
+        $rem = 1 if $rem < 1;
+        $timeout = int($rem) if $rem < $timeout;
+        $timeout = 1 if $timeout < 1;
+    }
     my $blissPluginEnabled = (
         Slim::Utils::PluginManager->isEnabled('Plugins::BlissMixer::Plugin')
         && $seedTrack->can('id')
@@ -1323,6 +1345,13 @@ sub _fetchMusicIpMix {
 
     my $mixUrl = _buildMusicIpMixUrl($seedTrack, $variety, $sizeOverride, $rejectSizeOverride, 0, $profile);
     my $timeout = $prefs->get('httpTimeoutSec') || 10;
+    if ($state->{dryRun} && $state->{testJobId} && $profileTestJobs{$state->{testJobId}}) {
+        my $job = $profileTestJobs{$state->{testJobId}};
+        my $rem = ($job->{timeLimitSec} || 30) - tv_interval($job->{startedAt});
+        $rem = 1 if $rem < 1;
+        $timeout = int($rem) if $rem < $timeout;
+        $timeout = 1 if $timeout < 1;
+    }
 
     $log->info(sprintf(
         'Attempt %d/%d requesting MusicIP mix for seed "%s" (variety=%d): %s',
@@ -1663,57 +1692,131 @@ sub _evaluateCandidateTracks {
     $state->{tasteHits}    += $attemptTasteHits;
 
     # Build cooldown snapshot once per response instead of once per candidate
-    my $cooldownSnap = _buildCooldownSnapshot($client, $state->{selected}, $state->{seeds});
+    my $cooldownSnap = _buildCooldownSnapshot(
+        $client,
+        $state->{selected},
+        $state->{seeds},
+        $state->{dryRun} ? ($state->{dryRunHistory} || []) : undef
+    );
 
-    # 1. Fill scheduled unrated ratio slots first
     my %pickedUnratedUrls;
-    for my $track (@eligibleUnrated) {
-        last if scalar @{$state->{selected}} >= $state->{wanted};
-        last if $state->{unratedSlots} <= 0;
-        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-            $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
-            next;
+    if ($state->{dryRun}) {
+        # In dry-run mode, place rated >= minRating tracks first (reserving only scheduled unrated ratio slots)
+        my $ratedCap = $state->{wanted} - ($state->{unratedSlots} || 0);
+        $ratedCap = 0 if $ratedCap < 0;
+        my %pickedRatedUrls;
+
+        for my $track (@eligibleRated) {
+            last if scalar @{$state->{selected}} >= $ratedCap;
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
+                next;
+            }
+            my $rating = _getTrackRating($track, $metaMap);
+            $log->info(sprintf(
+                'Accepted track "%s" by %s (rating=%s)',
+                ($track->title || $track->url),
+                ($track->artistName || 'Unknown'),
+                (defined $rating ? $rating : 'unrated')
+            ));
+            push @{$state->{selected}}, $track;
+            _appendCooldownSnapshot($cooldownSnap, $track);
+            $pickedRatedUrls{$track->url} = 1;
         }
 
-        $log->info(sprintf(
-            'Accepted unrated ratio track "%s" by %s',
-            ($track->title || $track->url),
-            ($track->artistName || 'Unknown')
-        ));
-        push @{$state->{selected}}, $track;
-        _appendCooldownSnapshot($cooldownSnap, $track);
-        $pickedUnratedUrls{$track->url} = 1;
-        $state->{unratedSlots}--;
-    }
-
-    # Save unscheduled unrated candidates as fallback (avoiding LMS Nummermix)
-    if ($unratedMode eq 'ratio') {
-        for my $entry (@unratedWithRank) {
-            next if $pickedUnratedUrls{$entry->{track}->url};
-            $st->{unratedNoSlot}++;
-            push @{$state->{fallbackUnrated}}, $entry;
-        }
-    }
-
-    # 2. Fill remaining slots with rated >= minRating tracks (safe fallback if no unrated found)
-    for my $track (@eligibleRated) {
-        last if scalar @{$state->{selected}} >= $state->{wanted};
-        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-            $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
-            next;
-        }
-
-        my $rating = _getTrackRating($track, $metaMap);
-        $log->info(sprintf(
-            'Accepted track "%s" by %s (rating=%s)',
-            ($track->title || $track->url),
-            ($track->artistName || 'Unknown'),
-            (defined $rating ? $rating : 'unrated')
-        ));
-        push @{$state->{selected}}, $track;
-        _appendCooldownSnapshot($cooldownSnap, $track);
-        if ($state->{unratedSlots} > 0) {
+        for my $track (@eligibleUnrated) {
+            last if scalar @{$state->{selected}} >= $state->{wanted};
+            last if $state->{unratedSlots} <= 0;
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
+                next;
+            }
+            $log->info(sprintf(
+                'Accepted unrated ratio track "%s" by %s',
+                ($track->title || $track->url),
+                ($track->artistName || 'Unknown')
+            ));
+            push @{$state->{selected}}, $track;
+            _appendCooldownSnapshot($cooldownSnap, $track);
+            $pickedUnratedUrls{$track->url} = 1;
             $state->{unratedSlots}--;
+        }
+
+        if ($unratedMode eq 'ratio') {
+            for my $entry (@unratedWithRank) {
+                next if $pickedUnratedUrls{$entry->{track}->url};
+                $st->{unratedNoSlot}++;
+            }
+        }
+
+        for my $track (@eligibleRated) {
+            last if scalar @{$state->{selected}} >= $state->{wanted};
+            next if $pickedRatedUrls{$track->url};
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
+                next;
+            }
+            my $rating = _getTrackRating($track, $metaMap);
+            $log->info(sprintf(
+                'Accepted track "%s" by %s (rating=%s)',
+                ($track->title || $track->url),
+                ($track->artistName || 'Unknown'),
+                (defined $rating ? $rating : 'unrated')
+            ));
+            push @{$state->{selected}}, $track;
+            _appendCooldownSnapshot($cooldownSnap, $track);
+        }
+    }
+    else {
+        # 1. Fill scheduled unrated ratio slots first
+        for my $track (@eligibleUnrated) {
+            last if scalar @{$state->{selected}} >= $state->{wanted};
+            last if $state->{unratedSlots} <= 0;
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
+                next;
+            }
+
+            $log->info(sprintf(
+                'Accepted unrated ratio track "%s" by %s',
+                ($track->title || $track->url),
+                ($track->artistName || 'Unknown')
+            ));
+            push @{$state->{selected}}, $track;
+            _appendCooldownSnapshot($cooldownSnap, $track);
+            $pickedUnratedUrls{$track->url} = 1;
+            $state->{unratedSlots}--;
+        }
+
+        # Save unscheduled unrated candidates as fallback (avoiding LMS Nummermix)
+        if ($unratedMode eq 'ratio') {
+            for my $entry (@unratedWithRank) {
+                next if $pickedUnratedUrls{$entry->{track}->url};
+                $st->{unratedNoSlot}++;
+                push @{$state->{fallbackUnrated}}, $entry;
+            }
+        }
+
+        # 2. Fill remaining slots with rated >= minRating tracks (safe fallback if no unrated found)
+        for my $track (@eligibleRated) {
+            last if scalar @{$state->{selected}} >= $state->{wanted};
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
+                next;
+            }
+
+            my $rating = _getTrackRating($track, $metaMap);
+            $log->info(sprintf(
+                'Accepted track "%s" by %s (rating=%s)',
+                ($track->title || $track->url),
+                ($track->artistName || 'Unknown'),
+                (defined $rating ? $rating : 'unrated')
+            ));
+            push @{$state->{selected}}, $track;
+            _appendCooldownSnapshot($cooldownSnap, $track);
+            if ($state->{unratedSlots} > 0) {
+                $state->{unratedSlots}--;
+            }
         }
     }
 
@@ -2264,36 +2367,47 @@ sub _getTrackRating {
 }
 
 sub _buildCooldownSnapshot {
-    my ($client, $pendingTracks, $seedTracks) = @_;
-    my $cid = $client->id;
-    my $history = $clientHistory{$cid} || [];
+    my ($client, $pendingTracks, $seedTracks, $dryRunHistory) = @_;
 
     my @combined;
     my %seen;
     my %songKeys;
-    for my $h (@$history) {
-        next unless $h && $h->{url};
-        $seen{$h->{url}} = 1;
-        $songKeys{$h->{songKey}} = 1 if $h->{songKey};
-        push @combined, $h;
+
+    if (defined $dryRunHistory && ref $dryRunHistory eq 'ARRAY') {
+        for my $h (@$dryRunHistory) {
+            next unless $h && $h->{url};
+            $seen{$h->{url}} = 1;
+            $songKeys{$h->{songKey}} = 1 if $h->{songKey};
+            push @combined, $h;
+        }
     }
-    my $playlist = Slim::Player::Playlist::playList($client) || [];
-    for my $rawItem (@$playlist) {
-        my $item = _resolveTrackObject($rawItem);
-        next unless $item && $item->can('url');
-        my $u = $item->url;
-        my $artist = $item->artistName || '';
-        my $title  = $item->can('title') ? ($item->title || '') : '';
-        my $sk = _buildSongVersionKey($artist, $title);
-        $songKeys{$sk} = 1 if $sk;
-        next if !$u || $seen{$u};
-        $seen{$u} = 1;
-        push @combined, {
-            url     => $u,
-            artist  => lc($artist),
-            album   => lc($item->albumname || ''),
-            songKey => $sk,
-        };
+    elsif ($client && $client->can('id')) {
+        my $cid = $client->id;
+        my $history = $clientHistory{$cid} || [];
+        for my $h (@$history) {
+            next unless $h && $h->{url};
+            $seen{$h->{url}} = 1;
+            $songKeys{$h->{songKey}} = 1 if $h->{songKey};
+            push @combined, $h;
+        }
+        my $playlist = Slim::Player::Playlist::playList($client) || [];
+        for my $rawItem (@$playlist) {
+            my $item = _resolveTrackObject($rawItem);
+            next unless $item && $item->can('url');
+            my $u = $item->url;
+            my $artist = $item->artistName || '';
+            my $title  = $item->can('title') ? ($item->title || '') : '';
+            my $sk = _buildSongVersionKey($artist, $title);
+            $songKeys{$sk} = 1 if $sk;
+            next if !$u || $seen{$u};
+            $seen{$u} = 1;
+            push @combined, {
+                url     => $u,
+                artist  => lc($artist),
+                album   => lc($item->albumname || ''),
+                songKey => $sk,
+            };
+        }
     }
     if ($seedTracks) {
         for my $s (@$seedTracks) {
@@ -2415,6 +2529,10 @@ sub _finalizeSelection {
 
 sub _finalizeSelectionImpl {
     my ($state) = @_;
+    if ($state->{dryRun}) {
+        _finalizeDryRunRound($state);
+        return;
+    }
     my $client      = $state->{client};
     my $cid         = $client->id;
     my $profile     = $state->{profile} || _buildLegacyProfile();
@@ -2741,6 +2859,561 @@ sub _translatePath {
         return $toPrefix . $rest;
     }
     return $path;
+}
+
+# ------------------------------------------------------------------------------
+# Dry-run profile test builder (Test profile tab + future daily playlist maker)
+# ------------------------------------------------------------------------------
+
+sub _trimProfileTestJobs {
+    my @ids = sort {
+        ($profileTestJobs{$a}->{createdAt} || 0) <=> ($profileTestJobs{$b}->{createdAt} || 0)
+    } keys %profileTestJobs;
+    while (@ids > 5) {
+        my $old = shift @ids;
+        delete $profileTestJobs{$old};
+    }
+}
+
+sub _findSeedTrackByQuery {
+    my ($artistQuery, $titleQuery) = @_;
+    $artistQuery = defined $artistQuery ? $artistQuery : '';
+    $titleQuery  = defined $titleQuery  ? $titleQuery  : '';
+    $artistQuery =~ s/^\s+|\s+$//g;
+    $titleQuery  =~ s/^\s+|\s+$//g;
+    return undef unless length($artistQuery) || length($titleQuery);
+
+    my $aq = lc($artistQuery);
+    my $tq = lc($titleQuery);
+    my @conds = ('t.audio = 1');
+    my @binds;
+    if (length $aq) {
+        push @conds, "LOWER(COALESCE(c.name, '')) LIKE ?";
+        push @binds, '%' . $aq . '%';
+    }
+    if (length $tq) {
+        push @conds, "LOWER(COALESCE(t.title, '')) LIKE ?";
+        push @binds, '%' . $tq . '%';
+    }
+
+    my $bestTrack;
+    my $bestScore = -1;
+    my $dbh = eval { Slim::Schema->dbh };
+    if ($dbh) {
+        my $sql = "SELECT t.url, t.title, COALESCE(c.name, ''), COALESCE(tp.playCount, 0) "
+            . 'FROM tracks t '
+            . 'LEFT JOIN contributors c ON c.id = t.primary_artist '
+            . 'LEFT JOIN tracks_persistent tp ON tp.url = t.url '
+            . 'WHERE ' . join(' AND ', @conds) . ' '
+            . 'ORDER BY COALESCE(tp.playCount, 0) DESC LIMIT 40';
+        eval {
+            my $sth = $dbh->prepare($sql);
+            $sth->execute(@binds);
+            while (my ($url, $title, $artist, $playCount) = $sth->fetchrow_array) {
+                next unless defined $url && length $url && _isLocalFileUrl($url);
+                my $lt = lc(defined $title ? $title : '');
+                my $la = lc(defined $artist ? $artist : '');
+                my $score = 0;
+                if (length $aq) {
+                    $score += ($la eq $aq) ? 40 : (index($la, $aq) == 0 ? 25 : 15);
+                }
+                if (length $tq) {
+                    $score += ($lt eq $tq) ? 40 : (index($lt, $tq) == 0 ? 25 : 15);
+                }
+                $score += ($playCount && $playCount > 20 ? 20 : int($playCount || 0));
+                if ($score > $bestScore) {
+                    my $tr = eval { Slim::Schema->objectForUrl({ url => $url }) };
+                    if ($tr) {
+                        $bestScore = $score;
+                        $bestTrack = $tr;
+                    }
+                }
+            }
+            $sth->finish;
+        };
+    }
+
+    return $bestTrack;
+}
+
+sub _getFrequentSeedTracks {
+    my ($libraryId, $limit) = @_;
+    $limit = int($limit || 100);
+    $limit = 100 if $limit < 1;
+
+    my @tracks;
+    my $dbh = eval { Slim::Schema->dbh };
+    if ($dbh) {
+        eval {
+            my ($sql, @binds);
+            if (length($libraryId || '')) {
+                $sql = 'SELECT t.url FROM tracks_persistent tp '
+                    . 'JOIN tracks t ON t.url = tp.url '
+                    . 'JOIN library_track lt ON lt.track = t.id '
+                    . 'WHERE lt.library = ? AND t.audio = 1 AND COALESCE(tp.playCount, 0) > 0 '
+                    . 'ORDER BY tp.playCount DESC LIMIT ?';
+                @binds = ($libraryId, $limit);
+            }
+            else {
+                $sql = 'SELECT t.url FROM tracks_persistent tp '
+                    . 'JOIN tracks t ON t.url = tp.url '
+                    . 'WHERE t.audio = 1 AND COALESCE(tp.playCount, 0) > 0 '
+                    . 'ORDER BY tp.playCount DESC LIMIT ?';
+                @binds = ($limit);
+            }
+            my $sth = $dbh->prepare($sql);
+            $sth->execute(@binds);
+            while (my ($url) = $sth->fetchrow_array) {
+                next unless defined $url && length $url && _isLocalFileUrl($url);
+                my $tr = eval { Slim::Schema->objectForUrl({ url => $url }) };
+                push @tracks, $tr if $tr && $tr->can('url');
+            }
+            $sth->finish;
+        };
+    }
+
+    return \@tracks;
+}
+
+sub _finishDryRunJob {
+    my ($job, $stopReason) = @_;
+    return if !$job || $job->{status} eq 'done' || $job->{status} eq 'error';
+    $job->{stopReason} = $stopReason || 'no_more_tracks';
+    $job->{status}     = 'done';
+    $job->{elapsedMs}  = int(tv_interval($job->{startedAt}) * 1000);
+
+    my $sk = $job->{skipSummary} || {};
+    $log->info(sprintf(
+        'Test profile finished (profile="%s", source=%s, found=%d/%d, rounds=%d, reason=%s, elapsed=%dms, ratingLow=%d, unrated=%d, unratedNoSlot=%d, repeatDays=%d, songVersion=%d, cooldown=%d, excluded=%d, duration=%d, genre=%d, libraryView=%d).',
+        ($job->{profileName} || 'default'),
+        ($job->{source} || 'musicip'),
+        scalar(@{$job->{tracks}}),
+        $job->{targetCount},
+        $job->{rounds},
+        $job->{stopReason},
+        $job->{elapsedMs},
+        ($sk->{ratingLow} || 0),
+        ($sk->{unrated} || 0),
+        ($sk->{unratedNoSlot} || 0),
+        ($sk->{repeatDays} || 0),
+        ($sk->{songVersion} || 0),
+        ($sk->{cooldown} || 0),
+        ($sk->{excluded} || 0),
+        ($sk->{duration} || 0),
+        ($sk->{genre} || 0),
+        ($sk->{libraryView} || 0),
+    ));
+
+    if ($job->{onComplete} && ref $job->{onComplete} eq 'CODE') {
+        eval { $job->{onComplete}->($job) };
+    }
+}
+
+sub _countModuloUnratedSlotsUpTo {
+    my ($n, $uCount, $uInterval) = @_;
+    return 0 if !$n || $n <= 0 || !$uCount || $uCount <= 0 || !$uInterval || $uInterval <= 0;
+    $uCount = $uInterval if $uCount > $uInterval;
+    my $full = int($n / $uInterval);
+    my $rem  = $n % $uInterval;
+    my $threshold = $uInterval - $uCount;
+    my $extra = $rem > $threshold ? ($rem - $threshold) : 0;
+    return ($full * $uCount) + $extra;
+}
+
+sub _startNextDryRunRound {
+    my ($job) = @_;
+    return unless $job && $job->{status} eq 'running';
+
+    if (scalar(@{$job->{tracks}}) >= $job->{targetCount}) {
+        _finishDryRunJob($job, 'target_reached');
+        return;
+    }
+    if (tv_interval($job->{startedAt}) >= $job->{timeLimitSec}) {
+        _finishDryRunJob($job, 'time_limit');
+        return;
+    }
+    if ($job->{rounds} >= $job->{maxRounds}) {
+        _finishDryRunJob($job, 'max_rounds');
+        return;
+    }
+
+    my $seed;
+    while (@{$job->{seedQueue}}) {
+        my $cand = shift @{$job->{seedQueue}};
+        if ($cand && $cand->can('url') && !$job->{usedSeedUrls}{$cand->url}) {
+            $seed = $cand;
+            last;
+        }
+    }
+    if (!$seed) {
+        for my $cand (@{$job->{backupSeeds}}) {
+            if ($cand && $cand->can('url') && !$job->{usedSeedUrls}{$cand->url}) {
+                $seed = $cand;
+                last;
+            }
+        }
+    }
+    if (!$seed) {
+        _finishDryRunJob($job, 'no_more_tracks');
+        return;
+    }
+
+    $job->{usedSeedUrls}{$seed->url} = 1;
+    push @{$job->{seedsUsed}}, $seed;
+    $job->{rounds}++;
+
+    my $remaining = $job->{targetCount} - scalar(@{$job->{tracks}});
+    my $profile   = $job->{profile};
+    my $source    = $profile->{mixSource} || 'musicip';
+
+    my $baseStep = $profile->{tracksToAdd} || 2;
+    $baseStep = 10 if $baseStep < 10;
+    $baseStep = 15 if $baseStep > 15;
+    my $stepWanted = $remaining < $baseStep ? $remaining : $baseStep;
+
+    my $baseCount    = scalar(@{$job->{tracks}});
+    my $unratedAdded = $job->{dryRunUnratedCount} || 0;
+    my $unratedSlots = 0;
+    if (($profile->{unratedMode} || 'exclude') eq 'ratio') {
+        my $uCount    = $profile->{unratedRatioCount} || 0;
+        my $uInterval = $profile->{unratedRatioInterval} || 10;
+        $uInterval = 1 if $uInterval < 1;
+        $uCount    = $uInterval if $uCount > $uInterval;
+        my $targetByEnd = _countModuloUnratedSlotsUpTo($baseCount + $stepWanted, $uCount, $uInterval);
+        $unratedSlots = $targetByEnd - $unratedAdded;
+        $unratedSlots = 0 if $unratedSlots < 0;
+        $unratedSlots = $stepWanted if $unratedSlots > $stepWanted;
+    }
+
+    my %seenUrls = map { $_ => 1 } keys %{$job->{addedUrlMap}};
+    $seenUrls{$seed->url} = 1;
+
+    my $state = {
+        client          => $job->{client},
+        cb              => undef,
+        finalized       => 0,
+        dryRun          => 1,
+        testJobId       => $job->{id},
+        dryRunHistory   => $job->{dryRunHistory},
+        profile         => $profile,
+        libraryId       => $job->{libraryId},
+        libraryViewSize => $job->{libraryViewSize},
+        seeds           => [$seed],
+        extraViewSeeds  => [],
+        seedUrlSet      => { $seed->url => 1 },
+        attempt         => 0,
+        maxRetries      => 1,
+        wanted          => $stepWanted,
+        unratedSlots    => $unratedSlots,
+        selected        => [],
+        fallbackUnrated => [],
+        seenUrls        => \%seenUrls,
+        triedSeeds      => {},
+        latin1Retried   => {},
+        tasteHits       => 0,
+        tasteChecked    => 0,
+        tasteCached     => 0,
+        elapsedMs       => 0,
+        skipStats       => {
+            lines         => 0,
+            dups          => 0,
+            notInDb       => 0,
+            libraryView   => 0,
+            genre         => 0,
+            excluded      => 0,
+            duration      => 0,
+            repeatDays    => 0,
+            songVersion   => 0,
+            unrated       => 0,
+            unratedNoSlot => 0,
+            ratingLow     => 0,
+            cooldown      => 0,
+        },
+    };
+
+    if ($source eq 'bliss') {
+        _fetchBlissMix($state);
+    }
+    else {
+        _fetchMusicIpMix($state);
+    }
+}
+
+sub _finalizeDryRunRound {
+    my ($state) = @_;
+    my $jobId = $state->{testJobId};
+    my $job = $jobId ? $profileTestJobs{$jobId} : undef;
+    return unless $job && $job->{status} eq 'running';
+
+    my $st = $state->{skipStats} || {};
+    my $sk = $job->{skipSummary};
+    for my $k (qw(lines dups notInDb libraryView genre excluded duration repeatDays songVersion unrated unratedNoSlot ratingLow cooldown)) {
+        $sk->{$k} = ($sk->{$k} || 0) + ($st->{$k} || 0);
+    }
+
+    my $seed = $state->{seeds}->[0];
+    my $seedTitle = ($seed && $seed->can('title')) ? ($seed->title || '') : '';
+    my $selected = $state->{selected} || [];
+
+    my $urlList = [ map { $_->url } grep { $_ && $_->can('url') } @$selected ];
+    my $metaMap = _batchFetchPersistentMeta($urlList);
+
+    for my $track (@$selected) {
+        last if scalar(@{$job->{tracks}}) >= $job->{targetCount};
+        next unless $track && $track->can('url');
+        my $u = $track->url;
+        next if $job->{addedUrlMap}{$u};
+        $job->{addedUrlMap}{$u} = 1;
+
+        my $title  = $track->can('title')      ? ($track->title || $u)          : $u;
+        my $artist = $track->can('artistName') ? ($track->artistName || '')     : '';
+        my $album  = $track->can('albumname')  ? ($track->albumname || '')      : '';
+        my $genre  = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+        my $secs   = ($track->can('secs') && defined $track->secs) ? int($track->secs) : 0;
+        my $rating = _getTrackRating($track, $metaMap);
+        my $isUnrated = (!defined $rating || $rating <= 0) ? 1 : 0;
+        $job->{dryRunUnratedCount}++ if $isUnrated;
+
+        push @{$job->{tracks}}, {
+            url       => $u,
+            title     => $title,
+            artist    => $artist,
+            album     => $album,
+            genre     => $genre,
+            secs      => $secs,
+            rating    => ($isUnrated ? undef : int($rating)),
+            unrated   => $isUnrated,
+            round     => $job->{rounds},
+            seedTitle => $seedTitle,
+        };
+        push @{$job->{dryRunHistory}}, {
+            url     => $u,
+            artist  => lc($artist),
+            album   => lc($album),
+            songKey => _buildSongVersionKey($artist, $title),
+        };
+        push @{$job->{seedQueue}}, $track;
+    }
+
+    _startNextDryRunRound($job);
+}
+
+sub startProfileTestRun {
+    my ($opts) = @_;
+    $opts ||= {};
+    _trimProfileTestJobs();
+
+    $profileTestSeq++;
+    my $jobId = sprintf('test_%d_%d', time(), $profileTestSeq);
+    my $profile = $opts->{profile} || _buildLegacyProfile();
+    my $targetCount = int($opts->{targetCount} || 50);
+    $targetCount = 1 if $targetCount < 1;
+    $targetCount = 50 if $targetCount > 50;
+
+    my $timeLimitSec = $opts->{timeLimitSec} || 30;
+    $timeLimitSec = 1 if $timeLimitSec < 1;
+    $timeLimitSec = 30 if $timeLimitSec > 30;
+
+    my $maxRounds = int($opts->{maxRounds} || 100);
+    $maxRounds = 1 if $maxRounds < 1;
+    $maxRounds = 100 if $maxRounds > 100;
+
+    my $client = $opts->{client};
+    my $libraryId = '';
+    if (($profile->{libraryViewMode} || 'all') eq 'fixed') {
+        $libraryId = $profile->{libraryViewId} || '';
+    }
+    elsif (($profile->{libraryViewMode} || 'all') eq 'follow_player' && $client) {
+        $libraryId = _getActiveLibraryIdForClient($client, $profile);
+    }
+    my $viewSize = length($libraryId) ? _countLibraryViewTracks($libraryId) : 0;
+
+    my $artist = defined $opts->{artist} ? $opts->{artist} : '';
+    my $title  = defined $opts->{title}  ? $opts->{title}  : '';
+    $artist =~ s/^\s+|\s+$//g;
+    $title  =~ s/^\s+|\s+$//g;
+
+    my $source = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+
+    my $job = {
+        id              => $jobId,
+        status          => 'running',
+        error           => '',
+        stopReason      => '',
+        profile         => $profile,
+        profileName     => $profile->{name} || $profile->{id} || 'default',
+        source          => $source,
+        client          => $client,
+        libraryId       => $libraryId,
+        libraryViewSize => $viewSize,
+        targetCount        => $targetCount,
+        timeLimitSec       => $timeLimitSec,
+        maxRounds          => $maxRounds,
+        rounds             => 0,
+        startedAt          => [gettimeofday],
+        createdAt          => time(),
+        elapsedMs          => 0,
+        seedOrigin         => 'frequent',
+        seedTrack          => undef,
+        seedsUsed          => [],
+        seedQueue          => [],
+        backupSeeds        => [],
+        usedSeedUrls       => {},
+        addedUrlMap        => {},
+        dryRunHistory      => [],
+        dryRunUnratedCount => 0,
+        tracks             => [],
+        onComplete      => $opts->{onComplete},
+        skipSummary     => {
+            lines         => 0,
+            dups          => 0,
+            notInDb       => 0,
+            libraryView   => 0,
+            genre         => 0,
+            excluded      => 0,
+            duration      => 0,
+            repeatDays    => 0,
+            songVersion   => 0,
+            unrated       => 0,
+            unratedNoSlot => 0,
+            ratingLow     => 0,
+            cooldown      => 0,
+        },
+    };
+    $profileTestJobs{$jobId} = $job;
+
+    my $initialSeed;
+    my $frequent = _getFrequentSeedTracks($libraryId, 100);
+    $job->{backupSeeds} = $frequent;
+
+    if (length($artist) || length($title)) {
+        $initialSeed = _findSeedTrackByQuery($artist, $title);
+        if (!$initialSeed) {
+            $job->{status} = 'error';
+            $job->{error}  = 'no_seed_match';
+            $job->{elapsedMs} = int(tv_interval($job->{startedAt}) * 1000);
+            return $jobId;
+        }
+        $job->{seedOrigin} = 'custom';
+    }
+    elsif (@$frequent) {
+        my $poolSize = scalar(@$frequent) > 20 ? 20 : scalar(@$frequent);
+        my $pickIdx = $opts->{deterministicSeed} ? 0 : int(rand($poolSize));
+        $initialSeed = $frequent->[$pickIdx];
+        $job->{seedOrigin} = 'frequent';
+    }
+    else {
+        $job->{status} = 'error';
+        $job->{error}  = 'no_seed_match';
+        $job->{elapsedMs} = int(tv_interval($job->{startedAt}) * 1000);
+        return $jobId;
+    }
+
+    $job->{seedTrack} = $initialSeed;
+    $job->{addedUrlMap}{$initialSeed->url} = 1;
+    push @{$job->{seedQueue}}, $initialSeed;
+
+    _startNextDryRunRound($job);
+    return $jobId;
+}
+
+sub getProfileTestStatus {
+    my ($jobId) = @_;
+    my $job = defined $jobId ? $profileTestJobs{$jobId} : undef;
+    return { status => 'not_found', error => 'not_found' } unless $job;
+
+    my $seed = $job->{seedTrack};
+    my $timeLimitSec = $job->{timeLimitSec} || 30;
+    my $elapsed = $job->{status} eq 'running'
+        ? int(tv_interval($job->{startedAt}) * 1000)
+        : ($job->{elapsedMs} || 0);
+    my $remainingSec = 0;
+    if ($job->{status} eq 'running') {
+        my $rem = $timeLimitSec - ($elapsed / 1000);
+        $remainingSec = $rem > 0 ? int($rem + 0.999) : 0;
+    }
+
+    return {
+        id             => $job->{id},
+        status         => $job->{status},
+        error          => $job->{error} || '',
+        stopReason     => $job->{stopReason} || '',
+        profileName    => $job->{profileName} || '',
+        source         => $job->{source} || 'musicip',
+        seedOrigin     => $job->{seedOrigin} || 'frequent',
+        seedTitle      => ($seed && $seed->can('title')) ? ($seed->title || '') : '',
+        seedArtist     => ($seed && $seed->can('artistName')) ? ($seed->artistName || '') : '',
+        seedsUsedCount => scalar(@{$job->{seedsUsed} || []}),
+        rounds         => $job->{rounds} || 0,
+        maxRounds      => $job->{maxRounds} || 100,
+        elapsedMs      => $elapsed,
+        timeLimitSec   => $timeLimitSec,
+        remainingSec   => $remainingSec,
+        targetCount    => $job->{targetCount} || 50,
+        foundCount     => scalar(@{$job->{tracks} || []}),
+        tracks         => $job->{tracks} || [],
+        skipSummary    => $job->{skipSummary} || {},
+    };
+}
+
+sub _sendJsonResponse {
+    my ($client, $params, $callback, $httpClient, $response, $payload) = @_;
+    my $json = eval { to_json($payload) } || '{"status":"error","error":"json_encode"}';
+    if ($response) {
+        $response->code(200) if $response->can('code');
+        $response->content_type('application/json; charset=utf-8') if $response->can('content_type');
+        $response->header('Cache-Control' => 'no-store') if $response->can('header');
+    }
+    if ($callback && ref $callback eq 'CODE') {
+        $callback->($client, $params, \$json, $httpClient, $response);
+        return;
+    }
+    return \$json;
+}
+
+sub _handleWebTestStart {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    my $payload;
+    my $ok = eval {
+        my $profile;
+        if ($params->{profileJson}) {
+            my $parsed = eval { from_json($params->{profileJson}) };
+            $profile = $parsed if ref $parsed eq 'HASH';
+        }
+        if (!$profile && $params->{profileId}) {
+            my $profiles = _loadProfiles();
+            for my $p (@$profiles) {
+                if (($p->{id} || '') eq $params->{profileId}) {
+                    $profile = $p;
+                    last;
+                }
+            }
+        }
+        $profile ||= _buildLegacyProfile();
+
+        my $jobId = startProfileTestRun({
+            profile      => $profile,
+            artist       => $params->{artist} || '',
+            title        => $params->{title} || '',
+            targetCount  => 50,
+            timeLimitSec => 30,
+            client       => $client,
+        });
+        $payload = getProfileTestStatus($jobId);
+        return 1;
+    };
+    if (!$ok) {
+        $log->error('Error starting profile test run: ' . ($@ || 'unknown'));
+        $payload = { status => 'error', error => 'internal_error' };
+    }
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+}
+
+sub _handleWebTestStatus {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    my $payload = eval { getProfileTestStatus($params->{jobId} || '') }
+        || { status => 'error', error => 'internal_error' };
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
 }
 
 1;

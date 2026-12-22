@@ -190,6 +190,42 @@ sub reset_state {
                 push @{$self->{rows}}, [$tid] if $set->{$tid};
             }
         }
+        elsif ($self->{sql} =~ /FROM\s+tracks_persistent\s+tp\s+JOIN\s+tracks/i && $self->{sql} =~ /playCount/i) {
+            my @cands;
+            my $lib = ($self->{sql} =~ /JOIN\s+library_track/i) ? shift @params : '';
+            my $limit = shift(@params) || 40;
+            my $libSet = $lib ? ($main::MOCK_LIBRARY_TRACKS{$lib} || {}) : undef;
+            for my $u (keys %main::MOCK_PERSISTENT) {
+                my $m = $main::MOCK_PERSISTENT{$u} || {};
+                my $pc = $m->{playCount} || 0;
+                next unless $pc > 0;
+                my $tr = $main::TRACKS_BY_URL{$u};
+                next unless $tr;
+                next if $libSet && !$libSet->{$tr->id};
+                push @cands, [ $pc, $u ];
+            }
+            @cands = sort { $b->[0] <=> $a->[0] } @cands;
+            for my $c (@cands) {
+                last if @{$self->{rows}} >= $limit;
+                push @{$self->{rows}}, [$c->[1]];
+            }
+        }
+        elsif ($self->{sql} =~ /FROM\s+tracks\s+t\s+LEFT\s+JOIN\s+contributors/i) {
+            my $wantArtist = ($self->{sql} =~ /LOWER\(COALESCE\(c\.name/i) ? shift @params : '';
+            my $wantTitle  = ($self->{sql} =~ /LOWER\(COALESCE\(t\.title/i) ? shift @params : '';
+            $wantArtist =~ s/^%|%$//g if defined $wantArtist;
+            $wantTitle  =~ s/^%|%$//g if defined $wantTitle;
+            for my $u (keys %main::TRACKS_BY_URL) {
+                my $tr = $main::TRACKS_BY_URL{$u};
+                next unless $tr;
+                my $a = lc($tr->artistName || '');
+                my $t = lc($tr->title || '');
+                next if length($wantArtist || '') && index($a, lc($wantArtist)) == -1;
+                next if length($wantTitle || '')  && index($t, lc($wantTitle)) == -1;
+                my $pc = ($main::MOCK_PERSISTENT{$u} || {})->{playCount} || 0;
+                push @{$self->{rows}}, [ $u, ($tr->title || ''), ($tr->artistName || ''), $pc ];
+            }
+        }
         return 1;
     }
     sub fetchrow_array {
