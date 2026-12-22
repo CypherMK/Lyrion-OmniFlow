@@ -3,292 +3,10 @@ use strict;
 use warnings;
 use File::Basename qw(dirname);
 use Cwd qw(abs_path);
+use lib abs_path(dirname(__FILE__) . '/lib');
+use OmniFlow::TestMocks;
 
-my $root = abs_path(dirname(__FILE__) . '/..');
-unshift @INC, $root;
-
-{
-    package main;
-    use constant WEBUI => 0;
-}
-
-our %PREFS;
-our %CLIENT_PREFS;
-our @CLIENTS;
-our %TRACKS_BY_URL;
-our %TRACKS_BY_ID;
-our @PLAYLIST_ITEMS;
-our $CURRENT_TRACK;
-our $CURRENT_SONG;
-our @MIXABLE_PROPS;
-our $LAST_LOG_LEVEL = '';
-our $LAST_HTTP_POST;
-our $NEXT_HTTP_ERROR;
-our $NEXT_HTTP_BODY = '';
-our @REGISTERED_HANDLERS;
-our @TIMERS;
-our $LAST_DBI_ATTR;
-
-{
-    package MockTrack;
-    sub new {
-        my ($class, %args) = @_;
-        return bless \%args, $class;
-    }
-    sub id         { return $_[0]->{id}; }
-    sub url        { return $_[0]->{url}; }
-    sub title      { return $_[0]->{title} || ''; }
-    sub artistName { return $_[0]->{artist} || ''; }
-    sub albumname  { return $_[0]->{album} || ''; }
-    sub secs       { return defined $_[0]->{secs} ? $_[0]->{secs} : 200; }
-    sub genre      { return undef; }
-    sub album      { return undef; }
-}
-
-{
-    package MockClientPrefs;
-    sub new { my ($class, $cid) = @_; return bless { cid => $cid }, $class; }
-    sub get { my ($self, $k) = @_; return $main::CLIENT_PREFS{$self->{cid}}{$k}; }
-    sub set { my ($self, $k, $v) = @_; $main::CLIENT_PREFS{$self->{cid}}{$k} = $v; }
-}
-
-{
-    package MockClient;
-    sub new { my ($class, $id) = @_; return bless { id => $id }, $class; }
-    sub id { return $_[0]->{id}; }
-}
-
-{
-    package MockPrefsObj;
-    sub new { my ($class, $ns) = @_; return bless { ns => $ns }, $class; }
-    sub init {
-        my ($self, $defaults) = @_;
-        if (ref $defaults eq 'HASH') {
-            for my $k (keys %$defaults) {
-                $main::PREFS{$k} = $defaults->{$k} unless exists $main::PREFS{$k};
-            }
-        }
-    }
-    sub get    { my ($self, $k) = @_; return $main::PREFS{$k}; }
-    sub set    { my ($self, $k, $v) = @_; $main::PREFS{$k} = $v; }
-    sub client { my ($self, $c) = @_; return MockClientPrefs->new($c->id); }
-}
-
-{
-    package MockLogger;
-    sub new   { return bless {}, $_[0]; }
-    sub info  {}
-    sub warn  {}
-    sub error {}
-    sub debug {}
-    sub is_debug { return $main::LAST_LOG_LEVEL eq 'DEBUG' ? 1 : 0; }
-    sub level {
-        my ($self, $lvl) = @_;
-        $main::LAST_LOG_LEVEL = $lvl if defined $lvl;
-        return $main::LAST_LOG_LEVEL;
-    }
-}
-
-BEGIN {
-    $INC{'Slim/Plugin/Base.pm'} = __FILE__;
-    $INC{'Slim/Networking/SimpleAsyncHTTP.pm'} = __FILE__;
-    $INC{'Slim/Player/Playlist.pm'} = __FILE__;
-    $INC{'Slim/Player/Client.pm'} = __FILE__;
-    $INC{'Slim/Schema.pm'} = __FILE__;
-    $INC{'Slim/Utils/Cache.pm'} = __FILE__;
-    $INC{'Slim/Utils/Log.pm'} = __FILE__;
-    $INC{'Slim/Utils/Misc.pm'} = __FILE__;
-    $INC{'Slim/Utils/Prefs.pm'} = __FILE__;
-    $INC{'Slim/Utils/Strings.pm'} = __FILE__;
-    $INC{'Slim/Utils/Timers.pm'} = __FILE__;
-    $INC{'Slim/Utils/PluginManager.pm'} = __FILE__;
-    $INC{'Slim/Plugin/DontStopTheMusic/Plugin.pm'} = __FILE__;
-    $INC{'JSON/XS/VersionOneAndTwo.pm'} = __FILE__;
-    $INC{'URI/Escape.pm'} = __FILE__;
-
-    # Provide lightweight shims only on minimal Perl builds lacking core XS modules
-    if (!eval { require Encode; 1 }) {
-        $INC{'Encode.pm'} = __FILE__;
-        eval 'package Encode; use constant FB_CROAK => 1; sub decode { $_[1] } sub encode { $_[1] } 1;';
-    }
-    if (!eval { require Scalar::Util; 1 }) {
-        $INC{'Scalar/Util.pm'} = __FILE__;
-        eval q{
-            package Scalar::Util;
-            use base 'Exporter';
-            our @EXPORT_OK = qw(blessed);
-            sub blessed {
-                my $r = ref($_[0]);
-                return undef unless $r;
-                return undef if $r =~ /^(?:SCALAR|ARRAY|HASH|CODE|REF|GLOB|LVALUE|FORMAT|IO|VSTRING|Regexp)$/;
-                return $r;
-            }
-            1;
-        };
-    }
-    if (!eval { require Time::HiRes; 1 }) {
-        $INC{'Time/HiRes.pm'} = __FILE__;
-        eval q{
-            package Time::HiRes;
-            use base 'Exporter';
-            our @EXPORT_OK = qw(gettimeofday tv_interval time);
-            sub gettimeofday { return (CORE::time(), 0); }
-            sub tv_interval  { return 0; }
-            sub time         { return CORE::time(); }
-            1;
-        };
-    }
-
-    package Slim::Plugin::Base;
-    sub initPlugin {}
-
-    package Slim::Networking::SimpleAsyncHTTP;
-    sub new {
-        my ($class, $cb, $ecb, $opts) = @_;
-        return bless { cb => $cb, ecb => $ecb, opts => $opts }, $class;
-    }
-    sub post {
-        my ($self, $url, @rest) = @_;
-        my $body = $rest[-1];
-        $main::LAST_HTTP_POST = { url => $url, body => $body };
-        if (defined $main::NEXT_HTTP_ERROR) {
-            my $err = $main::NEXT_HTTP_ERROR;
-            undef $main::NEXT_HTTP_ERROR;
-            $self->{ecb}->($self, $err);
-            return;
-        }
-        my $resp = bless { content => $main::NEXT_HTTP_BODY }, 'MockHttpResp';
-        $self->{cb}->($resp);
-    }
-    sub get {
-        my ($self, $url) = @_;
-        if (defined $main::NEXT_HTTP_ERROR) {
-            my $err = $main::NEXT_HTTP_ERROR;
-            undef $main::NEXT_HTTP_ERROR;
-            $self->{ecb}->($self, $err);
-            return;
-        }
-        my $resp = bless { content => $main::NEXT_HTTP_BODY }, 'MockHttpResp';
-        $self->{cb}->($resp);
-    }
-
-    package MockHttpResp;
-    sub content { return $_[0]->{content}; }
-
-    package Slim::Player::Playlist;
-    sub track    { return $main::CURRENT_TRACK; }
-    sub song     { return $main::CURRENT_SONG; }
-    sub playList { return \@main::PLAYLIST_ITEMS; }
-
-    package Slim::Player::Client;
-    sub clients { return @main::CLIENTS; }
-
-    package Slim::Schema;
-    sub objectForUrl {
-        my ($class, $args) = @_;
-        return $main::TRACKS_BY_URL{$args->{url}};
-    }
-    sub find {
-        my ($class, $entity, $id) = @_;
-        return $main::TRACKS_BY_ID{$id} if ($entity || '') eq 'Track';
-        return undef;
-    }
-    sub dbh { return undef; }
-
-    package Slim::Utils::Cache;
-    sub new { return bless { store => {} }, $_[0]; }
-    sub get { return $_[0]->{store}{$_[1]}; }
-    sub set { $_[0]->{store}{$_[1]} = $_[2]; }
-
-    package Slim::Utils::Log;
-    my $logger = MockLogger->new;
-    sub addLogCategory { return $logger; }
-    sub logger         { return $logger; }
-
-    package Slim::Utils::Misc;
-    sub getMediaDirs { return ['/music']; }
-    sub pathFromFileURL {
-        my $u = shift;
-        $u =~ s{^file://}{};
-        return $u;
-    }
-    sub fileURLFromPath {
-        my $p = shift;
-        return 'file://' . $p;
-    }
-
-    package Slim::Utils::Prefs;
-    use base 'Exporter';
-    our @EXPORT = qw(preferences);
-    sub preferences { return MockPrefsObj->new(shift); }
-    sub dir { return '/tmp'; }
-
-    package Slim::Utils::Strings;
-    sub setString {}
-    sub string { return $_[0]; }
-
-    package Slim::Utils::Timers;
-    sub setTimer {
-        my ($obj, $when, $sub) = @_;
-        push @main::TIMERS, { obj => $obj, when => $when, sub => $sub };
-    }
-    sub killTimers {
-        my ($obj, $sub) = @_;
-        @main::TIMERS = grep { !($_->{obj} == $obj && $_->{sub} == $sub) } @main::TIMERS;
-    }
-
-    package Slim::Utils::PluginManager;
-    our %ENABLED = (
-        'Slim::Plugin::DontStopTheMusic::Plugin' => 1,
-        'Plugins::BlissMixer::Plugin'            => 1,
-    );
-    sub isEnabled { return $ENABLED{$_[1]} ? 1 : 0; }
-
-    package Slim::Plugin::DontStopTheMusic::Plugin;
-    sub registerHandler {
-        my ($class, $token, $code) = @_;
-        push @main::REGISTERED_HANDLERS, $token;
-    }
-    sub unregisterHandler {}
-    sub getMixableProperties { return \@main::MIXABLE_PROPS; }
-
-    package JSON::XS::VersionOneAndTwo;
-    use base 'Exporter';
-    our @EXPORT = qw(to_json from_json);
-    sub to_json {
-        my $val = shift;
-        return 'null' unless defined $val;
-        if (!ref $val) {
-            return $val if $val =~ /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
-            return '"' . $val . '"';
-        }
-        if (ref $val eq 'ARRAY') {
-            return '[' . join(',', map { to_json($_) } @$val) . ']';
-        }
-        return '{' . join(',', map { '"' . $_ . '":' . to_json($val->{$_}) } sort keys %$val) . '}';
-    }
-    sub from_json { return []; }
-
-    package URI::Escape;
-    use base 'Exporter';
-    our @EXPORT_OK = qw(uri_escape uri_escape_utf8 uri_unescape);
-    sub uri_escape {
-        my $s = shift // '';
-        $s =~ s/([^A-Za-z0-9\-_.~])/sprintf('%%%02X', ord($1))/eg;
-        return $s;
-    }
-    sub uri_escape_utf8 { return uri_escape(@_); }
-    sub uri_unescape {
-        my $s = shift // '';
-        $s =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg;
-        return $s;
-    }
-}
-
-require OmniFlow::Plugin;
-my $pkg = 'Plugins::OmniFlow::Plugin';
 my $base_token = 'PLUGIN_OMNIFLOW_DSTM';
-
 my $tests = 0;
 my $failures = 0;
 
@@ -343,13 +61,16 @@ my $seeds = Plugins::OmniFlow::Plugin::_collectSeedTracks($client);
 is(scalar(@$seeds), 1, 'collectSeedTracks skips remote seed and falls back to getMixableProperties id');
 is($seeds->[0]->url, $local->url, 'collectSeedTracks returns resolved local track');
 
-# 4. debugLogging updates LMS logger level
+# 4. debugLogging updates BOTH logger->level() AND setLogLevelForCategory() (survives reInit)
 $main::PREFS{debugLogging} = 1;
 Plugins::OmniFlow::Plugin::_applyLogLevel();
 is($main::LAST_LOG_LEVEL, 'DEBUG', 'applyLogLevel enables DEBUG when debugLogging is on');
+is($main::LAST_CATEGORY_NAME, 'plugin.omniflow', 'applyLogLevel updates plugin log category');
+is($main::LAST_CATEGORY_LOG_LEVEL, 'DEBUG', 'applyLogLevel persists DEBUG in category config');
 $main::PREFS{debugLogging} = 0;
 Plugins::OmniFlow::Plugin::_applyLogLevel();
 is($main::LAST_LOG_LEVEL, 'INFO', 'applyLogLevel resets to INFO when debugLogging is off');
+is($main::LAST_CATEGORY_LOG_LEVEL, 'INFO', 'applyLogLevel persists INFO in category config');
 
 # 5. Reconcile client pointing to deleted profile
 @main::CLIENTS = ($client);
@@ -357,7 +78,7 @@ $main::CLIENT_PREFS{'aa:bb:cc:dd:ee:01'}{provider} = 'PLUGIN_OMNIFLOW_PROFILE_DE
 Plugins::OmniFlow::Plugin::_reconcileClientProfiles();
 is($main::CLIENT_PREFS{'aa:bb:cc:dd:ee:01'}{provider}, $base_token, 'reconcileClientProfiles resets deleted profile token');
 
-# 6. dontStopTheMusic always calls cb even if an exception occurs internally
+# 6. dontStopTheMusic & _runGuarded always call cb once with [] on exception
 my $cb_calls = 0;
 my $cb_urls;
 {
@@ -371,6 +92,117 @@ my $cb_urls;
 }
 is($cb_calls, 1, 'dontStopTheMusic invokes callback exactly once on exception');
 ok(ref $cb_urls eq 'ARRAY' && @$cb_urls == 0, 'dontStopTheMusic returns empty list on exception');
+
+my $async_cb_calls = 0;
+my $async_cb_urls;
+my $async_state = {
+    client    => $client,
+    finalized => 0,
+    cb        => sub {
+        my ($c, $urls) = @_;
+        $async_cb_calls++;
+        $async_cb_urls = $urls;
+    },
+};
+Plugins::OmniFlow::Plugin::_runGuarded($async_state, 'test async', sub { die "async boom" });
+is($async_cb_calls, 1, 'runGuarded invokes callback once on async exception');
+is($async_state->{finalized}, 1, 'runGuarded marks state finalized');
+ok(ref $async_cb_urls eq 'ARRAY' && @$async_cb_urls == 0, 'runGuarded sends empty list on async exception');
+
+# 7. _buildMusicIpMixUrl formats parameters and normalizes legacy rejectType
+$main::PREFS{musicipHost} = '10.0.0.5';
+$main::PREFS{musicipPort} = 10002;
+$main::PREFS{lmsPathPrefix} = '/music';
+$main::PREFS{musicipPathPrefix} = '/mnt/music';
+my $mip_url = Plugins::OmniFlow::Plugin::_buildMusicIpMixUrl(
+    $local, 4, 75, 10, 0,
+    { style => 120, mixGenre => 1, rejectType => 'artist' }
+);
+ok(scalar($mip_url =~ m{^http://10\.0\.0\.5:10002/api/mix\?}), 'buildMusicIpMixUrl targets configured host/port');
+ok(scalar($mip_url =~ /size=75&style=120&variety=4&mixgenre=1&rejectsize=10&rejecttype=tracks&content=text/), 'buildMusicIpMixUrl encodes normalized parameters');
+
+# 8. _getProfiles fallback on invalid JSON (and full parsing when JSON::PP exists)
+$main::PREFS{profilesJson} = '{bad json';
+my $fallback_profiles = Plugins::OmniFlow::Plugin::_getProfiles();
+is(scalar(@$fallback_profiles), 1, 'getProfiles falls back to legacy profile on invalid JSON');
+is($fallback_profiles->[0]{mixSource}, 'musicip', 'legacy fallback defaults mixSource to musicip');
+if (eval { require JSON::PP; 1 }) {
+    $main::PREFS{profilesJson} = '[{"id":"Focus!","name":"Focus"},{"id":"focus","name":"Dup"},{"id":"chill","name":"Chill","mixSource":"bliss"}]';
+    my $parsed_profiles = Plugins::OmniFlow::Plugin::_getProfiles();
+    is(scalar(@$parsed_profiles), 2, 'getProfiles deduplicates sanitized profile IDs');
+    is($parsed_profiles->[0]{id}, 'focus', 'getProfiles sanitizes profile ID');
+    is($parsed_profiles->[1]{mixSource}, 'bliss', 'getProfiles preserves per-profile mixSource');
+}
+
+# 9. _batchFetchLibraryViewTrackIds with mocked dbh filters accurately
+$main::USE_MOCK_DBH = 1;
+$main::MOCK_LIBRARY_TRACKS{'lib_jazz'} = { 101 => 1, 103 => 1 };
+my $view_set = Plugins::OmniFlow::Plugin::_batchFetchLibraryViewTrackIds('lib_jazz', [101, 102, 103]);
+ok($view_set->{101} && !$view_set->{102} && $view_set->{103}, 'batchFetchLibraryViewTrackIds returns only tracks in view');
+
+# 10. _evaluateCandidateTracks enforces rating, unrated, exclusions, duration, and repeatDays
+$main::USE_MOCK_DBH = 1;
+my $now = time();
+my $t_good  = MockTrack->new(id => 201, url => 'file:///music/Jazz/good.flac',  title => 'Good Tune', artist => 'Miles Davis', album => 'Kind', secs => 240, genre => 'Jazz');
+my $t_low   = MockTrack->new(id => 202, url => 'file:///music/Jazz/low.flac',   title => 'Low Tune',  artist => 'Other',       album => 'Low',  secs => 240, genre => 'Jazz');
+my $t_unr   = MockTrack->new(id => 203, url => 'file:///music/Jazz/unr.flac',   title => 'Unrated',   artist => 'Other',       album => 'Unr',  secs => 240, genre => 'Jazz');
+my $t_short = MockTrack->new(id => 204, url => 'file:///music/Jazz/short.flac', title => 'Intro',     artist => 'Other',       album => 'Sh',   secs => 45,  genre => 'Jazz');
+my $t_genre = MockTrack->new(id => 205, url => 'file:///music/Xmas/x.flac',     title => 'Snow',      artist => 'Other',       album => 'X',    secs => 240, genre => 'Holiday');
+my $t_comp  = MockTrack->new(id => 206, url => 'file:///music/Comp/c.flac',     title => 'Hit',       artist => 'Various',     album => 'Best', secs => 240, genre => 'Jazz', compilation => 1);
+my $t_rec   = MockTrack->new(id => 207, url => 'file:///music/Jazz/rec.flac',   title => 'Recent',    artist => 'Fresh',       album => 'R',    secs => 240, genre => 'Jazz');
+%main::MOCK_PERSISTENT = (
+    $t_good->url  => { rating => 80, lastPlayed => $now - (30 * 86400) },
+    $t_low->url   => { rating => 40, lastPlayed => $now - (30 * 86400) },
+    $t_unr->url   => { rating => 0,  lastPlayed => 0 },
+    $t_short->url => { rating => 90, lastPlayed => 0 },
+    $t_genre->url => { rating => 90, lastPlayed => 0 },
+    $t_comp->url  => { rating => 90, lastPlayed => 0 },
+    $t_rec->url   => { rating => 90, lastPlayed => $now - 3600 },
+);
+my $eval_cb_urls;
+my $eval_state = {
+    client          => $client,
+    cb              => sub { $eval_cb_urls = $_[1]; },
+    finalized       => 0,
+    libraryId       => '',
+    wanted          => 5,
+    unratedSlots    => 0,
+    attempt         => 1,
+    maxRetries      => 1,
+    seeds           => [$local],
+    selected        => [],
+    fallbackUnrated => [],
+    seenUrls        => {},
+    triedSeeds      => {},
+    tasteHits       => 0,
+    tasteChecked    => 0,
+    tasteCached     => 0,
+    elapsedMs       => 0,
+    profile         => {
+        mixSource             => 'musicip',
+        minRating             => 60,
+        unratedMode           => 'exclude',
+        trackRepeatDays       => 7,
+        excludedGenres        => 'Holiday',
+        excludedArtists       => '',
+        excludedPathPatterns  => '',
+        excludedTitleKeywords => '',
+        excludeCompilations   => 1,
+        minDurationSec        => 90,
+        maxDurationSec        => 600,
+        fallbackBehavior      => 'stop_strict',
+    },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+};
+my @cands = map { { track => $_, lmsPath => $_->url, url => $_->url } } ($t_good, $t_low, $t_unr, $t_short, $t_genre, $t_comp, $t_rec);
+Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($eval_state, $local, \@cands, 'MusicIP');
+is(scalar(@{$eval_cb_urls || []}), 1, 'evaluateCandidateTracks accepts only track passing all filters');
+is($eval_cb_urls->[0], $t_good->url, 'evaluateCandidateTracks keeps expected high-rated track');
+is($eval_state->{skipStats}{ratingLow}, 1, 'skipStats tracks low-rated rejection');
+is($eval_state->{skipStats}{unrated}, 1, 'skipStats tracks unrated rejection');
+is($eval_state->{skipStats}{duration}, 1, 'skipStats tracks duration rejection');
+is($eval_state->{skipStats}{repeatDays}, 1, 'skipStats tracks repeatDays rejection');
+ok($eval_state->{skipStats}{excluded} >= 2, 'skipStats tracks genre and compilation exclusions');
 
 print "1..$tests\n";
 exit($failures ? 1 : 0);

@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.1.1';
+our $VERSION = '1.1.2';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -53,7 +53,6 @@ sub initPlugin {
     my $class = shift;
 
     $prefs->init({
-        mixSource            => 'musicip',
         musicipHost          => '127.0.0.1',
         musicipPort          => 10002,
         blissHost            => '127.0.0.1',
@@ -136,11 +135,34 @@ sub onSettingsSaved {
 sub _applyLogLevel {
     my $level = $prefs->get('debugLogging') ? 'DEBUG' : 'INFO';
     eval {
+        if (Slim::Utils::Log->can('setLogLevelForCategory')) {
+            Slim::Utils::Log->setLogLevelForCategory('plugin.omniflow', $level);
+        }
         my $logger = Slim::Utils::Log::logger('plugin.omniflow') || $log;
         if ($logger && $logger->can('level')) {
             $logger->level($level);
         }
     };
+}
+
+# Wrap async callbacks so unexpected exceptions cannot strand DSTM's active flag
+sub _runGuarded {
+    my ($state, $label, $code) = @_;
+    my $ok = eval {
+        $code->();
+        return 1;
+    };
+    if (!$ok) {
+        my $err = $@ || 'unknown error';
+        $log->error("Unhandled error in $label (resetting DSTM active flag via empty callback): $err");
+        if ($state && ref $state eq 'HASH' && !$state->{finalized}) {
+            $state->{finalized} = 1;
+            if ($state->{cb} && $state->{client}) {
+                eval { $state->{cb}->($state->{client}, []) };
+            }
+        }
+    }
+    return $ok;
 }
 
 sub _normalizeRejectType {
@@ -163,7 +185,7 @@ sub _buildLegacyProfile {
     return {
         id                   => 'default',
         name                 => 'Default Flow',
-        mixSource            => $prefs->get('mixSource') || 'musicip',
+        mixSource            => 'musicip',
         minRating            => defined $prefs->get('minRating') ? $prefs->get('minRating') : 60,
         unratedMode          => $prefs->get('unratedMode') || 'exclude',
         unratedRatioCount    => defined $prefs->get('unratedRatioCount') ? $prefs->get('unratedRatioCount') : 1,
@@ -671,7 +693,7 @@ sub _fetchNextMixBatch {
 sub _pickSeedForAttempt {
     my ($state) = @_;
     my $profile  = $state->{profile} || _buildLegacyProfile();
-    my $fallback = $state->{fallbackOverride} || $profile->{fallbackBehavior} || 'retry_next_seed';
+    my $fallback = $profile->{fallbackBehavior} || 'retry_next_seed';
     my @seedPool = @{$state->{seeds}};
     if (length($state->{libraryId} || '') && $state->{extraViewSeeds} && @{$state->{extraViewSeeds}}) {
         push @seedPool, @{$state->{extraViewSeeds}};
@@ -792,7 +814,10 @@ sub _fetchBlissMix {
     my $rawCount = int($profile->{mixSize} || 50);
     my $count = $rawCount;
     if ($count > 50) {
-        $log->info("Bliss Mixer count clamped from $rawCount to 50 (Bliss API maximum).");
+        if (!$state->{blissCountClampLogged}) {
+            $state->{blissCountClampLogged} = 1;
+            $log->info("Bliss Mixer count clamped from $rawCount to 50 (Bliss API maximum).");
+        }
         $count = 50;
     }
     $count = 1 if $count < 1;
@@ -876,24 +901,28 @@ sub _fetchBlissMix {
     my $http = Slim::Networking::SimpleAsyncHTTP->new(
         sub {
             my $response = shift;
-            _handleBlissHttpResponse($state, $seedTrack, $response->content, \@mediaDirs);
+            _runGuarded($state, 'Bliss Mixer HTTP response', sub {
+                _handleBlissHttpResponse($state, $seedTrack, $response->content, \@mediaDirs);
+            });
         },
         sub {
             my ($httpObj, $error) = @_;
-            my $isHttpStatusError = (($error || '') =~ /\b[45]\d\d\b/) ? 1 : 0;
-            if ($blissPluginEnabled && !$isHttpStatusError) {
-                $state->{blissHttpUnreachable} = 1;
-                $log->info("Bliss Mixer HTTP ($url) unreachable ($error); falling back to LMS BlissMixer plugin.");
-                _fetchBlissMixerCli($state, $seedTrack, $count, 'list', \@mediaDirs);
-                return;
-            }
-            if ($isHttpStatusError) {
-                $log->error("Bliss Mixer HTTP ($url) returned error status ($error); not switching to LMS CLI fallback.");
-            }
-            else {
-                $log->error("Bliss Mixer request failed: $error");
-            }
-            _fetchNextMixBatch($state);
+            _runGuarded($state, 'Bliss Mixer HTTP error handler', sub {
+                my $isHttpStatusError = (($error || '') =~ /\b[45]\d\d\b/) ? 1 : 0;
+                if ($blissPluginEnabled && !$isHttpStatusError) {
+                    $state->{blissHttpUnreachable} = 1;
+                    $log->info("Bliss Mixer HTTP ($url) unreachable ($error); falling back to LMS BlissMixer plugin.");
+                    _fetchBlissMixerCli($state, $seedTrack, $count, 'list', \@mediaDirs);
+                    return;
+                }
+                if ($isHttpStatusError) {
+                    $log->error("Bliss Mixer HTTP ($url) returned error status ($error); not switching to LMS CLI fallback.");
+                }
+                else {
+                    $log->error("Bliss Mixer request failed: $error");
+                }
+                _fetchNextMixBatch($state);
+            });
         },
         {
             timeout => $timeout,
@@ -1030,36 +1059,38 @@ sub _fetchBlissViaDstmPlugin {
             eval { Slim::Utils::Timers::killTimers($state, $watchdogSub) };
             undef $watchdogSub;
         }
-        $urlsRef = [] unless ref $urlsRef eq 'ARRAY';
-        $st->{lines} += scalar(@$urlsRef);
-        if ($timedOut) {
-            $log->warn('Bliss Mixer (_dstmMix) timed out waiting for callback; continuing.');
-        }
-        else {
-            $log->info('Bliss Mixer (_dstmMix) returned ' . scalar(@$urlsRef) . ' candidate URL(s).');
-        }
-
-        my @resolved;
-        for my $u (@$urlsRef) {
-            next unless defined $u && length $u;
-            if ($state->{seenUrls}->{$u}) {
-                $st->{dups}++;
-                next;
+        _runGuarded($state, 'Bliss Mixer (_dstmMix)', sub {
+            $urlsRef = [] unless ref $urlsRef eq 'ARRAY';
+            $st->{lines} += scalar(@$urlsRef);
+            if ($timedOut) {
+                $log->warn('Bliss Mixer (_dstmMix) timed out waiting for callback; continuing.');
             }
-            $state->{seenUrls}->{$u} = 1;
-            my $track = eval { Slim::Schema->objectForUrl({ url => $u }) };
-            if (!$track) {
-                $st->{notInDb}++;
-                next;
+            else {
+                $log->info('Bliss Mixer (_dstmMix) returned ' . scalar(@$urlsRef) . ' candidate URL(s).');
             }
-            push @resolved, {
-                track   => $track,
-                lmsPath => _urlToFilePath($u),
-                url     => $u,
-            };
-        }
 
-        _evaluateCandidateTracks($state, $seedTrack, \@resolved, 'Bliss Mixer');
+            my @resolved;
+            for my $u (@$urlsRef) {
+                next unless defined $u && length $u;
+                if ($state->{seenUrls}->{$u}) {
+                    $st->{dups}++;
+                    next;
+                }
+                $state->{seenUrls}->{$u} = 1;
+                my $track = eval { Slim::Schema->objectForUrl({ url => $u }) };
+                if (!$track) {
+                    $st->{notInDb}++;
+                    next;
+                }
+                push @resolved, {
+                    track   => $track,
+                    lmsPath => _urlToFilePath($u),
+                    url     => $u,
+                };
+            }
+
+            _evaluateCandidateTracks($state, $seedTrack, \@resolved, 'Bliss Mixer');
+        });
     };
 
     my $deadlineSec = ($prefs->get('httpTimeoutSec') || 10) + 15;
@@ -1118,65 +1149,67 @@ sub _fetchBlissMixerCli {
                 eval { Slim::Utils::Timers::killTimers($state, $pollSub) };
                 undef $pollSub;
             }
-            my $loop = $req->getResult('titles_loop');
-            $loop = $req->getResult('tracks_loop') unless ref $loop eq 'ARRAY' && @$loop;
-            $loop = [] unless ref $loop eq 'ARRAY';
-            my $cliCount = $req->getResult('count');
-            $st->{lines} += scalar(@$loop);
-            if (!@$loop && eval { $req->isStatusError }) {
-                $log->warn('Bliss Mixer (LMS plugin ' . $cliCmd . ') CLI error: ' . (eval { $req->getStatusText } || 'unknown'));
-            }
-            $log->info("Bliss Mixer (LMS plugin $cliCmd) returned " . scalar(@$loop) . ' candidate track(s).');
+            _runGuarded($state, "Bliss Mixer (LMS plugin $cliCmd)", sub {
+                my $loop = $req->getResult('titles_loop');
+                $loop = $req->getResult('tracks_loop') unless ref $loop eq 'ARRAY' && @$loop;
+                $loop = [] unless ref $loop eq 'ARRAY';
+                my $cliCount = $req->getResult('count');
+                $st->{lines} += scalar(@$loop);
+                if (!@$loop && eval { $req->isStatusError }) {
+                    $log->warn('Bliss Mixer (LMS plugin ' . $cliCmd . ') CLI error: ' . (eval { $req->getStatusText } || 'unknown'));
+                }
+                $log->info("Bliss Mixer (LMS plugin $cliCmd) returned " . scalar(@$loop) . ' candidate track(s).');
 
-            if (!@$loop && $cliCmd eq 'list') {
-                _fetchBlissMixerCli($state, $seedTrack, $count, 'mix', $mediaDirsRef);
-                return;
-            }
-
-            my @resolved;
-            for my $item (@$loop) {
-                next unless ref $item eq 'HASH';
-                my $u = $item->{url} || '';
-                if (!length($u) && defined $item->{id}) {
-                    my $trById = eval { Slim::Schema->find('Track', $item->{id}) };
-                    $u = $trById->url if $trById && $trById->can('url');
-                }
-                if (!length($u)) {
-                    $st->{notInDb}++;
-                    next;
-                }
-                if ($state->{seenUrls}->{$u}) {
-                    $st->{dups}++;
-                    next;
-                }
-                $state->{seenUrls}->{$u} = 1;
-                my $track = eval { Slim::Schema->objectForUrl({ url => $u }) };
-                if (!$track) {
-                    $st->{notInDb}++;
-                    next;
-                }
-                push @resolved, {
-                    track   => $track,
-                    lmsPath => _urlToFilePath($u),
-                    url     => $u,
-                };
-            }
-
-            if (!@resolved) {
-                if ($cliCmd eq 'list') {
+                if (!@$loop && $cliCmd eq 'list') {
                     _fetchBlissMixerCli($state, $seedTrack, $count, 'mix', $mediaDirsRef);
                     return;
                 }
-                if (!$state->{blissDiagnosed}->{$seedTrack->url}) {
-                    $state->{blissDiagnosed}->{$seedTrack->url} = 1;
-                    _diagnoseBlissDb($state, $seedTrack, $cliCount, $mediaDirsRef);
-                }
-                if (_fetchBlissViaDstmPlugin($state, $seedTrack)) {
-                    return;
-                }
-            }
 
-            _evaluateCandidateTracks($state, $seedTrack, \@resolved, 'Bliss Mixer');
+                my @resolved;
+                for my $item (@$loop) {
+                    next unless ref $item eq 'HASH';
+                    my $u = $item->{url} || '';
+                    if (!length($u) && defined $item->{id}) {
+                        my $trById = eval { Slim::Schema->find('Track', $item->{id}) };
+                        $u = $trById->url if $trById && $trById->can('url');
+                    }
+                    if (!length($u)) {
+                        $st->{notInDb}++;
+                        next;
+                    }
+                    if ($state->{seenUrls}->{$u}) {
+                        $st->{dups}++;
+                        next;
+                    }
+                    $state->{seenUrls}->{$u} = 1;
+                    my $track = eval { Slim::Schema->objectForUrl({ url => $u }) };
+                    if (!$track) {
+                        $st->{notInDb}++;
+                        next;
+                    }
+                    push @resolved, {
+                        track   => $track,
+                        lmsPath => _urlToFilePath($u),
+                        url     => $u,
+                    };
+                }
+
+                if (!@resolved) {
+                    if ($cliCmd eq 'list') {
+                        _fetchBlissMixerCli($state, $seedTrack, $count, 'mix', $mediaDirsRef);
+                        return;
+                    }
+                    if (!$state->{blissDiagnosed}->{$seedTrack->url}) {
+                        $state->{blissDiagnosed}->{$seedTrack->url} = 1;
+                        _diagnoseBlissDb($state, $seedTrack, $cliCount, $mediaDirsRef);
+                    }
+                    if (_fetchBlissViaDstmPlugin($state, $seedTrack)) {
+                        return;
+                    }
+                }
+
+                _evaluateCandidateTracks($state, $seedTrack, \@resolved, 'Bliss Mixer');
+            });
         };
         $req->callbackFunction($onDone);
         $req->execute();
@@ -1278,38 +1311,42 @@ sub _fetchMusicIpMix {
         my $http = Slim::Networking::SimpleAsyncHTTP->new(
             sub {
                 my $response = shift;
-                _handleMusicIpResponse($state, $seedTrack, $response->content);
+                _runGuarded($state, 'MusicIP HTTP response', sub {
+                    _handleMusicIpResponse($state, $seedTrack, $response->content);
+                });
             },
             sub {
                 my ($httpObj, $error) = @_;
-                # Some legacy MusicIP servers expect ISO-8859-1 instead of UTF-8 for accented filenames
-                if (
-                    !$isLatin1
-                    && ($error || '') =~ /\b500\b/
-                    && !$state->{latin1Retried}->{$seedUrl}
-                ) {
-                    my $rawPath = _translatePath(
-                        _urlToFilePath($seedUrl),
-                        $prefs->get('lmsPathPrefix'),
-                        $prefs->get('musicipPathPrefix')
-                    );
-                    if ($rawPath =~ /[^\x00-\x7f]/) {
-                        $state->{latin1Retried}->{$seedUrl} = 1;
-                        my $latin1Url = _buildMusicIpMixUrl(
-                            $seedTrack,
-                            $variety,
-                            $sizeOverride,
-                            $rejectSizeOverride,
-                            1,
-                            $profile
+                _runGuarded($state, 'MusicIP HTTP error handler', sub {
+                    # Some legacy MusicIP servers expect ISO-8859-1 instead of UTF-8 for accented filenames
+                    if (
+                        !$isLatin1
+                        && ($error || '') =~ /\b500\b/
+                        && !$state->{latin1Retried}->{$seedUrl}
+                    ) {
+                        my $rawPath = _translatePath(
+                            _urlToFilePath($seedUrl),
+                            $prefs->get('lmsPathPrefix'),
+                            $prefs->get('musicipPathPrefix')
                         );
-                        $log->info("Retrying MusicIP with ISO-8859-1 path encoding: $latin1Url");
-                        $sendRequest->($latin1Url, 1);
-                        return;
+                        if ($rawPath =~ /[^\x00-\x7f]/) {
+                            $state->{latin1Retried}->{$seedUrl} = 1;
+                            my $latin1Url = _buildMusicIpMixUrl(
+                                $seedTrack,
+                                $variety,
+                                $sizeOverride,
+                                $rejectSizeOverride,
+                                1,
+                                $profile
+                            );
+                            $log->info("Retrying MusicIP with ISO-8859-1 path encoding: $latin1Url");
+                            $sendRequest->($latin1Url, 1);
+                            return;
+                        }
                     }
-                }
-                $log->error("MusicIP request failed: $error");
-                _fetchNextMixBatch($state);
+                    $log->error("MusicIP request failed: $error");
+                    _fetchNextMixBatch($state);
+                });
             },
             {
                 timeout => $timeout,
@@ -2130,6 +2167,22 @@ sub _finalizeSelection {
     my ($state) = @_;
     return if !$state || $state->{finalized};
     $state->{finalized} = 1;
+    my $client = $state->{client};
+    my $ok = eval {
+        _finalizeSelectionImpl($state);
+        return 1;
+    };
+    if (!$ok) {
+        my $err = $@ || 'unknown error';
+        $log->error("Unhandled error in _finalizeSelection (resetting DSTM active flag via empty callback): $err");
+        if ($state->{cb} && $client) {
+            eval { $state->{cb}->($client, []) };
+        }
+    }
+}
+
+sub _finalizeSelectionImpl {
+    my ($state) = @_;
     my $client      = $state->{client};
     my $cid         = $client->id;
     my $profile     = $state->{profile} || _buildLegacyProfile();

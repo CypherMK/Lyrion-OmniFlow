@@ -1,0 +1,434 @@
+package OmniFlow::TestMocks;
+use strict;
+use warnings;
+use File::Basename qw(dirname);
+use Cwd qw(abs_path);
+
+# Locate repo root from t/lib/OmniFlow/TestMocks.pm
+my $root = abs_path(dirname(__FILE__) . '/../../..');
+unshift @INC, $root unless grep { $_ eq $root } @INC;
+
+{
+    package main;
+    use constant WEBUI => 0;
+}
+
+our %PREFS;
+our %CLIENT_PREFS;
+our @CLIENTS;
+our %TRACKS_BY_URL;
+our %TRACKS_BY_ID;
+our @PLAYLIST_ITEMS;
+our $CURRENT_TRACK;
+our $CURRENT_SONG;
+our @MIXABLE_PROPS;
+our $LAST_LOG_LEVEL = '';
+our $LAST_CATEGORY_LOG_LEVEL = '';
+our $LAST_CATEGORY_NAME = '';
+our @LOG_MESSAGES;
+our $LAST_HTTP_POST;
+our $LAST_HTTP_GET_URL;
+our $NEXT_HTTP_ERROR;
+our $NEXT_HTTP_BODY = '';
+our @REGISTERED_HANDLERS;
+our @TIMERS;
+our %MOCK_LIBRARY_TRACKS;
+our %MOCK_PERSISTENT;
+our $USE_MOCK_DBH = 0;
+
+sub reset_state {
+    %PREFS = ();
+    %CLIENT_PREFS = ();
+    @CLIENTS = ();
+    %TRACKS_BY_URL = ();
+    %TRACKS_BY_ID = ();
+    @PLAYLIST_ITEMS = ();
+    $CURRENT_TRACK = undef;
+    $CURRENT_SONG = undef;
+    @MIXABLE_PROPS = ();
+    $LAST_LOG_LEVEL = '';
+    $LAST_CATEGORY_LOG_LEVEL = '';
+    $LAST_CATEGORY_NAME = '';
+    @LOG_MESSAGES = ();
+    $LAST_HTTP_POST = undef;
+    $LAST_HTTP_GET_URL = undef;
+    $NEXT_HTTP_ERROR = undef;
+    $NEXT_HTTP_BODY = '';
+    @REGISTERED_HANDLERS = ();
+    @TIMERS = ();
+    %MOCK_LIBRARY_TRACKS = ();
+    %MOCK_PERSISTENT = ();
+    $USE_MOCK_DBH = 0;
+}
+
+# Sync main::* aliases so tests can read/write $main::* directly
+{
+    no strict 'refs';
+    *main::PREFS = \%PREFS;
+    *main::CLIENT_PREFS = \%CLIENT_PREFS;
+    *main::CLIENTS = \@CLIENTS;
+    *main::TRACKS_BY_URL = \%TRACKS_BY_URL;
+    *main::TRACKS_BY_ID = \%TRACKS_BY_ID;
+    *main::PLAYLIST_ITEMS = \@PLAYLIST_ITEMS;
+    *main::CURRENT_TRACK = \$CURRENT_TRACK;
+    *main::CURRENT_SONG = \$CURRENT_SONG;
+    *main::MIXABLE_PROPS = \@MIXABLE_PROPS;
+    *main::LAST_LOG_LEVEL = \$LAST_LOG_LEVEL;
+    *main::LAST_CATEGORY_LOG_LEVEL = \$LAST_CATEGORY_LOG_LEVEL;
+    *main::LAST_CATEGORY_NAME = \$LAST_CATEGORY_NAME;
+    *main::LOG_MESSAGES = \@LOG_MESSAGES;
+    *main::LAST_HTTP_POST = \$LAST_HTTP_POST;
+    *main::LAST_HTTP_GET_URL = \$LAST_HTTP_GET_URL;
+    *main::NEXT_HTTP_ERROR = \$NEXT_HTTP_ERROR;
+    *main::NEXT_HTTP_BODY = \$NEXT_HTTP_BODY;
+    *main::REGISTERED_HANDLERS = \@REGISTERED_HANDLERS;
+    *main::TIMERS = \@TIMERS;
+    *main::MOCK_LIBRARY_TRACKS = \%MOCK_LIBRARY_TRACKS;
+    *main::MOCK_PERSISTENT = \%MOCK_PERSISTENT;
+    *main::USE_MOCK_DBH = \$USE_MOCK_DBH;
+}
+
+{
+    package MockGenre;
+    sub new  { my ($class, $name) = @_; return bless { name => $name }, $class; }
+    sub name { return $_[0]->{name} || ''; }
+}
+
+{
+    package MockAlbum;
+    sub new         { my ($class, %args) = @_; return bless \%args, $class; }
+    sub title       { return $_[0]->{title} || ''; }
+    sub compilation { return $_[0]->{compilation} ? 1 : 0; }
+}
+
+{
+    package MockPersistent;
+    sub new        { my ($class, %args) = @_; return bless \%args, $class; }
+    sub rating     { return $_[0]->{rating}; }
+    sub lastplayed { return $_[0]->{lastPlayed}; }
+}
+
+{
+    package MockTrack;
+    sub new {
+        my ($class, %args) = @_;
+        return bless \%args, $class;
+    }
+    sub id         { return $_[0]->{id}; }
+    sub url        { return $_[0]->{url}; }
+    sub title      { return $_[0]->{title} || ''; }
+    sub artistName { return $_[0]->{artist} || ''; }
+    sub albumname  { return $_[0]->{album} || ''; }
+    sub secs       { return defined $_[0]->{secs} ? $_[0]->{secs} : 200; }
+    sub genre      { return defined $_[0]->{genre} ? MockGenre->new($_[0]->{genre}) : undef; }
+    sub album      {
+        return undef unless defined $_[0]->{album} || defined $_[0]->{compilation};
+        return MockAlbum->new(title => $_[0]->{album} || '', compilation => $_[0]->{compilation});
+    }
+    sub persistent {
+        my $p = $main::MOCK_PERSISTENT{$_[0]->{url} || ''};
+        return undef unless $p;
+        return MockPersistent->new(%$p);
+    }
+}
+
+{
+    package MockClientPrefs;
+    sub new { my ($class, $cid) = @_; return bless { cid => $cid }, $class; }
+    sub get { my ($self, $k) = @_; return $main::CLIENT_PREFS{$self->{cid}}{$k}; }
+    sub set { my ($self, $k, $v) = @_; $main::CLIENT_PREFS{$self->{cid}}{$k} = $v; }
+}
+
+{
+    package MockClient;
+    sub new { my ($class, $id) = @_; return bless { id => $id }, $class; }
+    sub id  { return $_[0]->{id}; }
+}
+
+{
+    package MockPrefsObj;
+    sub new { my ($class, $ns) = @_; return bless { ns => $ns }, $class; }
+    sub init {
+        my ($self, $defaults) = @_;
+        if (ref $defaults eq 'HASH') {
+            for my $k (keys %$defaults) {
+                $main::PREFS{$k} = $defaults->{$k} unless exists $main::PREFS{$k};
+            }
+        }
+    }
+    sub get    { my ($self, $k) = @_; return $main::PREFS{$k}; }
+    sub set    { my ($self, $k, $v) = @_; $main::PREFS{$k} = $v; }
+    sub client { my ($self, $c) = @_; return MockClientPrefs->new($c->id); }
+}
+
+{
+    package MockLogger;
+    sub new   { return bless {}, $_[0]; }
+    sub info  { push @main::LOG_MESSAGES, [ 'INFO',  $_[1] // '' ]; }
+    sub warn  { push @main::LOG_MESSAGES, [ 'WARN',  $_[1] // '' ]; }
+    sub error { push @main::LOG_MESSAGES, [ 'ERROR', $_[1] // '' ]; }
+    sub debug { push @main::LOG_MESSAGES, [ 'DEBUG', $_[1] // '' ]; }
+    sub is_debug { return $main::LAST_LOG_LEVEL eq 'DEBUG' ? 1 : 0; }
+    sub level {
+        my ($self, $lvl) = @_;
+        $main::LAST_LOG_LEVEL = $lvl if defined $lvl;
+        return $main::LAST_LOG_LEVEL;
+    }
+}
+
+{
+    package MockSth;
+    sub new { my ($class, $sql) = @_; return bless { sql => $sql, rows => [], idx => 0 }, $class; }
+    sub execute {
+        my ($self, @params) = @_;
+        $self->{rows} = [];
+        $self->{idx} = 0;
+        if ($self->{sql} =~ /FROM\s+library_track/i) {
+            my $lib = shift @params;
+            my $set = $main::MOCK_LIBRARY_TRACKS{$lib} || {};
+            for my $tid (@params) {
+                push @{$self->{rows}}, [$tid] if $set->{$tid};
+            }
+        }
+        return 1;
+    }
+    sub fetchrow_array {
+        my $self = shift;
+        return () if $self->{idx} >= @{$self->{rows}};
+        return @{$self->{rows}[$self->{idx}++]};
+    }
+    sub finish {}
+}
+
+{
+    package MockDbh;
+    sub new { return bless {}, $_[0]; }
+    sub prepare { my ($self, $sql) = @_; return MockSth->new($sql); }
+    sub selectall_arrayref {
+        my ($self, $sql, $attr, @params) = @_;
+        my @out;
+        if ($sql =~ /FROM\s+tracks_persistent/i) {
+            for my $url (@params) {
+                my $m = $main::MOCK_PERSISTENT{$url};
+                push @out, [ $url, $m->{rating}, $m->{lastPlayed} ] if $m;
+            }
+        }
+        return \@out;
+    }
+}
+
+BEGIN {
+    $INC{'Slim/Plugin/Base.pm'} = __FILE__;
+    $INC{'Slim/Networking/SimpleAsyncHTTP.pm'} = __FILE__;
+    $INC{'Slim/Player/Playlist.pm'} = __FILE__;
+    $INC{'Slim/Player/Client.pm'} = __FILE__;
+    $INC{'Slim/Schema.pm'} = __FILE__;
+    $INC{'Slim/Utils/Cache.pm'} = __FILE__;
+    $INC{'Slim/Utils/Log.pm'} = __FILE__;
+    $INC{'Slim/Utils/Misc.pm'} = __FILE__;
+    $INC{'Slim/Utils/Prefs.pm'} = __FILE__;
+    $INC{'Slim/Utils/Strings.pm'} = __FILE__;
+    $INC{'Slim/Utils/Timers.pm'} = __FILE__;
+    $INC{'Slim/Utils/PluginManager.pm'} = __FILE__;
+    $INC{'Slim/Plugin/DontStopTheMusic/Plugin.pm'} = __FILE__;
+    $INC{'JSON/XS/VersionOneAndTwo.pm'} = __FILE__;
+    $INC{'URI/Escape.pm'} = __FILE__;
+
+    # Provide lightweight shims only on minimal Perl builds lacking core XS modules
+    if (!eval { require Encode; 1 }) {
+        $INC{'Encode.pm'} = __FILE__;
+        eval 'package Encode; use constant FB_CROAK => 1; sub decode { $_[1] } sub encode { $_[1] } 1;';
+    }
+    if (!eval { require Scalar::Util; 1 }) {
+        $INC{'Scalar/Util.pm'} = __FILE__;
+        eval q{
+            package Scalar::Util;
+            use base 'Exporter';
+            our @EXPORT_OK = qw(blessed);
+            sub blessed {
+                my $r = ref($_[0]);
+                return undef unless $r;
+                return undef if $r =~ /^(?:SCALAR|ARRAY|HASH|CODE|REF|GLOB|LVALUE|FORMAT|IO|VSTRING|Regexp)$/;
+                return $r;
+            }
+            1;
+        };
+    }
+    if (!eval { require Time::HiRes; 1 }) {
+        $INC{'Time/HiRes.pm'} = __FILE__;
+        eval q{
+            package Time::HiRes;
+            use base 'Exporter';
+            our @EXPORT_OK = qw(gettimeofday tv_interval time);
+            sub gettimeofday { return (CORE::time(), 0); }
+            sub tv_interval  { return 0; }
+            sub time         { return CORE::time(); }
+            1;
+        };
+    }
+
+    package Slim::Plugin::Base;
+    sub initPlugin {}
+
+    package Slim::Networking::SimpleAsyncHTTP;
+    sub new {
+        my ($class, $cb, $ecb, $opts) = @_;
+        return bless { cb => $cb, ecb => $ecb, opts => $opts }, $class;
+    }
+    sub post {
+        my ($self, $url, @rest) = @_;
+        my $body = $rest[-1];
+        $main::LAST_HTTP_POST = { url => $url, body => $body };
+        if (defined $main::NEXT_HTTP_ERROR) {
+            my $err = $main::NEXT_HTTP_ERROR;
+            undef $main::NEXT_HTTP_ERROR;
+            $self->{ecb}->($self, $err);
+            return;
+        }
+        my $resp = bless { content => $main::NEXT_HTTP_BODY }, 'MockHttpResp';
+        $self->{cb}->($resp);
+    }
+    sub get {
+        my ($self, $url) = @_;
+        $main::LAST_HTTP_GET_URL = $url;
+        if (defined $main::NEXT_HTTP_ERROR) {
+            my $err = $main::NEXT_HTTP_ERROR;
+            undef $main::NEXT_HTTP_ERROR;
+            $self->{ecb}->($self, $err);
+            return;
+        }
+        my $resp = bless { content => $main::NEXT_HTTP_BODY }, 'MockHttpResp';
+        $self->{cb}->($resp);
+    }
+
+    package MockHttpResp;
+    sub content { return $_[0]->{content}; }
+
+    package Slim::Player::Playlist;
+    sub track    { return $main::CURRENT_TRACK; }
+    sub song     { return $main::CURRENT_SONG; }
+    sub playList { return \@main::PLAYLIST_ITEMS; }
+
+    package Slim::Player::Client;
+    sub clients { return @main::CLIENTS; }
+
+    package Slim::Schema;
+    sub objectForUrl {
+        my ($class, $args) = @_;
+        return $main::TRACKS_BY_URL{$args->{url}};
+    }
+    sub find {
+        my ($class, $entity, $id) = @_;
+        return $main::TRACKS_BY_ID{$id} if ($entity || '') eq 'Track';
+        return undef;
+    }
+    sub dbh {
+        return MockDbh->new if $main::USE_MOCK_DBH;
+        return undef;
+    }
+
+    package Slim::Utils::Cache;
+    sub new { return bless { store => {} }, $_[0]; }
+    sub get { return $_[0]->{store}{$_[1]}; }
+    sub set { $_[0]->{store}{$_[1]} = $_[2]; }
+
+    package Slim::Utils::Log;
+    my $logger = MockLogger->new;
+    sub addLogCategory         { return $logger; }
+    sub logger                 { return $logger; }
+    sub setLogLevelForCategory {
+        my ($class, $cat, $lvl) = @_;
+        $main::LAST_CATEGORY_NAME = $cat;
+        $main::LAST_CATEGORY_LOG_LEVEL = $lvl;
+    }
+
+    package Slim::Utils::Misc;
+    sub getMediaDirs { return ['/music']; }
+    sub pathFromFileURL {
+        my $u = shift;
+        $u =~ s{^file://}{};
+        return $u;
+    }
+    sub fileURLFromPath {
+        my $p = shift;
+        return 'file://' . $p;
+    }
+
+    package Slim::Utils::Prefs;
+    use base 'Exporter';
+    our @EXPORT = qw(preferences);
+    sub preferences { return MockPrefsObj->new(shift); }
+    sub dir { return '/tmp'; }
+
+    package Slim::Utils::Strings;
+    sub setString {}
+    sub string { return $_[0]; }
+
+    package Slim::Utils::Timers;
+    sub setTimer {
+        my ($obj, $when, $sub) = @_;
+        push @main::TIMERS, { obj => $obj, when => $when, sub => $sub };
+    }
+    sub killTimers {
+        my ($obj, $sub) = @_;
+        @main::TIMERS = grep { !($_->{obj} == $obj && $_->{sub} == $sub) } @main::TIMERS;
+    }
+
+    package Slim::Utils::PluginManager;
+    our %ENABLED = (
+        'Slim::Plugin::DontStopTheMusic::Plugin' => 1,
+        'Plugins::BlissMixer::Plugin'            => 1,
+    );
+    sub isEnabled { return $ENABLED{$_[1]} ? 1 : 0; }
+
+    package Slim::Plugin::DontStopTheMusic::Plugin;
+    sub registerHandler {
+        my ($class, $token, $code) = @_;
+        push @main::REGISTERED_HANDLERS, $token;
+    }
+    sub unregisterHandler {}
+    sub getMixableProperties { return \@main::MIXABLE_PROPS; }
+
+    package JSON::XS::VersionOneAndTwo;
+    use base 'Exporter';
+    our @EXPORT = qw(to_json from_json);
+    sub to_json {
+        my $val = shift;
+        return 'null' unless defined $val;
+        if (!ref $val) {
+            return $val if $val =~ /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+            return '"' . $val . '"';
+        }
+        if (ref $val eq 'ARRAY') {
+            return '[' . join(',', map { to_json($_) } @$val) . ']';
+        }
+        return '{' . join(',', map { '"' . $_ . '":' . to_json($val->{$_}) } sort keys %$val) . '}';
+    }
+    sub from_json {
+        my $raw = shift;
+        if (eval { require JSON::PP; 1 }) {
+            return JSON::PP::decode_json($raw);
+        }
+        die "invalid json" unless defined $raw && $raw =~ /^\s*\[.*\]\s*$/s;
+        return [];
+    }
+
+    package URI::Escape;
+    use base 'Exporter';
+    our @EXPORT_OK = qw(uri_escape uri_escape_utf8 uri_unescape);
+    sub uri_escape {
+        my $s = shift // '';
+        $s =~ s/([^A-Za-z0-9\-_.~])/sprintf('%%%02X', ord($1))/eg;
+        return $s;
+    }
+    sub uri_escape_utf8 { return uri_escape(@_); }
+    sub uri_unescape {
+        my $s = shift // '';
+        $s =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg;
+        return $s;
+    }
+}
+
+require OmniFlow::Plugin;
+
+1;
