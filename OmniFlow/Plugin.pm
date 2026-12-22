@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.1.3';
+our $VERSION = '1.1.4';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -63,6 +63,7 @@ sub initPlugin {
         unratedRatioCount    => 1,
         unratedRatioInterval => 10,
         trackRepeatDays       => 7,
+        dedupeSongVersions    => 0,
         excludedGenres        => '',
         excludedArtists       => '',
         excludedPathPatterns  => '',
@@ -96,7 +97,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false}]',
     });
 
     if (main::WEBUI) {
@@ -191,6 +192,7 @@ sub _buildLegacyProfile {
         unratedRatioCount    => defined $prefs->get('unratedRatioCount') ? $prefs->get('unratedRatioCount') : 1,
         unratedRatioInterval => $prefs->get('unratedRatioInterval') || 10,
         trackRepeatDays      => $prefs->get('trackRepeatDays') || 0,
+        dedupeSongVersions   => $prefs->get('dedupeSongVersions') ? 1 : 0,
         excludedGenres       => $prefs->get('excludedGenres') || '',
         excludedArtists      => $prefs->get('excludedArtists') || '',
         excludedPathPatterns => $prefs->get('excludedPathPatterns') || '',
@@ -1450,9 +1452,16 @@ sub _evaluateCandidateTracks {
     my $minRating   = defined $profile->{minRating} ? $profile->{minRating} : 0;
     my $unratedMode = $profile->{unratedMode} || 'exclude';
     my $repeatDays  = $profile->{trackRepeatDays} || 0;
+    my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
     my $mixGenre    = $profile->{mixGenre};
     my $seedGenre   = $mixGenre ? ($seedTrack->genre ? $seedTrack->genre->name : '') : '';
     my $st          = $state->{skipStats};
+
+    my $recentSongKeys;
+    if ($dedupeSongs && $repeatDays > 0) {
+        $state->{recentSongKeys} ||= _batchFetchRecentSongKeys($repeatDays);
+        $recentSongKeys = $state->{recentSongKeys};
+    }
 
     $candidatesRef ||= [];
     my @urlsForBatch = map { $_->{url} } grep { $_ && $_->{url} } @$candidatesRef;
@@ -1542,6 +1551,22 @@ sub _evaluateCandidateTracks {
                     next;
                 }
             }
+            if ($dedupeSongs && $recentSongKeys) {
+                my $sk = _buildSongVersionKey($track->artistName || '', $track->title || '');
+                if ($sk && defined $recentSongKeys->{$sk}) {
+                    my $ageSeconds = time() - $recentSongKeys->{$sk};
+                    if ($ageSeconds < ($repeatDays * 86400)) {
+                        $st->{repeatDays}++;
+                        $log->debug(sprintf(
+                            'Skip (another version played %.1f days ago < %d days): %s',
+                            ($ageSeconds / 86400),
+                            $repeatDays,
+                            $track->title
+                        ));
+                        next;
+                    }
+                }
+            }
         }
 
         # Strict rating check against configured minRating (LMS 0-100 scale, 0 = no minimum)
@@ -1612,7 +1637,7 @@ sub _evaluateCandidateTracks {
     $state->{tasteHits}    += $attemptTasteHits;
 
     # Build cooldown snapshot once per response instead of once per candidate
-    my $cooldownSnap = _buildCooldownSnapshot($client, $state->{selected});
+    my $cooldownSnap = _buildCooldownSnapshot($client, $state->{selected}, $state->{seeds});
 
     # 1. Fill scheduled unrated ratio slots first
     my %pickedUnratedUrls;
@@ -1680,6 +1705,123 @@ sub _normalizeArtistKey {
         $s = $1;
     }
     return $s;
+}
+
+my $SONG_VERSION_KEYWORD_RE = qr/\b(?:remaster(?:ed)?|re-?master(?:ed)?|live|acoustic|unplugged|demo|remix(?:ed)?|mix|edit|version|ver\.?|radio|single|album|extended|original|club|dub|vip|instrumental|karaoke|mono|stereo|bonus|deluxe|expanded|anniversary|special|explicit|clean|reissue|re-?recorded|sessions?|bbc|alt\.?|alternate|take|feat\.?|ft\.?|featuring|with|stripped|orchestral|symphonic|studio|lp|ep|ost|soundtrack|vocal|a\s*cappella|acappella|rework|remake|redo|redux|cut|excerpt)\b/i;
+my $SONG_VERSION_YEAR_RE    = qr/^(?:19|20)\d{2}(?:\s+edition)?$/i;
+my $SONG_PART_MARKER_RE     = qr/^(?:part|pt\.?)\s+(?:\d+|[ivx]+)$/i;
+
+sub _normalizeSongTitle {
+    my ($title) = @_;
+    return '' unless defined $title && length $title;
+
+    my $s = lc($title);
+    eval {
+        require Unicode::Normalize;
+        $s = Unicode::Normalize::NFD($s);
+        $s =~ s/\pM//g;
+    };
+    $s =~ s/^\s+|\s+$//g;
+    $s =~ s/\s+/ /g;
+    return '' unless length $s;
+
+    my $fallback = $s;
+    $fallback =~ s/[^\p{Alnum}\s]+/ /g;
+    $fallback =~ s/\s+/ /g;
+    $fallback =~ s/^\s+|\s+$//g;
+
+    for (1 .. 6) {
+        my $prev = $s;
+
+        if ($s =~ /^(.*?)\s*[\(\[]\s*([^()\[\]]+?)\s*[\)\]]\s*$/) {
+            my ($base, $inner) = ($1, $2);
+            $base  =~ s/\s+$//;
+            $inner =~ s/^\s+|\s+$//g;
+            if (
+                length($base)
+                && $inner !~ $SONG_PART_MARKER_RE
+                && ($inner =~ $SONG_VERSION_KEYWORD_RE || $inner =~ $SONG_VERSION_YEAR_RE)
+            ) {
+                $s = $base;
+                next;
+            }
+        }
+
+        if ($s =~ /^(.*?)\s+(?:-|–|—)\s+([^-–—]+)$/) {
+            my ($base, $tail) = ($1, $2);
+            $base =~ s/\s+$//;
+            $tail =~ s/^\s+|\s+$//g;
+            if (
+                length($base)
+                && $tail !~ $SONG_PART_MARKER_RE
+                && ($tail =~ $SONG_VERSION_KEYWORD_RE || $tail =~ $SONG_VERSION_YEAR_RE)
+            ) {
+                $s = $base;
+                next;
+            }
+        }
+
+        if ($s =~ /^(.*?)\s+(?:feat\.?|ft\.?|featuring)\s+.+$/i) {
+            my $base = $1;
+            $base =~ s/\s+$//;
+            if (length($base)) {
+                $s = $base;
+                next;
+            }
+        }
+
+        last if $s eq $prev;
+    }
+
+    my $norm = $s;
+    $norm =~ s/[^\p{Alnum}\s]+/ /g;
+    $norm =~ s/\s+/ /g;
+    $norm =~ s/^\s+|\s+$//g;
+
+    return length($norm) ? $norm : $fallback;
+}
+
+sub _buildSongVersionKey {
+    my ($artist, $title) = @_;
+    my $normTitle = _normalizeSongTitle($title);
+    return '' unless length $normTitle;
+    my $normArtist = _normalizeArtistKey($artist);
+    return $normArtist . '::' . $normTitle;
+}
+
+sub _batchFetchRecentSongKeys {
+    my ($repeatDays) = @_;
+    my %recent;
+    return \%recent unless $repeatDays && $repeatDays > 0;
+
+    my $dbh = eval { Slim::Schema->dbh };
+    return \%recent unless $dbh;
+
+    my $cutoff = time() - ($repeatDays * 86400);
+    eval {
+        my $rows = $dbh->selectall_arrayref(
+            'SELECT url, lastPlayed FROM tracks_persistent WHERE lastPlayed >= ?',
+            undef,
+            $cutoff
+        );
+        if ($rows && ref $rows eq 'ARRAY') {
+            for my $row (@$rows) {
+                next unless $row && defined $row->[0] && defined $row->[1] && $row->[1] > 0;
+                my ($url, $lp) = ($row->[0], $row->[1]);
+                my $track = eval { Slim::Schema->objectForUrl({ url => $url }) };
+                next unless $track && $track->can('title');
+                my $artist = $track->can('artistName') ? ($track->artistName || '') : '';
+                my $title  = $track->title || '';
+                my $sk = _buildSongVersionKey($artist, $title);
+                next unless $sk;
+                if (!defined $recent{$sk} || $lp > $recent{$sk}) {
+                    $recent{$sk} = $lp;
+                }
+            }
+        }
+    };
+
+    return \%recent;
 }
 
 sub _refreshTasteCacheForAllProfiles {
@@ -2069,15 +2211,17 @@ sub _getTrackRating {
 }
 
 sub _buildCooldownSnapshot {
-    my ($client, $pendingTracks) = @_;
+    my ($client, $pendingTracks, $seedTracks) = @_;
     my $cid = $client->id;
     my $history = $clientHistory{$cid} || [];
 
     my @combined;
     my %seen;
+    my %songKeys;
     for my $h (@$history) {
         next unless $h && $h->{url};
         $seen{$h->{url}} = 1;
+        $songKeys{$h->{songKey}} = 1 if $h->{songKey};
         push @combined, $h;
     }
     my $playlist = Slim::Player::Playlist::playList($client) || [];
@@ -2085,23 +2229,42 @@ sub _buildCooldownSnapshot {
         my $item = _resolveTrackObject($rawItem);
         next unless $item && $item->can('url');
         my $u = $item->url;
+        my $artist = $item->artistName || '';
+        my $title  = $item->can('title') ? ($item->title || '') : '';
+        my $sk = _buildSongVersionKey($artist, $title);
+        $songKeys{$sk} = 1 if $sk;
         next if !$u || $seen{$u};
         $seen{$u} = 1;
         push @combined, {
-            url    => $u,
-            artist => lc($item->artistName || ''),
-            album  => lc($item->albumname  || ''),
+            url     => $u,
+            artist  => lc($artist),
+            album   => lc($item->albumname || ''),
+            songKey => $sk,
         };
+    }
+    if ($seedTracks) {
+        for my $s (@$seedTracks) {
+            next unless $s && $s->can('url');
+            my $artist = $s->can('artistName') ? ($s->artistName || '') : '';
+            my $title  = $s->can('title') ? ($s->title || '') : '';
+            my $sk = _buildSongVersionKey($artist, $title);
+            $songKeys{$sk} = 1 if $sk;
+        }
     }
     if ($pendingTracks) {
         for my $p (@$pendingTracks) {
             my $u = $p->url;
+            my $artist = $p->artistName || '';
+            my $title  = $p->can('title') ? ($p->title || '') : '';
+            my $sk = _buildSongVersionKey($artist, $title);
+            $songKeys{$sk} = 1 if $sk;
             next if !$u || $seen{$u};
             $seen{$u} = 1;
             push @combined, {
-                url    => $u,
-                artist => lc($p->artistName || ''),
-                album  => lc($p->albumname  || ''),
+                url     => $u,
+                artist  => lc($artist),
+                album   => lc($p->albumname || ''),
+                songKey => $sk,
             };
         }
     }
@@ -2109,6 +2272,7 @@ sub _buildCooldownSnapshot {
     return {
         combined => \@combined,
         seen     => \%seen,
+        songKeys => \%songKeys,
     };
 }
 
@@ -2116,12 +2280,17 @@ sub _appendCooldownSnapshot {
     my ($snap, $track) = @_;
     return unless $snap && $track && $track->can('url');
     my $u = $track->url;
+    my $artist = $track->artistName || '';
+    my $title  = $track->can('title') ? ($track->title || '') : '';
+    my $sk = _buildSongVersionKey($artist, $title);
+    $snap->{songKeys}->{$sk} = 1 if $sk;
     return if !$u || $snap->{seen}->{$u};
     $snap->{seen}->{$u} = 1;
     push @{$snap->{combined}}, {
-        url    => $u,
-        artist => lc($track->artistName || ''),
-        album  => lc($track->albumname  || ''),
+        url     => $u,
+        artist  => lc($artist),
+        album   => lc($track->albumname || ''),
+        songKey => $sk,
     };
 }
 
@@ -2131,13 +2300,23 @@ sub _violatesCooldown {
     $snap    ||= _buildCooldownSnapshot($client, $pendingTracks);
     my $combined = $snap->{combined};
 
-    my $trackCd  = $profile->{trackCooldown}  || 0;
-    my $artistCd = $profile->{artistCooldown} || 0;
-    my $albumCd  = $profile->{albumCooldown}  || 0;
+    my $trackCd     = $profile->{trackCooldown}  || 0;
+    my $artistCd    = $profile->{artistCooldown} || 0;
+    my $albumCd     = $profile->{albumCooldown}  || 0;
+    my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
 
     my $candUrl    = $track->url;
     my $candArtist = lc($track->artistName || '');
     my $candAlbum  = lc($track->albumname  || '');
+
+    if ($dedupeSongs) {
+        my $title = $track->can('title') ? ($track->title || '') : '';
+        my $candSongKey = _buildSongVersionKey($track->artistName || '', $title);
+        if ($candSongKey && $snap->{songKeys} && $snap->{songKeys}->{$candSongKey}) {
+            $log->debug("Skip (duplicate song version in playlist): $title");
+            return 1;
+        }
+    }
 
     if ($trackCd > 0) {
         my $start = @$combined > $trackCd ? @$combined - $trackCd : 0;
@@ -2228,7 +2407,7 @@ sub _finalizeSelectionImpl {
 
         @rankedFallback = sort { $b->{score} <=> $a->{score} } @rankedFallback;
 
-        my $fbCooldownSnap = _buildCooldownSnapshot($client, $state->{selected});
+        my $fbCooldownSnap = _buildCooldownSnapshot($client, $state->{selected}, $state->{seeds});
         my %alreadySelected = map { $_->url => 1 } @{$state->{selected}};
         for my $cand (@rankedFallback) {
             last if scalar @{$state->{selected}} >= $state->{wanted};
@@ -2278,14 +2457,21 @@ sub _finalizeSelectionImpl {
         my $primarySeed = $state->{seeds}->[0];
         my $seedGenre = ($mixGenre && $primarySeed && $primarySeed->genre) ? $primarySeed->genre->name : '';
         my $repeatDays = $profile->{trackRepeatDays} || 0;
+        my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
         my $minDur = $profile->{minDurationSec} || 0;
         my $maxDur = $profile->{maxDurationSec} || 0;
         my $tasteSource = $profile->{tasteSource} || 'off';
         my $tasteWeight = $profile->{tasteWeight} || 0;
 
+        my $recentSongKeys;
+        if ($dedupeSongs && $repeatDays > 0) {
+            $state->{recentSongKeys} ||= _batchFetchRecentSongKeys($repeatDays);
+            $recentSongKeys = $state->{recentSongKeys};
+        }
+
         my $lvUrls = _getLibraryViewTrackUrls($libraryId, 200);
         my $lvMetaMap = _batchFetchPersistentMeta($lvUrls);
-        my $lvCooldownSnap = _buildCooldownSnapshot($client, $state->{selected});
+        my $lvCooldownSnap = _buildCooldownSnapshot($client, $state->{selected}, $state->{seeds});
         my @lvRated;
         my @lvUnrated;
 
@@ -2319,6 +2505,13 @@ sub _finalizeSelectionImpl {
                 if (defined $lastPlayed && $lastPlayed > 0 && (time() - $lastPlayed) < ($repeatDays * 86400)) {
                     $st->{repeatDays}++;
                     next;
+                }
+                if ($dedupeSongs && $recentSongKeys) {
+                    my $sk = _buildSongVersionKey($track->artistName || '', $track->title || '');
+                    if ($sk && defined $recentSongKeys->{$sk} && (time() - $recentSongKeys->{$sk}) < ($repeatDays * 86400)) {
+                        $st->{repeatDays}++;
+                        next;
+                    }
                 }
             }
 

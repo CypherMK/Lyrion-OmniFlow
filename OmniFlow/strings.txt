@@ -318,6 +318,22 @@ PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS_DESC
 	ES	Días mínimos antes de volver a reproducir la misma pista según lastPlayed (0 = desactivado).
 	IT	Giorni minimi prima di riprodurre di nuovo lo stesso brano in base a lastPlayed (0 = off).
 
+PLUGIN_OMNIFLOW_DEDUPE_SONG_VERSIONS
+	EN	All versions as one song
+	NL	Alle versies als één nummer
+	DE	Alle Versionen als ein Titel
+	FR	Toutes versions = un titre
+	ES	Todas versiones = una canción
+	IT	Tutte versioni = un brano
+
+PLUGIN_OMNIFLOW_DEDUPE_SONG_VERSIONS_DESC
+	EN	Treat remasters, live, acoustic, demo, and remix versions with the same artist and base title as one song so they cannot appear twice in the playlist or repeat within the min. days window.
+	NL	Behandel remasters, live-, akoestische, demo- en remixversies met dezelfde artiest en basistitel als één nummer zodat ze niet twee keer in de playlist staan of binnen het daglimiet herhaald worden.
+	DE	Behandelt Remaster-, Live-, Akustik-, Demo- und Remix-Versionen mit gleichem Künstler und Basistitel als einen Titel (nicht doppelt in der Playlist oder innerhalb des Tageslimits).
+	FR	Considère remasters, live, acoustiques, démos et remixes du même artiste et titre de base comme un seul titre (jamais en double dans la playlist ni dans le délai en jours).
+	ES	Trata remasterizaciones, directos, acústicos, demos y remixes con el mismo artista y título base como una sola canción (no se repite en la lista ni dentro del límite de días).
+	IT	Considera remaster, live, acustici, demo e remix con lo stesso artista e titolo base come un solo brano (mai due volte in playlist né entro il limite di giorni).
+
 PLUGIN_OMNIFLOW_ARTIST_COOLDOWN
 	EN	Artist cooldown
 	NL	Artiest-cooldown

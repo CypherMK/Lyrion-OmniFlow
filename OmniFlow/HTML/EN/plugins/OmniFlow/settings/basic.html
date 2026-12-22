@@ -366,6 +366,10 @@
       <input type="text" class="stdedit" id="pf_trackRepeatDays" size="6">
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_DEDUPE_SONG_VERSIONS" desc="PLUGIN_OMNIFLOW_DEDUPE_SONG_VERSIONS_DESC" %]
+      <input type="checkbox" id="pf_dedupeSongVersions" value="1">
+    [% END %]
+
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" desc="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN_DESC" %]
       <input type="text" class="stdedit" id="pf_artistCooldown" size="6">
     [% END %]
@@ -435,6 +439,7 @@
       unratedRatioCount: 1,
       unratedRatioInterval: 10,
       trackRepeatDays: 7,
+      dedupeSongVersions: false,
       excludedGenres: '',
       excludedArtists: '',
       excludedPathPatterns: '',
@@ -550,7 +555,7 @@
       'tasteRange'
     ];
 
-    var boolFields = ['excludeCompilations', 'mixGenre'];
+    var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions'];
 
     function getActiveIndex() {
       for (var i = 0; i < profiles.length; i++) {

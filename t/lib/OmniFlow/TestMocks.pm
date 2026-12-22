@@ -207,7 +207,16 @@ sub reset_state {
     sub selectall_arrayref {
         my ($self, $sql, $attr, @params) = @_;
         my @out;
-        if ($sql =~ /FROM\s+tracks_persistent/i) {
+        if ($sql =~ /WHERE\s+lastPlayed\s*>=/i) {
+            my $cutoff = $params[0] || 0;
+            for my $url (keys %main::MOCK_PERSISTENT) {
+                my $m = $main::MOCK_PERSISTENT{$url};
+                if ($m && defined $m->{lastPlayed} && $m->{lastPlayed} >= $cutoff) {
+                    push @out, [ $url, $m->{lastPlayed} ];
+                }
+            }
+        }
+        elsif ($sql =~ /FROM\s+tracks_persistent/i) {
             for my $url (@params) {
                 my $m = $main::MOCK_PERSISTENT{$url};
                 push @out, [ $url, $m->{rating}, $m->{lastPlayed} ] if $m;

@@ -204,5 +204,86 @@ is($eval_state->{skipStats}{duration}, 1, 'skipStats tracks duration rejection')
 is($eval_state->{skipStats}{repeatDays}, 1, 'skipStats tracks repeatDays rejection');
 ok($eval_state->{skipStats}{excluded} >= 2, 'skipStats tracks genre and compilation exclusions');
 
+# 11. _normalizeSongTitle and _buildSongVersionKey collapse versions while preserving parts and covers
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (2017 Remaster)'), 'heroes', 'strips remaster suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes - Live at Wembley'), 'heroes', 'strips live dash suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (Acoustic) [Bonus Track]'), 'heroes', 'strips multiple version tags');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes - Radio Edit'), 'heroes', 'strips radio edit suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (feat. Someone)'), 'heroes', 'strips feat suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle("(Don't Fear) The Reaper"), 'don t fear the reaper', 'preserves leading non-version parens');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Shine On You Crazy Diamond (Part I)'), 'shine on you crazy diamond part i', 'preserves Part I marker');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Shine On You Crazy Diamond (Part II)'), 'shine on you crazy diamond part ii', 'preserves Part II marker');
+ok(
+    Plugins::OmniFlow::Plugin::_buildSongVersionKey('David Bowie', 'Heroes (Remastered 2017)')
+    eq Plugins::OmniFlow::Plugin::_buildSongVersionKey('David Bowie', 'Heroes - Live'),
+    'same artist + different versions share one songVersionKey'
+);
+ok(
+    Plugins::OmniFlow::Plugin::_buildSongVersionKey('David Bowie', 'Heroes')
+    ne Plugins::OmniFlow::Plugin::_buildSongVersionKey('Peter Gabriel', 'Heroes'),
+    'covers by different artists stay distinct'
+);
+
+# 12. dedupeSongVersions blocks duplicate versions in playlist AND within repeatDays window
+$main::USE_MOCK_DBH = 1;
+my $t_ver_recent = MockTrack->new(id => 301, url => 'file:///music/Alt/yesterday_orig.flac', title => 'Yesterday', artist => 'The Beatles', album => 'Help', secs => 125, genre => 'Rock');
+my $t_ver_dup    = MockTrack->new(id => 302, url => 'file:///music/Alt/yesterday_live.flac', title => 'Yesterday - Live at Tokyo', artist => 'Beatles', album => 'Live', secs => 140, genre => 'Rock');
+my $t_ver_seed   = MockTrack->new(id => 303, url => 'file:///music/Alt/blackbird_orig.flac', title => 'Blackbird', artist => 'The Beatles', album => 'White', secs => 140, genre => 'Rock');
+my $t_ver_pldup  = MockTrack->new(id => 304, url => 'file:///music/Alt/blackbird_demo.flac', title => 'Blackbird (Demo)', artist => 'The Beatles', album => 'Anthology', secs => 140, genre => 'Rock');
+my $t_ver_keep   = MockTrack->new(id => 305, url => 'file:///music/Alt/something.flac',      title => 'Something (2009 Remaster)', artist => 'The Beatles', album => 'Abbey', secs => 180, genre => 'Rock');
+$main::TRACKS_BY_URL{$_->url} = $_ for ($t_ver_recent, $t_ver_dup, $t_ver_seed, $t_ver_pldup, $t_ver_keep);
+%main::MOCK_PERSISTENT = (
+    $t_ver_recent->url => { rating => 90, lastPlayed => $now - (2 * 86400) },
+    $t_ver_dup->url    => { rating => 90, lastPlayed => 0 },
+    $t_ver_seed->url   => { rating => 90, lastPlayed => 0 },
+    $t_ver_pldup->url  => { rating => 90, lastPlayed => 0 },
+    $t_ver_keep->url   => { rating => 90, lastPlayed => $now - (30 * 86400) },
+);
+my $dedupe_cb_urls;
+my $dedupe_state = {
+    client          => $client,
+    cb              => sub { $dedupe_cb_urls = $_[1]; },
+    finalized       => 0,
+    libraryId       => '',
+    wanted          => 5,
+    unratedSlots    => 0,
+    attempt         => 1,
+    maxRetries      => 1,
+    seeds           => [$t_ver_seed],
+    selected        => [],
+    fallbackUnrated => [],
+    seenUrls        => {},
+    triedSeeds      => {},
+    tasteHits       => 0,
+    tasteChecked    => 0,
+    tasteCached     => 0,
+    elapsedMs       => 0,
+    profile         => {
+        mixSource             => 'musicip',
+        minRating             => 60,
+        unratedMode           => 'exclude',
+        trackRepeatDays       => 7,
+        dedupeSongVersions    => 1,
+        trackCooldown         => 0,
+        artistCooldown        => 0,
+        albumCooldown         => 0,
+        excludedGenres        => '',
+        excludedArtists       => '',
+        excludedPathPatterns  => '',
+        excludedTitleKeywords => '',
+        excludeCompilations   => 0,
+        minDurationSec        => 0,
+        maxDurationSec        => 0,
+        fallbackBehavior      => 'stop_strict',
+    },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+};
+my @dedupe_cands = map { { track => $_, lmsPath => $_->url, url => $_->url } } ($t_ver_dup, $t_ver_pldup, $t_ver_keep);
+Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($dedupe_state, $t_ver_seed, \@dedupe_cands, 'MusicIP');
+is(scalar(@{$dedupe_cb_urls || []}), 1, 'dedupeSongVersions keeps only non-duplicate song');
+is($dedupe_cb_urls->[0], $t_ver_keep->url, 'dedupeSongVersions accepts unique song version');
+is($dedupe_state->{skipStats}{repeatDays}, 1, 'dedupeSongVersions blocks version played within repeatDays');
+is($dedupe_state->{skipStats}{cooldown}, 1, 'dedupeSongVersions blocks version already in playlist/seeds');
+
 print "1..$tests\n";
 exit($failures ? 1 : 0);
