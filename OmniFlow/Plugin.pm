@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.1.2';
+our $VERSION = '1.1.3';
 
 use Encode ();
 use Scalar::Util qw(blessed);

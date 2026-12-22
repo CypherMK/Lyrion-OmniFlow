@@ -3,8 +3,10 @@
 <style type="text/css">
   .of-gen-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 14px;
     border-bottom: 1px solid #cbd5e1;
     margin: 6px 0 14px 0;
     padding-bottom: 8px;
@@ -14,6 +16,7 @@
     font-weight: 600;
     color: #1d4ed8;
     text-decoration: none;
+    white-space: nowrap;
   }
   .of-gen-back:hover {
     text-decoration: underline;
@@ -22,6 +25,56 @@
     font-size: 12px;
     color: #64748b;
   }
+  .of-settings {
+    max-width: 820px;
+  }
+  .of-section-title {
+    margin: 22px 0 8px 0;
+    padding: 0 0 5px 0;
+    border-bottom: 1px solid #cbd5e1;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    letter-spacing: 0.01em;
+    clear: both;
+  }
+  .of-section-title:first-child {
+    margin-top: 8px;
+  }
+  .of-settings .settingSection {
+    height: auto !important;
+    min-height: 26px;
+    padding: 5px 0 9px 0;
+    margin: 0;
+    overflow: visible;
+    clear: both;
+  }
+  .of-settings .settingSection:after {
+    content: "";
+    display: table;
+    clear: both;
+  }
+  .of-settings .prefHead {
+    width: 240px !important;
+    min-width: 200px;
+    height: auto !important;
+    padding-right: 14px !important;
+    box-sizing: border-box;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    vertical-align: top;
+  }
+  .of-settings .groupHead {
+    height: auto !important;
+    line-height: 1.35;
+  }
+  .of-settings .prefDesc {
+    flex-shrink: 0;
+    margin-left: 6px;
+    vertical-align: top;
+  }
 </style>
 
   <div class="of-gen-bar">
@@ -29,60 +82,70 @@
     <span class="of-gen-title">[% "PLUGIN_OMNIFLOW_GENERAL_LINK_HINT" | string %]</span>
   </div>
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_HOST" desc="PLUGIN_OMNIFLOW_MUSICIP_HOST" %]
-    <input type="text" class="stdedit" name="pref_musicipHost" id="musicipHost" value="[% prefs.musicipHost | html %]" size="30">
-  [% END %]
+  <div class="of-settings of-general-form">
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_SERVERS" | string %]</h2>
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_PORT" desc="PLUGIN_OMNIFLOW_MUSICIP_PORT" %]
-    <input type="text" class="stdedit" name="pref_musicipPort" id="musicipPort" value="[% prefs.musicipPort | html %]" size="8">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_HOST" desc="PLUGIN_OMNIFLOW_MUSICIP_HOST_DESC" %]
+      <input type="text" class="stdedit" name="pref_musicipHost" id="musicipHost" value="[% prefs.musicipHost | html %]" size="30">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_BLISS_HOST" desc="PLUGIN_OMNIFLOW_BLISS_HOST_DESC" %]
-    <input type="text" class="stdedit" name="pref_blissHost" id="blissHost" value="[% prefs.blissHost | html %]" size="30">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_PORT" desc="PLUGIN_OMNIFLOW_MUSICIP_PORT_DESC" %]
+      <input type="text" class="stdedit" name="pref_musicipPort" id="musicipPort" value="[% prefs.musicipPort | html %]" size="8">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_BLISS_PORT" desc="PLUGIN_OMNIFLOW_BLISS_PORT" %]
-    <input type="text" class="stdedit" name="pref_blissPort" id="blissPort" value="[% prefs.blissPort | html %]" size="8">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_BLISS_HOST" desc="PLUGIN_OMNIFLOW_BLISS_HOST_DESC" %]
+      <input type="text" class="stdedit" name="pref_blissHost" id="blissHost" value="[% prefs.blissHost | html %]" size="30">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_HTTP_TIMEOUT" desc="PLUGIN_OMNIFLOW_HTTP_TIMEOUT" %]
-    <input type="text" class="stdedit" name="pref_httpTimeoutSec" id="httpTimeoutSec" value="[% prefs.httpTimeoutSec | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_BLISS_PORT" desc="PLUGIN_OMNIFLOW_BLISS_PORT_DESC" %]
+      <input type="text" class="stdedit" name="pref_blissPort" id="blissPort" value="[% prefs.blissPort | html %]" size="8">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_SOURCE" desc="PLUGIN_OMNIFLOW_RATING_SOURCE" %]
-    <select class="stdedit" name="pref_ratingSource" id="ratingSource">
-      <option value="lms_persistent" [% IF prefs.ratingSource == 'lms_persistent' %]selected="selected"[% END %]>LMS tracks_persistent</option>
-      <option value="ratings_light" [% IF prefs.ratingSource == 'ratings_light' %]selected="selected"[% END %]>RatingsLight fallback</option>
-      <option value="trackstat" [% IF prefs.ratingSource == 'trackstat' %]selected="selected"[% END %]>TrackStat fallback</option>
-    </select>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_HTTP_TIMEOUT" desc="PLUGIN_OMNIFLOW_HTTP_TIMEOUT_DESC" %]
+      <input type="text" class="stdedit" name="pref_httpTimeoutSec" id="httpTimeoutSec" value="[% prefs.httpTimeoutSec | html %]" size="6">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_PREFIX" desc="PLUGIN_OMNIFLOW_MUSICIP_PREFIX_DESC" %]
-    <input type="text" class="stdedit" name="pref_musicipPathPrefix" id="musicipPathPrefix" value="[% prefs.musicipPathPrefix | html %]" size="40">
-  [% END %]
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_PATHS" | string %]</h2>
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LMS_PREFIX" desc="PLUGIN_OMNIFLOW_LMS_PREFIX_DESC" %]
-    <input type="text" class="stdedit" name="pref_lmsPathPrefix" id="lmsPathPrefix" value="[% prefs.lmsPathPrefix | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_SOURCE" desc="PLUGIN_OMNIFLOW_RATING_SOURCE_DESC" %]
+      <select class="stdedit" name="pref_ratingSource" id="ratingSource">
+        <option value="lms_persistent" [% IF prefs.ratingSource == 'lms_persistent' %]selected="selected"[% END %]>LMS tracks_persistent</option>
+        <option value="ratings_light" [% IF prefs.ratingSource == 'ratings_light' %]selected="selected"[% END %]>RatingsLight fallback</option>
+        <option value="trackstat" [% IF prefs.ratingSource == 'trackstat' %]selected="selected"[% END %]>TrackStat fallback</option>
+      </select>
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS" desc="PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS" %]
-    <input type="text" class="stdedit" name="pref_tasteCacheHours" id="tasteCacheHours" value="[% prefs.tasteCacheHours | html %]" size="6">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MUSICIP_PREFIX" desc="PLUGIN_OMNIFLOW_MUSICIP_PREFIX_DESC" %]
+      <input type="text" class="stdedit" name="pref_musicipPathPrefix" id="musicipPathPrefix" value="[% prefs.musicipPathPrefix | html %]" size="40">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LB_USERNAME" desc="PLUGIN_OMNIFLOW_LB_USERNAME" %]
-    <input type="text" class="stdedit" name="pref_listenbrainzUsername" id="listenbrainzUsername" value="[% prefs.listenbrainzUsername | html %]" size="30">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LMS_PREFIX" desc="PLUGIN_OMNIFLOW_LMS_PREFIX_DESC" %]
+      <input type="text" class="stdedit" name="pref_lmsPathPrefix" id="lmsPathPrefix" value="[% prefs.lmsPathPrefix | html %]" size="40">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_USERNAME" desc="PLUGIN_OMNIFLOW_LFM_USERNAME" %]
-    <input type="text" class="stdedit" name="pref_lastfmUsername" id="lastfmUsername" value="[% prefs.lastfmUsername | html %]" size="30">
-  [% END %]
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_ACCOUNTS" | string %]</h2>
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_API_KEY" desc="PLUGIN_OMNIFLOW_LFM_API_KEY" %]
-    <input type="password" class="stdedit" name="pref_lastfmApiKey" id="lastfmApiKey" value="[% prefs.lastfmApiKey | html %]" size="40">
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LB_USERNAME" desc="PLUGIN_OMNIFLOW_LB_USERNAME_DESC" %]
+      <input type="text" class="stdedit" name="pref_listenbrainzUsername" id="listenbrainzUsername" value="[% prefs.listenbrainzUsername | html %]" size="30">
+    [% END %]
 
-  [% WRAPPER setting title="PLUGIN_OMNIFLOW_DEBUG_LOGGING" desc="PLUGIN_OMNIFLOW_DEBUG_LOGGING" %]
-    <input type="checkbox" name="pref_debugLogging" id="debugLogging" value="1" [% IF prefs.debugLogging %]checked="checked"[% END %]>
-  [% END %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_USERNAME" desc="PLUGIN_OMNIFLOW_LFM_USERNAME_DESC" %]
+      <input type="text" class="stdedit" name="pref_lastfmUsername" id="lastfmUsername" value="[% prefs.lastfmUsername | html %]" size="30">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_API_KEY" desc="PLUGIN_OMNIFLOW_LFM_API_KEY_DESC" %]
+      <input type="password" class="stdedit" name="pref_lastfmApiKey" id="lastfmApiKey" value="[% prefs.lastfmApiKey | html %]" size="40">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS" desc="PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS_DESC" %]
+      <input type="text" class="stdedit" name="pref_tasteCacheHours" id="tasteCacheHours" value="[% prefs.tasteCacheHours | html %]" size="6">
+    [% END %]
+
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_DIAGNOSTICS" | string %]</h2>
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_DEBUG_LOGGING" desc="PLUGIN_OMNIFLOW_DEBUG_LOGGING_DESC" %]
+      <input type="checkbox" name="pref_debugLogging" id="debugLogging" value="1" [% IF prefs.debugLogging %]checked="checked"[% END %]>
+    [% END %]
+  </div>
 
 [% PROCESS settings/footer.html %]

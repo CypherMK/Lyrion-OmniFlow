@@ -22,6 +22,94 @@ PLUGIN_OMNIFLOW_DSTM
 	ES	OmniFlow
 	IT	OmniFlow
 
+PLUGIN_OMNIFLOW_SEC_PROFILE
+	EN	Profile
+	NL	Profiel
+	DE	Profil
+	FR	Profil
+	ES	Perfil
+	IT	Profilo
+
+PLUGIN_OMNIFLOW_SEC_LIBRARY
+	EN	Library scope
+	NL	Bibliotheekbereik
+	DE	Bibliotheksbereich
+	FR	Portée de bibliothèque
+	ES	Ámbito de biblioteca
+	IT	Ambito libreria
+
+PLUGIN_OMNIFLOW_SEC_MIX
+	EN	Mix source & variation
+	NL	Mixbron & variatie
+	DE	Mix-Quelle & Variation
+	FR	Source & variation
+	ES	Fuente y variación
+	IT	Sorgente e variazione
+
+PLUGIN_OMNIFLOW_SEC_RATINGS
+	EN	Ratings
+	NL	Beoordelingen
+	DE	Bewertungen
+	FR	Notes
+	ES	Puntuaciones
+	IT	Valutazioni
+
+PLUGIN_OMNIFLOW_SEC_EXCLUSIONS
+	EN	Exclusions & duration
+	NL	Uitsluitingen & duur
+	DE	Ausschlüsse & Dauer
+	FR	Exclusions & durée
+	ES	Exclusiones y duración
+	IT	Esclusioni e durata
+
+PLUGIN_OMNIFLOW_SEC_COOLDOWNS
+	EN	Repeats & cooldowns
+	NL	Herhaling & afwisseling
+	DE	Wiederholung & Cooldowns
+	FR	Répétitions & délais
+	ES	Repeticiones y espera
+	IT	Ripetizioni e attese
+
+PLUGIN_OMNIFLOW_SEC_TASTE
+	EN	Taste profile
+	NL	Smaakprofiel
+	DE	Geschmacksprofil
+	FR	Profil de goût
+	ES	Perfil de gustos
+	IT	Profilo gusti
+
+PLUGIN_OMNIFLOW_SEC_SERVERS
+	EN	Servers & connection
+	NL	Servers & verbinding
+	DE	Server & Verbindung
+	FR	Serveurs & connexion
+	ES	Servidores y conexión
+	IT	Server e connessione
+
+PLUGIN_OMNIFLOW_SEC_PATHS
+	EN	Library & paths
+	NL	Bibliotheek & paden
+	DE	Bibliothek & Pfade
+	FR	Bibliothèque & chemins
+	ES	Biblioteca y rutas
+	IT	Libreria e percorsi
+
+PLUGIN_OMNIFLOW_SEC_ACCOUNTS
+	EN	Accounts & cache
+	NL	Accounts & cache
+	DE	Konten & Cache
+	FR	Comptes & cache
+	ES	Cuentas y caché
+	IT	Account e cache
+
+PLUGIN_OMNIFLOW_SEC_DIAGNOSTICS
+	EN	Diagnostics
+	NL	Diagnostiek
+	DE	Diagnose
+	FR	Diagnostic
+	ES	Diagnóstico
+	IT	Diagnostica
+
 PLUGIN_OMNIFLOW_MIX_SOURCE
 	EN	Mix source
 	NL	Mixbron
@@ -55,23 +143,39 @@ PLUGIN_OMNIFLOW_MIX_SOURCE_BLISS
 	IT	Bliss Mixer
 
 PLUGIN_OMNIFLOW_MUSICIP_HOST
-	EN	MusicIP Host
+	EN	MusicIP host
 	NL	MusicIP-host
 	DE	MusicIP-Host
 	FR	Hôte MusicIP
 	ES	Host de MusicIP
 	IT	Host MusicIP
 
+PLUGIN_OMNIFLOW_MUSICIP_HOST_DESC
+	EN	Hostname or IP address of your MusicIP server (default 127.0.0.1).
+	NL	Hostnaam of IP-adres van je MusicIP-server (standaard 127.0.0.1).
+	DE	Hostname oder IP-Adresse Ihres MusicIP-Servers (Standard 127.0.0.1).
+	FR	Nom d'hôte ou adresse IP de votre serveur MusicIP (127.0.0.1 par défaut).
+	ES	Nombre de host o IP de tu servidor MusicIP (por defecto 127.0.0.1).
+	IT	Nome host o IP del server MusicIP (predefinito 127.0.0.1).
+
 PLUGIN_OMNIFLOW_MUSICIP_PORT
-	EN	MusicIP Port
+	EN	MusicIP port
 	NL	MusicIP-poort
 	DE	MusicIP-Port
 	FR	Port MusicIP
 	ES	Puerto de MusicIP
 	IT	Porta MusicIP
 
+PLUGIN_OMNIFLOW_MUSICIP_PORT_DESC
+	EN	HTTP port of your MusicIP server (default 10002).
+	NL	HTTP-poort van je MusicIP-server (standaard 10002).
+	DE	HTTP-Port Ihres MusicIP-Servers (Standard 10002).
+	FR	Port HTTP de votre serveur MusicIP (10002 par défaut).
+	ES	Puerto HTTP de tu servidor MusicIP (por defecto 10002).
+	IT	Porta HTTP del server MusicIP (predefinito 10002).
+
 PLUGIN_OMNIFLOW_BLISS_HOST
-	EN	Bliss Mixer Host
+	EN	Bliss Mixer host
 	NL	Bliss Mixer-host
 	DE	Bliss Mixer-Host
 	FR	Hôte Bliss Mixer
@@ -87,20 +191,36 @@ PLUGIN_OMNIFLOW_BLISS_HOST_DESC
 	IT	Necessario solo per un server HTTP bliss-mixer autonomo o remoto (predefinito 127.0.0.1:12000). Se il plugin Bliss Mixer è installato in LMS, lascia 127.0.0.1: OmniFlow lo userà automaticamente.
 
 PLUGIN_OMNIFLOW_BLISS_PORT
-	EN	Bliss Mixer Port
+	EN	Bliss Mixer port
 	NL	Bliss Mixer-poort
 	DE	Bliss Mixer-Port
 	FR	Port Bliss Mixer
 	ES	Puerto de Bliss Mixer
 	IT	Porta Bliss Mixer
 
+PLUGIN_OMNIFLOW_BLISS_PORT_DESC
+	EN	HTTP port of a standalone bliss-mixer server (default 12000).
+	NL	HTTP-poort van een losse bliss-mixer HTTP-server (standaard 12000).
+	DE	HTTP-Port eines separaten bliss-mixer Servers (Standard 12000).
+	FR	Port HTTP d'un serveur bliss-mixer autonome (12000 par défaut).
+	ES	Puerto HTTP de un servidor bliss-mixer independiente (por defecto 12000).
+	IT	Porta HTTP di un server bliss-mixer autonomo (predefinito 12000).
+
 PLUGIN_OMNIFLOW_MIN_RATING
-	EN	Minimum track rating (0-100, 0 = no minimum)
-	NL	Minimale trackrating (0-100, 0 = geen minimum)
-	DE	Mindestbewertung (0-100, 0 = kein Minimum)
-	FR	Note minimale (0-100, 0 = aucun minimum)
-	ES	Puntuación mínima (0-100, 0 = sin mínimo)
-	IT	Valutazione minima (0-100, 0 = nessun minimo)
+	EN	Minimum rating
+	NL	Minimale rating
+	DE	Mindestbewertung
+	FR	Note minimale
+	ES	Puntuación mínima
+	IT	Valutazione minima
+
+PLUGIN_OMNIFLOW_MIN_RATING_DESC
+	EN	Minimum track rating on the LMS 0-100 scale (0 = no minimum).
+	NL	Minimale trackrating op de LMS-schaal 0-100 (0 = geen minimum).
+	DE	Mindestbewertung auf der LMS-Skala 0-100 (0 = kein Minimum).
+	FR	Note minimale sur l’échelle LMS 0-100 (0 = aucun minimum).
+	ES	Puntuación mínima en la escala LMS 0-100 (0 = sin mínimo).
+	IT	Valutazione minima sulla scala LMS 0-100 (0 = nessun minimo).
 
 PLUGIN_OMNIFLOW_MIN_RATING_HINT
 	EN	(20 = 1.0 | 40 = 2.0 | 60 = 3.0 | 80 = 4.0 | 100 = 5.0 stars)
@@ -111,12 +231,20 @@ PLUGIN_OMNIFLOW_MIN_RATING_HINT
 	IT	(20 = 1,0 | 40 = 2,0 | 60 = 3,0 | 80 = 4,0 | 100 = 5,0 stelle)
 
 PLUGIN_OMNIFLOW_UNRATED_MODE
-	EN	Unrated tracks handling
-	NL	Omgaan met ongerate tracks
-	DE	Umgang mit unbewerteten Titeln
-	FR	Gestion des titres non notés
-	ES	Pistas sin puntuación
-	IT	Gestione brani senza voto
+	EN	Unrated tracks
+	NL	Ongerate tracks
+	DE	Unbewertete Titel
+	FR	Titres non notés
+	ES	Pistas sin puntuar
+	IT	Brani senza voto
+
+PLUGIN_OMNIFLOW_UNRATED_MODE_DESC
+	EN	Choose whether tracks without a rating are excluded, mixed in at a fixed ratio, or always allowed.
+	NL	Kies of nummers zonder rating worden uitgesloten, op vaste ratio bijgemengd of altijd toegestaan.
+	DE	Wählen Sie, ob Titel ohne Bewertung ausgeschlossen, nach fester Quote beigemischt oder immer erlaubt werden.
+	FR	Choisissez si les titres sans note sont exclus, ajoutés à ratio fixe ou toujours autorisés.
+	ES	Elige si las pistas sin puntuación se excluyen, se mezclan en proporción fija o se permiten siempre.
+	IT	Scegli se i brani senza voto sono esclusi, aggiunti a rapporto fisso o sempre ammessi.
 
 PLUGIN_OMNIFLOW_UNRATED_MODE_EXCLUDE
 	EN	Exclude (never add)
@@ -143,132 +271,308 @@ PLUGIN_OMNIFLOW_UNRATED_MODE_ALLOW
 	IT	Consenti sempre
 
 PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT
-	EN	Unrated tracks per interval (ratio mode only)
-	NL	Aantal ongerate tracks per interval (alleen bij ratio)
-	DE	Unbewertete Titel pro Intervall (nur Quotenmodus)
-	FR	Titres non notés par intervalle (mode ratio uniquement)
-	ES	Pistas sin puntuar por intervalo (solo modo proporción)
-	IT	Brani senza voto per intervallo (solo modalità rapporto)
+	EN	Unrated per interval
+	NL	Ongerate per interval
+	DE	Unbewertete / Intervall
+	FR	Non notés / intervalle
+	ES	Sin puntuar / intervalo
+	IT	Senza voto / intervallo
+
+PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT_DESC
+	EN	Number of unrated tracks to allow per interval (only used in ratio mode).
+	NL	Aantal ongerate nummers dat per interval mag worden bijgemengd (alleen bij ratio-modus).
+	DE	Anzahl unbewerteter Titel pro Intervall (nur im Quotenmodus aktiv).
+	FR	Nombre de titres non notés autorisés par intervalle (mode ratio uniquement).
+	ES	Número de pistas sin puntuar permitidas por intervalo (solo modo proporción).
+	IT	Numero di brani senza voto ammessi per intervallo (solo modalità rapporto).
 
 PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL
-	EN	Interval in total tracks (ratio mode only)
-	NL	Interval in totaal aantal nummers (alleen bij ratio)
-	DE	Intervall in Gesamttiteln (nur Quotenmodus)
-	FR	Intervalle en nombre total de titres (mode ratio uniquement)
-	ES	Intervalo total de pistas (solo modo proporción)
-	IT	Intervallo in brani totali (solo modalità rapporto)
+	EN	Interval length
+	NL	Intervalgrootte
+	DE	Intervalllänge
+	FR	Taille d’intervalle
+	ES	Tamaño de intervalo
+	IT	Ampiezza intervallo
+
+PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL_DESC
+	EN	Total number of tracks in one ratio cycle (only used in ratio mode).
+	NL	Totaal aantal nummers in één ratiocyclus (alleen bij ratio-modus).
+	DE	Gesamtanzahl der Titel pro Quotenzyklus (nur im Quotenmodus aktiv).
+	FR	Nombre total de titres par cycle de ratio (mode ratio uniquement).
+	ES	Total de pistas en un ciclo de proporción (solo modo proporción).
+	IT	Numero totale di brani per ciclo di rapporto (solo modalità rapporto).
 
 PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS
-	EN	Minimum days before replaying the same track (0 = off)
-	NL	Min. aantal dagen voordat een nummer opnieuw gespeeld mag worden (0 = uit)
-	DE	Min. Tage vor Wiederholung desselben Titels (0 = aus)
-	FR	Jours min. avant de rejouer le même titre (0 = désactivé)
-	ES	Días mín. antes de repetir la misma pista (0 = desactivado)
-	IT	Giorni min. prima di ripetere lo stesso brano (0 = off)
+	EN	Min. days before repeat
+	NL	Min. dagen voor herhaling
+	DE	Min. Tage bis Wiederholung
+	FR	Jours min. avant répétition
+	ES	Días mín. antes de repetir
+	IT	Giorni min. prima di ripetere
+
+PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS_DESC
+	EN	Minimum days before the same track may be queued again based on lastPlayed (0 = off).
+	NL	Minimaal aantal dagen voordat hetzelfde nummer opnieuw gekozen mag worden op basis van lastPlayed (0 = uit).
+	DE	Mindestanzahl Tage, bevor derselbe Titel laut lastPlayed erneut gespielt werden darf (0 = aus).
+	FR	Nombre minimal de jours avant de rejouer le même titre selon lastPlayed (0 = désactivé).
+	ES	Días mínimos antes de volver a reproducir la misma pista según lastPlayed (0 = desactivado).
+	IT	Giorni minimi prima di riprodurre di nuovo lo stesso brano in base a lastPlayed (0 = off).
+
+PLUGIN_OMNIFLOW_ARTIST_COOLDOWN
+	EN	Artist cooldown
+	NL	Artiest-cooldown
+	DE	Künstler-Cooldown
+	FR	Délai artiste
+	ES	Espera artista
+	IT	Cooldown artista
+
+PLUGIN_OMNIFLOW_ARTIST_COOLDOWN_DESC
+	EN	Minimum number of tracks between plays of the same artist.
+	NL	Minimaal aantal nummers tussen twee tracks van dezelfde artiest.
+	DE	Mindestanzahl Titel zwischen zwei Stücken desselben Künstlers.
+	FR	Nombre minimal de titres entre deux morceaux du même artiste.
+	ES	Número mínimo de pistas entre dos temas del mismo artista.
+	IT	Numero minimo di brani tra due tracce dello stesso artista.
+
+PLUGIN_OMNIFLOW_ALBUM_COOLDOWN
+	EN	Album cooldown
+	NL	Album-cooldown
+	DE	Album-Cooldown
+	FR	Délai album
+	ES	Espera álbum
+	IT	Cooldown album
+
+PLUGIN_OMNIFLOW_ALBUM_COOLDOWN_DESC
+	EN	Minimum number of tracks between plays from the same album.
+	NL	Minimaal aantal nummers tussen twee tracks van hetzelfde album.
+	DE	Mindestanzahl Titel zwischen zwei Stücken desselben Albums.
+	FR	Nombre minimal de titres entre deux morceaux du même album.
+	ES	Número mínimo de pistas entre dos temas del mismo álbum.
+	IT	Numero minimo di brani tra due tracce dello stesso album.
+
+PLUGIN_OMNIFLOW_TRACK_COOLDOWN
+	EN	Track cooldown
+	NL	Track-cooldown
+	DE	Titel-Cooldown
+	FR	Délai titre
+	ES	Espera pista
+	IT	Cooldown brano
+
+PLUGIN_OMNIFLOW_TRACK_COOLDOWN_DESC
+	EN	Minimum number of tracks before the exact same track may repeat.
+	NL	Minimaal aantal nummers voordat exact hetzelfde nummer opnieuw mag klinken.
+	DE	Mindestanzahl Titel, bevor exakt derselbe Titel wiederholt werden darf.
+	FR	Nombre minimal de titres avant de répéter exactement le même morceau.
+	ES	Número mínimo de pistas antes de repetir exactamente el mismo tema.
+	IT	Numero minimo di brani prima di ripetere lo stesso identico brano.
 
 PLUGIN_OMNIFLOW_EXCLUDED_GENRES
-	EN	Excluded genres (comma-separated)
-	NL	Uitgesloten genres (komma-gescheiden)
-	DE	Ausgeschlossene Genres (kommagetrennt)
-	FR	Genres exclus (séparés par des virgules)
-	ES	Géneros excluidos (separados por comas)
-	IT	Generi esclusi (separati da virgole)
+	EN	Excluded genres
+	NL	Uitgesloten genres
+	DE	Ausgeschlossene Genres
+	FR	Genres exclus
+	ES	Géneros excluidos
+	IT	Generi esclusi
+
+PLUGIN_OMNIFLOW_EXCLUDED_GENRES_DESC
+	EN	Comma-separated list of genres to exclude (case-insensitive).
+	NL	Komma-gescheiden lijst met uit te sluiten genres (niet hoofdlettergevoelig).
+	DE	Kommagetrennte Liste auszuschließender Genres (Groß-/Kleinschreibung egal).
+	FR	Liste de genres à exclure séparés par des virgules (insensible à la casse).
+	ES	Lista separada por comas de géneros a excluir (sin distinguir mayúsculas).
+	IT	Elenco separato da virgole di generi da escludere (non case-sensitive).
 
 PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS
-	EN	Excluded artists (comma-separated)
-	NL	Uitgesloten artiesten (komma-gescheiden)
-	DE	Ausgeschlossene Künstler (kommagetrennt)
-	FR	Artistes exclus (séparés par des virgules)
-	ES	Artistas excluidos (separados por comas)
-	IT	Artisti esclusi (separati da virgole)
+	EN	Excluded artists
+	NL	Uitgesloten artiesten
+	DE	Ausgeschlossene Künstler
+	FR	Artistes exclus
+	ES	Artistas excluidos
+	IT	Artisti esclusi
+
+PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS_DESC
+	EN	Comma-separated list of artists to exclude (case-insensitive).
+	NL	Komma-gescheiden lijst met uit te sluiten artiesten (niet hoofdlettergevoelig).
+	DE	Kommagetrennte Liste auszuschließender Künstler (Groß-/Kleinschreibung egal).
+	FR	Liste d'artistes à exclure séparés par des virgules (insensible à la casse).
+	ES	Lista separada por comas de artistas a excluir (sin distinguir mayúsculas).
+	IT	Elenco separato da virgole di artisti da escludere (non case-sensitive).
 
 PLUGIN_OMNIFLOW_EXCLUDED_PATHS
-	EN	Excluded folders / path patterns (comma-separated)
-	NL	Uitgesloten mappen / padpatronen (komma-gescheiden)
-	DE	Ausgeschlossene Ordner / Pfadmuster (kommagetrennt)
-	FR	Dossiers / motifs de chemin exclus (séparés par des virgules)
-	ES	Carpetas / patrones de ruta excluidos (separados por comas)
-	IT	Cartelle / percorsi esclusi (separati da virgole)
+	EN	Excluded folders / paths
+	NL	Uitgesloten mappen / paden
+	DE	Ausgeschlossene Ordner
+	FR	Dossiers / chemins exclus
+	ES	Carpetas / rutas excluidas
+	IT	Cartelle / percorsi esclusi
+
+PLUGIN_OMNIFLOW_EXCLUDED_PATHS_DESC
+	EN	Comma-separated path patterns to skip (e.g. /Compilations/, /Live/).
+	NL	Komma-gescheiden padpatronen om over te slaan (bijv. /Compilations/, /Live/).
+	DE	Kommagetrennte Pfadmuster zum Überspringen (z. B. /Compilations/, /Live/).
+	FR	Motifs de chemin séparés par des virgules à ignorer (ex. /Compilations/, /Live/).
+	ES	Patrones de ruta separados por comas para omitir (ej. /Compilations/, /Live/).
+	IT	Percorsi separati da virgole da ignorare (es. /Compilations/, /Live/).
 
 PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS
-	EN	Excluded keywords in title or album (comma-separated)
-	NL	Uitgesloten trefwoorden in titel of album (komma-gescheiden)
-	DE	Ausgeschlossene Stichwörter in Titel oder Album (kommagetrennt)
-	FR	Mots-clés exclus dans le titre ou l'album (séparés par des virgules)
-	ES	Palabras clave excluidas en título o álbum (separadas por comas)
-	IT	Parole chiave escluse in titolo o album (separate da virgole)
+	EN	Excluded keywords
+	NL	Uitgesloten trefwoorden
+	DE	Ausgeschlossene Stichwörter
+	FR	Mots-clés exclus
+	ES	Palabras clave excluidas
+	IT	Parole chiave escluse
+
+PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS_DESC
+	EN	Comma-separated words matched against track title or album name.
+	NL	Komma-gescheiden trefwoorden die op titel of albumnaam worden gecontroleerd.
+	DE	Kommagetrennte Wörter, die im Titel oder Albumnamen geprüft werden.
+	FR	Mots séparés par des virgules recherchés dans le titre ou l’album.
+	ES	Palabras separadas por comas buscadas en el título o álbum.
+	IT	Parole separate da virgole cercate nel titolo o nell’album.
 
 PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS
-	EN	Exclude compilation albums
-	NL	Compilatie-albums uitsluiten
-	DE	Kompilationen und Sampler ausschließen
-	FR	Exclure les compilations
-	ES	Excluir álbumes recopilatorios
+	EN	Exclude compilations
+	NL	Compilaties uitsluiten
+	DE	Kompilationen ausschließen
+	FR	Exclure compilations
+	ES	Excluir recopilatorios
 	IT	Escludi compilation
 
+PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS_DESC
+	EN	Skip tracks belonging to compilation albums in LMS (including Various Artists).
+	NL	Sla tracks van compilatie-albums in LMS over (inclusief Various Artists).
+	DE	Titel von Kompilationsalben in LMS überspringen (inkl. Various Artists).
+	FR	Ignore les titres issus de compilations LMS (y compris Various Artists).
+	ES	Omite pistas de álbumes recopilatorios en LMS (incluyendo Various Artists).
+	IT	Salta i brani appartenenti a compilation in LMS (incluso Various Artists).
+
 PLUGIN_OMNIFLOW_MIN_DURATION_SEC
-	EN	Minimum track duration in seconds (0 = off)
-	NL	Minimale trackduur in seconden (0 = uit)
-	DE	Mindestdauer in Sekunden (0 = aus)
-	FR	Durée minimale en secondes (0 = désactivé)
-	ES	Duración mínima en segundos (0 = desactivado)
-	IT	Durata minima in secondi (0 = off)
+	EN	Min. duration (s)
+	NL	Min. duur (sec)
+	DE	Mindestdauer (s)
+	FR	Durée min. (s)
+	ES	Duración mín. (s)
+	IT	Durata min. (s)
+
+PLUGIN_OMNIFLOW_MIN_DURATION_SEC_DESC
+	EN	Minimum track length in seconds (0 = off).
+	NL	Minimale trackduur in seconden (0 = uit).
+	DE	Mindestdauer eines Titels in Sekunden (0 = aus).
+	FR	Durée minimale du titre en secondes (0 = désactivé).
+	ES	Duración mínima en segundos (0 = desactivado).
+	IT	Durata minima in secondi (0 = off).
 
 PLUGIN_OMNIFLOW_MAX_DURATION_SEC
-	EN	Maximum track duration in seconds (0 = off)
-	NL	Maximale trackduur in seconden (0 = uit)
-	DE	Maximaldauer in Sekunden (0 = aus)
-	FR	Durée maximale en secondes (0 = désactivé)
-	ES	Duración máxima en segundos (0 = desactivado)
-	IT	Durata massima in secondi (0 = off)
+	EN	Max. duration (s)
+	NL	Max. duur (sec)
+	DE	Maximaldauer (s)
+	FR	Durée max. (s)
+	ES	Duración máx. (s)
+	IT	Durata max. (s)
+
+PLUGIN_OMNIFLOW_MAX_DURATION_SEC_DESC
+	EN	Maximum track length in seconds (0 = off).
+	NL	Maximale trackduur in seconden (0 = uit).
+	DE	Maximaldauer eines Titels in Sekunden (0 = aus).
+	FR	Durée maximale du titre en secondes (0 = désactivé).
+	ES	Duración máxima en segundos (0 = desactivado).
+	IT	Durata massima in secondi (0 = off).
 
 PLUGIN_OMNIFLOW_RATING_SOURCE
-	EN	Rating lookup source
-	NL	Bron voor trackratings
+	EN	Rating source
+	NL	Ratingbron
 	DE	Bewertungsquelle
 	FR	Source des notes
 	ES	Fuente de puntuaciones
 	IT	Origine valutazioni
 
+PLUGIN_OMNIFLOW_RATING_SOURCE_DESC
+	EN	Primary database source used to read track ratings (tracks_persistent, RatingsLight, or TrackStat).
+	NL	Primaire bron voor trackratings (tracks_persistent, RatingsLight of TrackStat).
+	DE	Primäre Datenquelle für Titelbewertungen (tracks_persistent, RatingsLight oder TrackStat).
+	FR	Source principale utilisée pour lire les notes (tracks_persistent, RatingsLight ou TrackStat).
+	ES	Fuente principal para leer las puntuaciones (tracks_persistent, RatingsLight o TrackStat).
+	IT	Origine principale per leggere le valutazioni (tracks_persistent, RatingsLight o TrackStat).
+
 PLUGIN_OMNIFLOW_MIX_SIZE
-	EN	Mix pool size (candidates per request)
-	NL	Mixgrootte (kandidaten per aanroep)
-	DE	Mixgröße (Kandidaten pro Abruf)
-	FR	Taille du mix (candidats par appel)
-	ES	Tamaño de mezcla (candidatos por llamada)
-	IT	Dimensione mix (candidati per chiamata)
+	EN	Mix pool size
+	NL	Mixgrootte
+	DE	Mixgröße
+	FR	Taille du mix
+	ES	Tamaño de mezcla
+	IT	Dimensione mix
+
+PLUGIN_OMNIFLOW_MIX_SIZE_DESC
+	EN	Number of candidate tracks requested per mix call. Bliss Mixer clamps values above 50 to 50.
+	NL	Aantal kandidaat-tracks per mix-aanroep. Bliss Mixer begrenst waarden boven 50 op 50.
+	DE	Anzahl der Kandidaten pro Mix-Abruf. Bliss Mixer begrenzt Werte über 50 auf 50.
+	FR	Nombre de pistes candidates demandées par appel. Bliss Mixer limite les valeurs supérieures à 50 à 50.
+	ES	Número de pistas candidatas por llamada. Bliss Mixer limita los valores superiores a 50 a 50.
+	IT	Numero di brani candidati per chiamata. Bliss Mixer limita i valori superiori a 50 a 50.
 
 PLUGIN_OMNIFLOW_TRACKS_TO_ADD
-	EN	Tracks to add per DSTM trigger
-	NL	Aantal tracks per DSTM-aanvulling
-	DE	Titel pro DSTM-Nachfüllung
-	FR	Titres à ajouter par appel DSTM
-	ES	Pistas a añadir por recarga DSTM
-	IT	Brani da aggiungere per chiamata DSTM
+	EN	Tracks per trigger
+	NL	Tracks per aanvulling
+	DE	Titel pro Nachfüllung
+	FR	Titres par ajout
+	ES	Pistas por recarga
+	IT	Brani per aggiunta
+
+PLUGIN_OMNIFLOW_TRACKS_TO_ADD_DESC
+	EN	How many matching tracks OmniFlow adds each time DSTM requests more music.
+	NL	Aantal passende tracks dat OmniFlow toevoegt bij elke DSTM-aanvulling.
+	DE	Anzahl passender Titel, die OmniFlow bei jeder DSTM-Anfrage ergänzt.
+	FR	Nombre de titres correspondants ajoutés à chaque demande DSTM.
+	ES	Cantidad de pistas añadidas cada vez que DSTM pide más música.
+	IT	Numero di brani aggiunti ogni volta che DSTM richiede altra musica.
 
 PLUGIN_OMNIFLOW_STYLE
-	EN	MusicIP Style (0-200)
-	NL	MusicIP Style (0-200)
-	DE	MusicIP Style (0-200)
-	FR	MusicIP Style (0-200)
-	ES	MusicIP Style (0-200)
-	IT	MusicIP Style (0-200)
+	EN	MusicIP Style
+	NL	MusicIP Style
+	DE	MusicIP Style
+	FR	MusicIP Style
+	ES	MusicIP Style
+	IT	MusicIP Style
+
+PLUGIN_OMNIFLOW_STYLE_DESC
+	EN	MusicIP acoustic strictness (0-200). Only used when MusicIP is selected.
+	NL	Akoestische striktheid in MusicIP (0-200). Alleen gebruikt als MusicIP is gekozen.
+	DE	Akustische Strenge in MusicIP (0-200). Nur bei MusicIP aktiv.
+	FR	Rigueur acoustique MusicIP (0-200). Utilisé uniquement avec MusicIP.
+	ES	Precisión acústica en MusicIP (0-200). Solo se usa con MusicIP.
+	IT	Rigore acustico MusicIP (0-200). Usato solo con MusicIP.
 
 PLUGIN_OMNIFLOW_VARIETY
-	EN	MusicIP Variety (0-9)
-	NL	MusicIP Variety (0-9)
-	DE	MusicIP Variety (0-9)
-	FR	MusicIP Variety (0-9)
-	ES	MusicIP Variety (0-9)
-	IT	MusicIP Variety (0-9)
+	EN	MusicIP Variety
+	NL	MusicIP Variety
+	DE	MusicIP Variety
+	FR	MusicIP Variety
+	ES	MusicIP Variety
+	IT	MusicIP Variety
+
+PLUGIN_OMNIFLOW_VARIETY_DESC
+	EN	MusicIP selection spread (0-9). Only used when MusicIP is selected.
+	NL	Spreiding van de selectie in MusicIP (0-9). Alleen gebruikt als MusicIP is gekozen.
+	DE	Auswahlstreuung in MusicIP (0-9). Nur bei MusicIP aktiv.
+	FR	Diversité de sélection MusicIP (0-9). Utilisé uniquement avec MusicIP.
+	ES	Variedad de selección MusicIP (0-9). Solo se usa con MusicIP.
+	IT	Varietà di selezione MusicIP (0-9). Usato solo con MusicIP.
 
 PLUGIN_OMNIFLOW_MIX_GENRE
-	EN	Restrict mix to matching genre (LMS filter; Bliss Mixer uses genregroups when configured)
-	NL	Beperk mix tot zelfde genre (LMS-filter; Bliss Mixer gebruikt alleen geconfigureerde genregroups)
-	DE	Mix auf gleiches Genre beschränken (LMS-Filter; Bliss Mixer nutzt nur konfigurierte genregroups)
-	FR	Limiter le mix au même genre (filtre LMS ; Bliss Mixer utilise genregroups si configuré)
-	ES	Limitar mezcla al mismo género (filtro LMS; Bliss Mixer solo usa genregroups configurados)
-	IT	Limita il mix allo stesso genere (filtro LMS; Bliss Mixer usa solo genregroups configurati)
+	EN	Same genre only
+	NL	Alleen zelfde genre
+	DE	Nur gleiches Genre
+	FR	Même genre uniquement
+	ES	Solo mismo género
+	IT	Solo stesso genere
+
+PLUGIN_OMNIFLOW_MIX_GENRE_DESC
+	EN	Restrict mix to matching genre (enforced in LMS; Bliss Mixer only uses configured genregroups).
+	NL	Beperk mix tot zelfde genre (LMS-filter; Bliss Mixer gebruikt alleen geconfigureerde genregroups).
+	DE	Mix auf gleiches Genre beschränken (LMS-Filter; Bliss Mixer nutzt nur konfigurierte genregroups).
+	FR	Limiter le mix au même genre (filtre LMS ; Bliss Mixer utilise genregroups si configuré).
+	ES	Limitar mezcla al mismo género (filtro LMS; Bliss Mixer solo usa genregroups configurados).
+	IT	Limita il mix allo stesso genere (filtro LMS; Bliss Mixer usa solo genregroups configurati).
 
 PLUGIN_OMNIFLOW_REJECT_SIZE
 	EN	MusicIP rejectsize
@@ -278,45 +582,37 @@ PLUGIN_OMNIFLOW_REJECT_SIZE
 	ES	MusicIP rejectsize
 	IT	MusicIP rejectsize
 
+PLUGIN_OMNIFLOW_REJECT_SIZE_DESC
+	EN	How many recent items MusicIP excludes from repeating (used with rejecttype).
+	NL	Hoeveel recente items MusicIP uitsluit van herhaling (gecombineerd met rejecttype).
+	DE	Wie viele aktuelle Einträge MusicIP von Wiederholungen ausschließt.
+	FR	Nombre d’éléments récents exclus par MusicIP (utilisé avec rejecttype).
+	ES	Cuántos elementos recientes excluye MusicIP (junto con rejecttype).
+	IT	Quanti elementi recenti MusicIP esclude dalle ripetizioni (con rejecttype).
+
 PLUGIN_OMNIFLOW_REJECT_TYPE
-	EN	MusicIP rejecttype (tracks, min, mbytes)
-	NL	MusicIP rejecttype (tracks, min, mbytes)
-	DE	MusicIP rejecttype (tracks, min, mbytes)
-	FR	MusicIP rejecttype (tracks, min, mbytes)
-	ES	MusicIP rejecttype (tracks, min, mbytes)
-	IT	MusicIP rejecttype (tracks, min, mbytes)
+	EN	MusicIP rejecttype
+	NL	MusicIP rejecttype
+	DE	MusicIP rejecttype
+	FR	MusicIP rejecttype
+	ES	MusicIP rejecttype
+	IT	MusicIP rejecttype
 
-PLUGIN_OMNIFLOW_ARTIST_COOLDOWN
-	EN	Artist cooldown (tracks)
-	NL	Artiest-cooldown (aantal tracks)
-	DE	Künstler-Cooldown (Titel)
-	FR	Délai artiste (titres)
-	ES	Espera artista (pistas)
-	IT	Cooldown artista (brani)
-
-PLUGIN_OMNIFLOW_ALBUM_COOLDOWN
-	EN	Album cooldown (tracks)
-	NL	Album-cooldown (aantal tracks)
-	DE	Album-Cooldown (Titel)
-	FR	Délai album (titres)
-	ES	Espera álbum (pistas)
-	IT	Cooldown album (brani)
-
-PLUGIN_OMNIFLOW_TRACK_COOLDOWN
-	EN	Track repeat cooldown (tracks)
-	NL	Track-herhalingslimiet (aantal tracks)
-	DE	Titel-Cooldown (Titel)
-	FR	Délai de répétition de titre (titres)
-	ES	Espera de repetición de pista (pistas)
-	IT	Cooldown ripetizione brano (brani)
+PLUGIN_OMNIFLOW_REJECT_TYPE_DESC
+	EN	Unit for MusicIP rejectsize: tracks, min, or mbytes.
+	NL	Eenheid voor MusicIP rejectsize: tracks, min of mbytes.
+	DE	Einheit für MusicIP rejectsize: tracks, min oder mbytes.
+	FR	Unité pour MusicIP rejectsize : tracks, min ou mbytes.
+	ES	Unidad para MusicIP rejectsize: tracks, min o mbytes.
+	IT	Unità per MusicIP rejectsize: tracks, min o mbytes.
 
 PLUGIN_OMNIFLOW_MUSICIP_PREFIX
-	EN	MusicIP path prefix (optional)
-	NL	MusicIP-padprefix (optioneel)
-	DE	MusicIP-Pfadpräfix (optional)
-	FR	Préfixe de chemin MusicIP (optionnel)
-	ES	Prefijo de ruta MusicIP (opcional)
-	IT	Prefisso percorso MusicIP (opzionale)
+	EN	MusicIP path prefix
+	NL	MusicIP-padprefix
+	DE	MusicIP-Pfadpräfix
+	FR	Préfixe MusicIP
+	ES	Prefijo MusicIP
+	IT	Prefisso MusicIP
 
 PLUGIN_OMNIFLOW_MUSICIP_PREFIX_DESC
 	EN	Leave empty if LMS and MusicIP use the exact same music folder path (recommended). Only fill in both prefix fields when MusicIP sees a different root path (e.g. LMS /music and MusicIP /mnt/music or M:\Audio).
@@ -327,12 +623,12 @@ PLUGIN_OMNIFLOW_MUSICIP_PREFIX_DESC
 	IT	Lascia vuoto se LMS e MusicIP usano esattamente lo stesso percorso (consigliato). Compila entrambi i campi solo se MusicIP vede un percorso radice diverso (es. LMS /music e MusicIP /mnt/music o M:\Audio).
 
 PLUGIN_OMNIFLOW_LMS_PREFIX
-	EN	LMS path prefix (optional)
-	NL	LMS-padprefix (optioneel)
-	DE	LMS-Pfadpräfix (optional)
-	FR	Préfixe de chemin LMS (optionnel)
-	ES	Prefijo de ruta LMS (opcional)
-	IT	Prefisso percorso LMS (opzionale)
+	EN	LMS path prefix
+	NL	LMS-padprefix
+	DE	LMS-Pfadpräfix
+	FR	Préfixe LMS
+	ES	Prefijo LMS
+	IT	Prefisso LMS
 
 PLUGIN_OMNIFLOW_LMS_PREFIX_DESC
 	EN	Leave empty if LMS and MusicIP use the exact same music folder path (recommended). When mapping paths, enter the part of the LMS path that should be replaced by the MusicIP path prefix (e.g. /music).
@@ -343,12 +639,20 @@ PLUGIN_OMNIFLOW_LMS_PREFIX_DESC
 	IT	Lascia vuoto se LMS e MusicIP usano esattamente lo stesso percorso (consigliato). In caso di mappatura, inserisci la parte del percorso LMS da sostituire con il prefisso MusicIP (es. /music).
 
 PLUGIN_OMNIFLOW_TASTE_SOURCE
-	EN	Taste profile weighting (ListenBrainz / Last.fm)
-	NL	Smaakprofiel-weging (ListenBrainz / Last.fm)
-	DE	Geschmacksprofil-Gewichtung (ListenBrainz / Last.fm)
-	FR	Pondération du profil de goût (ListenBrainz / Last.fm)
-	ES	Ponderación del perfil de gustos (ListenBrainz / Last.fm)
-	IT	Ponderazione profilo gusti (ListenBrainz / Last.fm)
+	EN	Taste source
+	NL	Smaakbron
+	DE	Geschmacksquelle
+	FR	Source de goût
+	ES	Fuente de gustos
+	IT	Origine gusti
+
+PLUGIN_OMNIFLOW_TASTE_SOURCE_DESC
+	EN	Optional ListenBrainz or Last.fm top-artist weighting applied on top of hard filters.
+	NL	Optionele weging op basis van je ListenBrainz- of Last.fm-topartiesten (naast de harde filters).
+	DE	Optionale Gewichtung anhand deiner ListenBrainz- oder Last.fm-Top-Künstler (zusätzlich zu harten Filtern).
+	FR	Pondération optionnelle selon vos top artistes ListenBrainz ou Last.fm (en plus des filtres stricts).
+	ES	Ponderación opcional según tus artistas principales de ListenBrainz o Last.fm.
+	IT	Ponderazione opzionale in base ai tuoi top artisti ListenBrainz o Last.fm.
 
 PLUGIN_OMNIFLOW_TASTE_SOURCE_OFF
 	EN	Off (pure mixer order)
@@ -383,12 +687,12 @@ PLUGIN_OMNIFLOW_TASTE_SOURCE_BOTH
 	IT	Entrambi (ListenBrainz + Last.fm)
 
 PLUGIN_OMNIFLOW_TASTE_WEIGHT
-	EN	Taste profile weight (0-100 percent)
-	NL	Smaakgewicht (0-100 procent)
-	DE	Geschmacksgewicht (0-100 Prozent)
-	FR	Poids du profil de goût (0-100 pour cent)
-	ES	Peso del perfil de gustos (0-100 por ciento)
-	IT	Peso profilo gusti (0-100 percento)
+	EN	Taste weight (%)
+	NL	Smaakgewicht (%)
+	DE	Geschmacksgewicht (%)
+	FR	Poids du goût (%)
+	ES	Peso de gustos (%)
+	IT	Peso gusti (%)
 
 PLUGIN_OMNIFLOW_TASTE_WEIGHT_HINT
 	EN	(0-100, e.g. 25 = 75% mix / 25% taste)
@@ -407,12 +711,20 @@ PLUGIN_OMNIFLOW_TASTE_WEIGHT_DESC
 	IT	Percentuale (0-100) per i tuoi top artisti ListenBrainz/Last.fm nell'ordine. Consigliato: 20-30%. Al 100%, l'ordine acustico del mix non conta più. Nessun brano viene scartato; i filtri rigidi restano prioritari.
 
 PLUGIN_OMNIFLOW_TASTE_RANGE
-	EN	Taste profile period
-	NL	Periode voor smaakprofiel
-	DE	Zeitraum Geschmacksprofil
-	FR	Période du profil de goût
-	ES	Periodo del perfil de gustos
-	IT	Periodo profilo gusti
+	EN	Taste period
+	NL	Smaakperiode
+	DE	Zeitraum
+	FR	Période
+	ES	Periodo
+	IT	Periodo
+
+PLUGIN_OMNIFLOW_TASTE_RANGE_DESC
+	EN	Time window used when fetching your top artists.
+	NL	Periode waarover je topartiesten worden opgehaald.
+	DE	Zeitraum für den Abruf deiner Top-Künstler.
+	FR	Période utilisée pour récupérer vos top artistes.
+	ES	Periodo usado para obtener tus artistas principales.
+	IT	Periodo usato per recuperare i tuoi top artisti.
 
 PLUGIN_OMNIFLOW_TASTE_RANGE_MONTH
 	EN	Last month
@@ -439,44 +751,76 @@ PLUGIN_OMNIFLOW_TASTE_RANGE_ALL
 	IT	Sempre
 
 PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS
-	EN	Taste cache duration (hours)
-	NL	Cacheduur smaakprofiel (uren)
-	DE	Cache-Dauer Geschmacksprofil (Stunden)
-	FR	Durée du cache de goût (heures)
-	ES	Duración de caché de gustos (horas)
-	IT	Durata cache gusti (ore)
+	EN	Cache duration (hours)
+	NL	Cacheduur (uren)
+	DE	Cache-Dauer (Stunden)
+	FR	Durée du cache (heures)
+	ES	Duración caché (horas)
+	IT	Durata cache (ore)
+
+PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS_DESC
+	EN	How long fetched top-artist lists stay cached in LMS before refreshing.
+	NL	Hoelang opgehaalde topartiesten in de LMS-cache blijven voordat ze vernieuwd worden.
+	DE	Wie lange abgerufene Top-Künstler-Listen im LMS-Cache bleiben.
+	FR	Durée de conservation en cache des listes de top artistes dans LMS.
+	ES	Tiempo que las listas de artistas se mantienen en caché antes de actualizarse.
+	IT	Per quanto tempo i top artisti restano in cache in LMS prima dell’aggiornamento.
 
 PLUGIN_OMNIFLOW_LB_USERNAME
-	EN	ListenBrainz username (no API key required)
-	NL	ListenBrainz-gebruikersnaam (geen API-key nodig)
-	DE	ListenBrainz-Benutzername (kein API-Key nötig)
-	FR	Nom d'utilisateur ListenBrainz (aucune clé API requise)
-	ES	Usuario de ListenBrainz (no requiere clave API)
-	IT	Username ListenBrainz (nessuna chiave API richiesta)
+	EN	ListenBrainz username
+	NL	ListenBrainz-naam
+	DE	ListenBrainz-Name
+	FR	Utilisateur ListenBrainz
+	ES	Usuario ListenBrainz
+	IT	Username ListenBrainz
+
+PLUGIN_OMNIFLOW_LB_USERNAME_DESC
+	EN	Public ListenBrainz username (no API key required).
+	NL	Publieke ListenBrainz-gebruikersnaam (geen API-key nodig).
+	DE	Öffentlicher ListenBrainz-Benutzername (kein API-Key nötig).
+	FR	Nom d'utilisateur ListenBrainz public (aucune clé API requise).
+	ES	Usuario público de ListenBrainz (no requiere clave API).
+	IT	Username ListenBrainz pubblico (nessuna chiave API richiesta).
 
 PLUGIN_OMNIFLOW_LFM_USERNAME
 	EN	Last.fm username
-	NL	Last.fm-gebruikersnaam
-	DE	Last.fm-Benutzername
-	FR	Nom d'utilisateur Last.fm
-	ES	Usuario de Last.fm
+	NL	Last.fm-naam
+	DE	Last.fm-Name
+	FR	Utilisateur Last.fm
+	ES	Usuario Last.fm
 	IT	Username Last.fm
 
+PLUGIN_OMNIFLOW_LFM_USERNAME_DESC
+	EN	Your Last.fm username (combine with a Last.fm API key).
+	NL	Je Last.fm-gebruikersnaam (in combinatie met een Last.fm API-key).
+	DE	Ihr Last.fm-Benutzername (zusammen mit einem Last.fm-API-Key).
+	FR	Votre nom d’utilisateur Last.fm (avec une clé API Last.fm).
+	ES	Tu usuario de Last.fm (junto con una clave API de Last.fm).
+	IT	Il tuo username Last.fm (con una chiave API Last.fm).
+
 PLUGIN_OMNIFLOW_LFM_API_KEY
-	EN	Last.fm API key (required for Last.fm)
-	NL	Last.fm API-key (vereist voor Last.fm)
-	DE	Last.fm-API-Key (für Last.fm erforderlich)
-	FR	Clé API Last.fm (requise pour Last.fm)
-	ES	Clave API de Last.fm (obligatoria para Last.fm)
-	IT	Chiave API Last.fm (richiesta per Last.fm)
+	EN	Last.fm API key
+	NL	Last.fm API-key
+	DE	Last.fm-API-Key
+	FR	Clé API Last.fm
+	ES	Clave API Last.fm
+	IT	Chiave API Last.fm
+
+PLUGIN_OMNIFLOW_LFM_API_KEY_DESC
+	EN	API key from your Last.fm developer account (required when using Last.fm).
+	NL	API-key van je Last.fm-account (vereist bij gebruik van Last.fm).
+	DE	API-Key Ihres Last.fm-Kontos (für Last.fm erforderlich).
+	FR	Clé API de votre compte Last.fm (requise pour Last.fm).
+	ES	Clave API de tu cuenta Last.fm (obligatoria para Last.fm).
+	IT	Chiave API del tuo account Last.fm (richiesta per Last.fm).
 
 PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE
-	EN	Restrict mixes to Library View
-	NL	Mixen beperken tot bibliotheekweergave
-	DE	Mixe auf Bibliotheksansicht beschränken
-	FR	Limiter les mix à une vue de bibliothèque
-	ES	Restringir mezclas a una vista de biblioteca
-	IT	Limita i mix a una vista libreria
+	EN	Library View mode
+	NL	Bibliotheekweergave
+	DE	Bibliotheksansicht
+	FR	Vue bibliothèque
+	ES	Vista de biblioteca
+	IT	Vista libreria
 
 PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE_DESC
 	EN	Limit DSTM candidates using LMS Virtual Libraries (entire library, the player's active Library View, or a fixed Library View ID).
@@ -512,11 +856,11 @@ PLUGIN_OMNIFLOW_LIBRARY_VIEW_FIXED
 
 PLUGIN_OMNIFLOW_LIBRARY_VIEW_ID
 	EN	Fixed Library View ID
-	NL	ID vaste bibliotheekweergave
-	DE	ID der festen Bibliotheksansicht
-	FR	ID de la vue de bibliothèque fixe
-	ES	ID de la vista de biblioteca fija
-	IT	ID vista libreria fissa
+	NL	Vaste weergave-ID
+	DE	Feste Ansichts-ID
+	FR	ID de vue fixe
+	ES	ID de vista fija
+	IT	ID vista fissa
 
 PLUGIN_OMNIFLOW_LIBRARY_VIEW_ID_DESC
 	EN	Select a detected LMS Virtual Library or enter its library_id when Fixed Library View is chosen.
@@ -655,12 +999,20 @@ PLUGIN_OMNIFLOW_PROFILES_LINK_HINT
 	IT	Modifica i profili mix e i filtri per profilo
 
 PLUGIN_OMNIFLOW_HTTP_TIMEOUT
-	EN	HTTP timeout (seconds)
-	NL	HTTP-timeout (seconden)
-	DE	HTTP-Zeitüberschreitung (Sekunden)
-	FR	Délai d'expiration HTTP (secondes)
-	ES	Tiempo de espera HTTP (segundos)
-	IT	Timeout HTTP (secondi)
+	EN	HTTP timeout (s)
+	NL	HTTP-timeout (sec)
+	DE	HTTP-Timeout (s)
+	FR	Timeout HTTP (s)
+	ES	Timeout HTTP (s)
+	IT	Timeout HTTP (s)
+
+PLUGIN_OMNIFLOW_HTTP_TIMEOUT_DESC
+	EN	Maximum time in seconds to wait for a response from the mixer server.
+	NL	Maximale wachttijd in seconden op antwoord van de mixserver.
+	DE	Maximale Wartezeit in Sekunden auf eine Antwort des Mix-Servers.
+	FR	Délai maximal d’attente en secondes pour la réponse du serveur de mix.
+	ES	Tiempo máximo de espera en segundos para la respuesta del servidor de mezcla.
+	IT	Tempo massimo di attesa in secondi per la risposta del server mix.
 
 PLUGIN_OMNIFLOW_DEBUG_LOGGING
 	EN	Debug logging
@@ -670,21 +1022,45 @@ PLUGIN_OMNIFLOW_DEBUG_LOGGING
 	ES	Registro de depuración
 	IT	Log di debug
 
+PLUGIN_OMNIFLOW_DEBUG_LOGGING_DESC
+	EN	Enable detailed diagnostic logging for plugin.omniflow in LMS.
+	NL	Schakel uitgebreide diagnostische logging in voor plugin.omniflow in LMS.
+	DE	Ausführliches Diagnose-Logging für plugin.omniflow in LMS aktivieren.
+	FR	Active la journalisation détaillée de plugin.omniflow dans LMS.
+	ES	Activa el registro detallado de diagnóstico para plugin.omniflow en LMS.
+	IT	Abilita il log diagnostico dettagliato per plugin.omniflow in LMS.
+
 PLUGIN_OMNIFLOW_MAX_RETRIES
-	EN	Max retries per request
-	NL	Max. aantal pogingen per verzoek
-	DE	Max. Versuche pro Anfrage
-	FR	Tentatives max par requête
-	ES	Reintentos máximos por solicitud
-	IT	Tentativi massimi per richiesta
+	EN	Max retries
+	NL	Max. pogingen
+	DE	Max. Versuche
+	FR	Tentatives max
+	ES	Reintentos máx.
+	IT	Tentativi max
+
+PLUGIN_OMNIFLOW_MAX_RETRIES_DESC
+	EN	Maximum number of mix requests per DSTM trigger before finalizing.
+	NL	Maximaal aantal mix-aanvragen per DSTM-trigger voordat OmniFlow afrondt.
+	DE	Maximale Anzahl Mix-Abrufe pro DSTM-Auslöser.
+	FR	Nombre maximal de requêtes de mix par déclenchement DSTM.
+	ES	Máximo de solicitudes de mezcla por recarga DSTM.
+	IT	Numero massimo di richieste mix per chiamata DSTM.
 
 PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR
-	EN	Fallback when too few tracks match
-	NL	Terugval als te weinig nummers passen
-	DE	Fallback bei zu wenigen Treffern
-	FR	Repli si trop peu de pistes correspondent
-	ES	Respaldo si coinciden pocas pistas
-	IT	Fallback se troppo pochi brani corrispondono
+	EN	Fallback behavior
+	NL	Terugvalgedrag
+	DE	Fallback-Verhalten
+	FR	Comportement de repli
+	ES	Comportamiento respaldo
+	IT	Comportamento fallback
+
+PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR_DESC
+	EN	What to do when fewer tracks than requested pass your filters.
+	NL	Wat te doen als minder nummers dan gevraagd aan je filters voldoen.
+	DE	Vorgehen, wenn weniger Titel als gewünscht den Filtern entsprechen.
+	FR	Action lorsque trop peu de titres correspondent à vos filtres.
+	ES	Qué hacer cuando menos pistas de las pedidas cumplen tus filtros.
+	IT	Cosa fare quando meno brani del richiesto superano i filtri.
 
 PLUGIN_OMNIFLOW_FALLBACK_RETRY_SEED
 	EN	Retry with another recent seed

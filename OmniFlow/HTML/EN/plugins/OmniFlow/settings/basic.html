@@ -5,8 +5,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    justify-content: space-between;
-    gap: 10px;
+    justify-content: flex-start;
+    gap: 18px;
     border-bottom: 1px solid #cbd5e1;
     margin: 6px 0 14px 0;
     padding-bottom: 0;
@@ -123,10 +123,65 @@
     background: #f0fdf4;
     border-radius: 3px;
   }
-  .of-note {
-    font-size: 11px;
-    color: #64748b;
+  .of-settings {
+    max-width: 820px;
+  }
+  .of-section-title {
+    margin: 22px 0 8px 0;
+    padding: 0 0 5px 0;
+    border-bottom: 1px solid #cbd5e1;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    letter-spacing: 0.01em;
+    clear: both;
+  }
+  .of-section-title:first-child {
+    margin-top: 8px;
+  }
+  .of-settings .settingSection {
+    height: auto !important;
+    min-height: 26px;
+    padding: 5px 0 9px 0;
+    margin: 0;
+    overflow: visible;
+    clear: both;
+  }
+  .of-settings .settingSection:after {
+    content: "";
+    display: table;
+    clear: both;
+  }
+  .of-settings .prefHead {
+    width: 240px !important;
+    min-width: 200px;
+    height: auto !important;
+    padding-right: 14px !important;
+    box-sizing: border-box;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    vertical-align: top;
+  }
+  .of-settings .groupHead {
+    height: auto !important;
+    line-height: 1.35;
+  }
+  .of-settings .prefDesc {
+    flex-shrink: 0;
     margin-left: 6px;
+    vertical-align: top;
+  }
+  .of-hint {
+    display: block;
+    font-size: 11px;
+    line-height: 1.35;
+    color: #64748b;
+    margin-top: 4px;
+  }
+  .of-row-disabled {
+    opacity: 0.52;
   }
 </style>
 
@@ -154,7 +209,9 @@
     <a class="of-general-link" href="general.html" title="[% "PLUGIN_OMNIFLOW_GENERAL_LINK_HINT" | string | html %]">[% "PLUGIN_OMNIFLOW_OPEN_GENERAL" | string %] &rarr;</a>
   </div>
 
-  <div id="ofProfileForm">
+  <div id="ofProfileForm" class="of-settings">
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_PROFILE" | string %]</h2>
+
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_PROFILE_NAME" desc="PLUGIN_OMNIFLOW_PROFILE_NAME_DESC" %]
       <input type="text" class="stdedit" id="pf_name" size="26">
       <span class="of-actions" id="ofProfileActions">
@@ -164,6 +221,8 @@
         <button type="button" class="stdclick" id="ofDelProfileBtn">[% "PLUGIN_OMNIFLOW_PROFILES_DELETE" | string %]</button>
       </span>
     [% END %]
+
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_LIBRARY" | string %]</h2>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE" desc="PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE_DESC" %]
       <select class="stdedit" id="pf_libraryViewMode">
@@ -185,7 +244,62 @@
       <input type="text" class="stdedit" id="pf_libraryViewId" size="32">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_RATING" desc="PLUGIN_OMNIFLOW_MIN_RATING" %]
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_MIX" | string %]</h2>
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SOURCE" desc="PLUGIN_OMNIFLOW_MIX_SOURCE_DESC" %]
+      <select class="stdedit" id="pf_mixSource">
+        <option value="musicip">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_MUSICIP" | string %]</option>
+        <option value="bliss">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_BLISS" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SIZE" desc="PLUGIN_OMNIFLOW_MIX_SIZE_DESC" %]
+      <input type="text" class="stdedit" id="pf_mixSize" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" desc="PLUGIN_OMNIFLOW_TRACKS_TO_ADD_DESC" %]
+      <input type="text" class="stdedit" id="pf_tracksToAdd" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_STYLE" desc="PLUGIN_OMNIFLOW_STYLE_DESC" %]
+      <input type="text" class="stdedit" id="pf_style" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_VARIETY" desc="PLUGIN_OMNIFLOW_VARIETY_DESC" %]
+      <input type="text" class="stdedit" id="pf_variety" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_GENRE" desc="PLUGIN_OMNIFLOW_MIX_GENRE_DESC" %]
+      <input type="checkbox" id="pf_mixGenre" value="1">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_SIZE" desc="PLUGIN_OMNIFLOW_REJECT_SIZE_DESC" %]
+      <input type="text" class="stdedit" id="pf_rejectSize" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_TYPE" desc="PLUGIN_OMNIFLOW_REJECT_TYPE_DESC" %]
+      <select class="stdedit" id="pf_rejectType">
+        <option value="tracks">tracks</option>
+        <option value="min">min</option>
+        <option value="mbytes">mbytes</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_RETRIES" desc="PLUGIN_OMNIFLOW_MAX_RETRIES_DESC" %]
+      <input type="text" class="stdedit" id="pf_maxRetries" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR" desc="PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR_DESC" %]
+      <select class="stdedit" id="pf_fallbackBehavior">
+        <option value="retry_next_seed">[% "PLUGIN_OMNIFLOW_FALLBACK_RETRY_SEED" | string %]</option>
+        <option value="widen_variety">[% "PLUGIN_OMNIFLOW_FALLBACK_WIDEN" | string %]</option>
+        <option value="stop_strict">[% "PLUGIN_OMNIFLOW_FALLBACK_STOP" | string %]</option>
+      </select>
+    [% END %]
+
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_RATINGS" | string %]</h2>
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_RATING" desc="PLUGIN_OMNIFLOW_MIN_RATING_DESC" %]
       <select class="stdedit" id="pf_minRating">
         <option value="0">[% "PLUGIN_OMNIFLOW_MIN_RATING_NONE" | string %]</option>
         <option value="20">20 (1.0 / 5)</option>
@@ -197,10 +311,10 @@
         <option value="90">90 (4.5 / 5)</option>
         <option value="100">100 (5.0 / 5)</option>
       </select>
-      <span class="of-note">[% "PLUGIN_OMNIFLOW_MIN_RATING_HINT" | string %]</span>
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_MIN_RATING_HINT" | string %]</div>
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_MODE" desc="PLUGIN_OMNIFLOW_UNRATED_MODE" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_MODE" desc="PLUGIN_OMNIFLOW_UNRATED_MODE_DESC" %]
       <select class="stdedit" id="pf_unratedMode">
         <option value="exclude">[% "PLUGIN_OMNIFLOW_UNRATED_MODE_EXCLUDE" | string %]</option>
         <option value="ratio">[% "PLUGIN_OMNIFLOW_UNRATED_MODE_RATIO" | string %]</option>
@@ -208,110 +322,65 @@
       </select>
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_COUNT_DESC" %]
       <input type="text" class="stdedit" id="pf_unratedRatioCount" size="6">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL" desc="PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL_DESC" %]
       <input type="text" class="stdedit" id="pf_unratedRatioInterval" size="6">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" desc="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" %]
-      <input type="text" class="stdedit" id="pf_trackRepeatDays" size="6">
-    [% END %]
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_EXCLUSIONS" | string %]</h2>
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" desc="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_GENRES" desc="PLUGIN_OMNIFLOW_EXCLUDED_GENRES_DESC" %]
       <input type="text" class="stdedit" id="pf_excludedGenres" size="40">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" desc="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS" desc="PLUGIN_OMNIFLOW_EXCLUDED_ARTISTS_DESC" %]
       <input type="text" class="stdedit" id="pf_excludedArtists" size="40">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" desc="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_PATHS" desc="PLUGIN_OMNIFLOW_EXCLUDED_PATHS_DESC" %]
       <input type="text" class="stdedit" id="pf_excludedPathPatterns" size="40">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" desc="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" desc="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS_DESC" %]
       <input type="text" class="stdedit" id="pf_excludedTitleKeywords" size="40">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" desc="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" desc="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS_DESC" %]
       <input type="checkbox" id="pf_excludeCompilations" value="1">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MIN_DURATION_SEC_DESC" %]
       <input type="text" class="stdedit" id="pf_minDurationSec" size="6">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MAX_DURATION_SEC_DESC" %]
       <input type="text" class="stdedit" id="pf_maxDurationSec" size="6">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SOURCE" desc="PLUGIN_OMNIFLOW_MIX_SOURCE_DESC" %]
-      <select class="stdedit" id="pf_mixSource">
-        <option value="musicip">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_MUSICIP" | string %]</option>
-        <option value="bliss">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_BLISS" | string %]</option>
-      </select>
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_COOLDOWNS" | string %]</h2>
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS" desc="PLUGIN_OMNIFLOW_TRACK_REPEAT_DAYS_DESC" %]
+      <input type="text" class="stdedit" id="pf_trackRepeatDays" size="6">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SIZE" desc="PLUGIN_OMNIFLOW_MIX_SIZE" %]
-      <input type="text" class="stdedit" id="pf_mixSize" size="6">
-    [% END %]
-
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" desc="PLUGIN_OMNIFLOW_TRACKS_TO_ADD" %]
-      <input type="text" class="stdedit" id="pf_tracksToAdd" size="6">
-    [% END %]
-
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_STYLE" desc="PLUGIN_OMNIFLOW_STYLE" %]
-      <input type="text" class="stdedit" id="pf_style" size="6">
-    [% END %]
-
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_VARIETY" desc="PLUGIN_OMNIFLOW_VARIETY" %]
-      <input type="text" class="stdedit" id="pf_variety" size="6">
-    [% END %]
-
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_GENRE" desc="PLUGIN_OMNIFLOW_MIX_GENRE" %]
-      <input type="checkbox" id="pf_mixGenre" value="1">
-    [% END %]
-
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_SIZE" desc="PLUGIN_OMNIFLOW_REJECT_SIZE" %]
-      <input type="text" class="stdedit" id="pf_rejectSize" size="6">
-    [% END %]
-
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_REJECT_TYPE" desc="PLUGIN_OMNIFLOW_REJECT_TYPE" %]
-      <select class="stdedit" id="pf_rejectType">
-        <option value="tracks">tracks</option>
-        <option value="min">min</option>
-        <option value="mbytes">mbytes</option>
-      </select>
-    [% END %]
-
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" desc="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" desc="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN_DESC" %]
       <input type="text" class="stdedit" id="pf_artistCooldown" size="6">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" desc="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN" desc="PLUGIN_OMNIFLOW_ALBUM_COOLDOWN_DESC" %]
       <input type="text" class="stdedit" id="pf_albumCooldown" size="6">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" desc="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TRACK_COOLDOWN" desc="PLUGIN_OMNIFLOW_TRACK_COOLDOWN_DESC" %]
       <input type="text" class="stdedit" id="pf_trackCooldown" size="6">
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_RETRIES" desc="PLUGIN_OMNIFLOW_MAX_RETRIES" %]
-      <input type="text" class="stdedit" id="pf_maxRetries" size="6">
-    [% END %]
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_TASTE" | string %]</h2>
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR" desc="PLUGIN_OMNIFLOW_FALLBACK_BEHAVIOR" %]
-      <select class="stdedit" id="pf_fallbackBehavior">
-        <option value="retry_next_seed">[% "PLUGIN_OMNIFLOW_FALLBACK_RETRY_SEED" | string %]</option>
-        <option value="widen_variety">[% "PLUGIN_OMNIFLOW_FALLBACK_WIDEN" | string %]</option>
-        <option value="stop_strict">[% "PLUGIN_OMNIFLOW_FALLBACK_STOP" | string %]</option>
-      </select>
-    [% END %]
-
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_SOURCE" desc="PLUGIN_OMNIFLOW_TASTE_SOURCE" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_SOURCE" desc="PLUGIN_OMNIFLOW_TASTE_SOURCE_DESC" %]
       <select class="stdedit" id="pf_tasteSource">
         <option value="off">[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_OFF" | string %]</option>
         <option value="listenbrainz">[% "PLUGIN_OMNIFLOW_TASTE_SOURCE_LB" | string %]</option>
@@ -323,10 +392,10 @@
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_WEIGHT" desc="PLUGIN_OMNIFLOW_TASTE_WEIGHT_DESC" %]
       <input type="text" class="stdedit" id="pf_tasteWeight" size="6">
-      <span class="of-note">[% "PLUGIN_OMNIFLOW_TASTE_WEIGHT_HINT" | string %]</span>
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_TASTE_WEIGHT_HINT" | string %]</div>
     [% END %]
 
-    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_RANGE" desc="PLUGIN_OMNIFLOW_TASTE_RANGE" %]
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_RANGE" desc="PLUGIN_OMNIFLOW_TASTE_RANGE_DESC" %]
       <select class="stdedit" id="pf_tasteRange">
         <option value="month">[% "PLUGIN_OMNIFLOW_TASTE_RANGE_MONTH" | string %]</option>
         <option value="year">[% "PLUGIN_OMNIFLOW_TASTE_RANGE_YEAR" | string %]</option>
@@ -566,17 +635,49 @@
       if (delBtn) delBtn.style.display = profiles.length > 1 ? 'inline-block' : 'none';
       updateTasteWarning();
       updateMixSourceControls();
+      updateDependentRowStates();
+    }
+
+    function setRowDisabled(ids, isDisabled) {
+      var rows = [];
+      ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.disabled = !!isDisabled;
+        var node = el.parentNode;
+        var row = null;
+        while (node && node.id !== 'ofProfileForm') {
+          if (node.className && /settingSection/.test(node.className)) {
+            row = node;
+            break;
+          }
+          node = node.parentNode;
+        }
+        if (row && rows.indexOf(row) === -1) {
+          rows.push(row);
+        }
+      });
+      rows.forEach(function (row) {
+        var cls = String(row.className || '').replace(/s*of-row-disabled/g, '');
+        row.className = isDisabled ? (cls + ' of-row-disabled').replace(/^s+/, '') : cls;
+      });
     }
 
     function updateMixSourceControls() {
       var srcEl = document.getElementById('pf_mixSource');
       var isBliss = srcEl && srcEl.value === 'bliss';
-      ['pf_style', 'pf_variety', 'pf_rejectSize', 'pf_rejectType'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (!el) return;
-        el.disabled = !!isBliss;
-        el.style.opacity = isBliss ? '0.5' : '1';
-      });
+      setRowDisabled(['pf_style', 'pf_variety', 'pf_rejectSize', 'pf_rejectType'], isBliss);
+    }
+
+    function updateDependentRowStates() {
+      var lvEl = document.getElementById('pf_libraryViewMode');
+      setRowDisabled(['pf_libraryViewPicker', 'pf_libraryViewId'], !lvEl || lvEl.value !== 'fixed');
+
+      var unratedEl = document.getElementById('pf_unratedMode');
+      setRowDisabled(['pf_unratedRatioCount', 'pf_unratedRatioInterval'], !unratedEl || unratedEl.value !== 'ratio');
+
+      var tasteEl = document.getElementById('pf_tasteSource');
+      setRowDisabled(['pf_tasteWeight', 'pf_tasteRange'], !tasteEl || tasteEl.value === 'off');
     }
 
     function updateTasteWarning() {
@@ -724,8 +825,14 @@
         }
         readFormIntoActive();
         if (e.target && e.target.id === 'pf_name') renderTabs();
-        if (e.target && e.target.id === 'pf_tasteSource') updateTasteWarning();
+        if (e.target && e.target.id === 'pf_tasteSource') {
+          updateTasteWarning();
+          updateDependentRowStates();
+        }
         if (e.target && e.target.id === 'pf_mixSource') updateMixSourceControls();
+        if (e.target && (e.target.id === 'pf_libraryViewMode' || e.target.id === 'pf_unratedMode')) {
+          updateDependentRowStates();
+        }
       });
       formContainer.addEventListener('input', function (e) {
         readFormIntoActive();
