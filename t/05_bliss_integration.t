@@ -52,7 +52,7 @@ my $state_empty = {
     fallbackUnrated => [],
     seenUrls => {},
     triedSeeds => {},
-    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
 };
 Plugins::OmniFlow::Plugin::_fetchBlissMix($state_empty);
 ok(!defined $main::LAST_HTTP_POST, 'fetchBlissMix does not POST empty relative seed path');
@@ -76,7 +76,7 @@ my $state_500 = {
     fallbackUnrated => [],
     seenUrls => {},
     triedSeeds => {},
-    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
 };
 Plugins::OmniFlow::Plugin::_fetchBlissMix($state_500);
 ok(!$state_500->{blissHttpUnreachable}, 'HTTP 500 does not flip blissHttpUnreachable');
@@ -101,7 +101,7 @@ my $state_async = {
     fallbackUnrated => [],
     seenUrls => {},
     triedSeeds => {},
-    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
 };
 {
     no warnings 'redefine';
@@ -124,7 +124,7 @@ my $state_fin = {
     wanted => 2,
     selected => [],
     fallbackUnrated => [],
-    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
 };
 Plugins::OmniFlow::Plugin::_finalizeSelection($state_fin);
 Plugins::OmniFlow::Plugin::_finalizeSelection($state_fin);
@@ -149,7 +149,7 @@ my $state_wd = {
     selected => [],
     fallbackUnrated => [],
     seenUrls => {},
-    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
 };
 my $started = Plugins::OmniFlow::Plugin::_fetchBlissViaDstmPlugin($state_wd, $seed);
 is($started, 1, 'fetchBlissViaDstmPlugin starts fallback');

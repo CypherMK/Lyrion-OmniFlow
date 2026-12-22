@@ -61,7 +61,8 @@ my $seeds = Plugins::OmniFlow::Plugin::_collectSeedTracks($client);
 is(scalar(@$seeds), 1, 'collectSeedTracks skips remote seed and falls back to getMixableProperties id');
 is($seeds->[0]->url, $local->url, 'collectSeedTracks returns resolved local track');
 
-# 4. debugLogging updates BOTH logger->level() AND setLogLevelForCategory() (survives reInit)
+# 4. debugLogging updates BOTH logger->level() AND setLogLevelForCategory(),
+#    while init with debugLogging=0 preserves an active --debug override
 $main::PREFS{debugLogging} = 1;
 Plugins::OmniFlow::Plugin::_applyLogLevel();
 is($main::LAST_LOG_LEVEL, 'DEBUG', 'applyLogLevel enables DEBUG when debugLogging is on');
@@ -69,8 +70,13 @@ is($main::LAST_CATEGORY_NAME, 'plugin.omniflow', 'applyLogLevel updates plugin l
 is($main::LAST_CATEGORY_LOG_LEVEL, 'DEBUG', 'applyLogLevel persists DEBUG in category config');
 $main::PREFS{debugLogging} = 0;
 Plugins::OmniFlow::Plugin::_applyLogLevel();
-is($main::LAST_LOG_LEVEL, 'INFO', 'applyLogLevel resets to INFO when debugLogging is off');
+is($main::LAST_LOG_LEVEL, 'INFO', 'applyLogLevel resets to INFO when debugLogging transitions 1 -> 0');
 is($main::LAST_CATEGORY_LOG_LEVEL, 'INFO', 'applyLogLevel persists INFO in category config');
+$main::LAST_LOG_LEVEL = 'DEBUG';
+$main::LAST_CATEGORY_LOG_LEVEL = 'DEBUG';
+Plugins::OmniFlow::Plugin::_applyLogLevel(1);
+is($main::LAST_LOG_LEVEL, 'DEBUG', 'applyLogLevel(init) preserves CLI --debug override when debugLogging is off');
+is($main::LAST_CATEGORY_LOG_LEVEL, 'DEBUG', 'applyLogLevel(init) does not overwrite category config when debugLogging is off');
 
 # 5. Reconcile client pointing to deleted profile
 @main::CLIENTS = ($client);
@@ -192,7 +198,7 @@ my $eval_state = {
         maxDurationSec        => 600,
         fallbackBehavior      => 'stop_strict',
     },
-    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
 };
 my @cands = map { { track => $_, lmsPath => $_->url, url => $_->url } } ($t_good, $t_low, $t_unr, $t_short, $t_genre, $t_comp, $t_rec);
 Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($eval_state, $local, \@cands, 'MusicIP');
@@ -213,6 +219,13 @@ is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (feat. Someone)'), 'he
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle("(Don't Fear) The Reaper"), 'don t fear the reaper', 'preserves leading non-version parens');
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Shine On You Crazy Diamond (Part I)'), 'shine on you crazy diamond part i', 'preserves Part I marker');
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Shine On You Crazy Diamond (Part II)'), 'shine on you crazy diamond part ii', 'preserves Part II marker');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Stay With Me'), 'song stay with me', 'preserves real subtitle containing with');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Take Me Home'), 'song take me home', 'preserves real subtitle containing take');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Original Sin'), 'song original sin', 'preserves real subtitle containing original');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Radio Ga Ga'), 'song radio ga ga', 'preserves real subtitle containing radio');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Cut the Rope'), 'song cut the rope', 'preserves real subtitle containing cut');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song (Stay With Me)'), 'song stay with me', 'preserves paren subtitle containing with');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Single Life'), 'song single life', 'preserves real subtitle containing single');
 ok(
     Plugins::OmniFlow::Plugin::_buildSongVersionKey('David Bowie', 'Heroes (Remastered 2017)')
     eq Plugins::OmniFlow::Plugin::_buildSongVersionKey('David Bowie', 'Heroes - Live'),
@@ -276,14 +289,15 @@ my $dedupe_state = {
         maxDurationSec        => 0,
         fallbackBehavior      => 'stop_strict',
     },
-    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
 };
 my @dedupe_cands = map { { track => $_, lmsPath => $_->url, url => $_->url } } ($t_ver_dup, $t_ver_pldup, $t_ver_keep);
 Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($dedupe_state, $t_ver_seed, \@dedupe_cands, 'MusicIP');
 is(scalar(@{$dedupe_cb_urls || []}), 1, 'dedupeSongVersions keeps only non-duplicate song');
 is($dedupe_cb_urls->[0], $t_ver_keep->url, 'dedupeSongVersions accepts unique song version');
-is($dedupe_state->{skipStats}{repeatDays}, 1, 'dedupeSongVersions blocks version played within repeatDays');
-is($dedupe_state->{skipStats}{cooldown}, 1, 'dedupeSongVersions blocks version already in playlist/seeds');
+is($dedupe_state->{skipStats}{songVersion}, 2, 'dedupeSongVersions tracks both recent and playlist version skips under songVersion');
+is($dedupe_state->{skipStats}{repeatDays}, 0, 'dedupeSongVersions does not inflate repeatDays counter');
+is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate cooldown counter');
 
 print "1..$tests\n";
 exit($failures ? 1 : 0);

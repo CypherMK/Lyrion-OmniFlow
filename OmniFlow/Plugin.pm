@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.1.4';
+our $VERSION = '1.1.5';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -63,7 +63,6 @@ sub initPlugin {
         unratedRatioCount    => 1,
         unratedRatioInterval => 10,
         trackRepeatDays       => 7,
-        dedupeSongVersions    => 0,
         excludedGenres        => '',
         excludedArtists       => '',
         excludedPathPatterns  => '',
@@ -107,7 +106,7 @@ sub initPlugin {
 
     $class->SUPER::initPlugin(@_);
 
-    _applyLogLevel();
+    _applyLogLevel(1);
 
     if (Slim::Utils::PluginManager->isEnabled('Slim::Plugin::DontStopTheMusic::Plugin')) {
         require Slim::Plugin::DontStopTheMusic::Plugin;
@@ -133,17 +132,43 @@ sub onSettingsSaved {
     _refreshTasteCacheForAllProfiles();
 }
 
+my $lastConfiguredDebugLevel;
+
 sub _applyLogLevel {
-    my $level = $prefs->get('debugLogging') ? 'DEBUG' : 'INFO';
-    eval {
-        if (Slim::Utils::Log->can('setLogLevelForCategory')) {
-            Slim::Utils::Log->setLogLevelForCategory('plugin.omniflow', $level);
-        }
-        my $logger = Slim::Utils::Log::logger('plugin.omniflow') || $log;
-        if ($logger && $logger->can('level')) {
-            $logger->level($level);
-        }
-    };
+    my ($isInit) = @_;
+    my $wantDebug = $prefs->get('debugLogging') ? 1 : 0;
+
+    if ($wantDebug) {
+        $lastConfiguredDebugLevel = 'DEBUG';
+        eval {
+            if (Slim::Utils::Log->can('setLogLevelForCategory')) {
+                Slim::Utils::Log->setLogLevelForCategory('plugin.omniflow', 'DEBUG');
+            }
+            my $logger = Slim::Utils::Log::logger('plugin.omniflow') || $log;
+            if ($logger && $logger->can('level')) {
+                $logger->level('DEBUG');
+            }
+        };
+        return;
+    }
+
+    # Only force INFO when debugLogging explicitly transitions from 1 -> 0;
+    # on init or unchanged saves, preserve CLI/UI --debug plugin.omniflow overrides.
+    if (!$isInit && defined $lastConfiguredDebugLevel && $lastConfiguredDebugLevel eq 'DEBUG') {
+        $lastConfiguredDebugLevel = 'INFO';
+        eval {
+            if (Slim::Utils::Log->can('setLogLevelForCategory')) {
+                Slim::Utils::Log->setLogLevelForCategory('plugin.omniflow', 'INFO');
+            }
+            my $logger = Slim::Utils::Log::logger('plugin.omniflow') || $log;
+            if ($logger && $logger->can('level')) {
+                $logger->level('INFO');
+            }
+        };
+    }
+    elsif (!defined $lastConfiguredDebugLevel) {
+        $lastConfiguredDebugLevel = 'INFO';
+    }
 }
 
 # Wrap async callbacks so unexpected exceptions cannot strand DSTM's active flag
@@ -192,7 +217,7 @@ sub _buildLegacyProfile {
         unratedRatioCount    => defined $prefs->get('unratedRatioCount') ? $prefs->get('unratedRatioCount') : 1,
         unratedRatioInterval => $prefs->get('unratedRatioInterval') || 10,
         trackRepeatDays      => $prefs->get('trackRepeatDays') || 0,
-        dedupeSongVersions   => $prefs->get('dedupeSongVersions') ? 1 : 0,
+        dedupeSongVersions   => 0,
         excludedGenres       => $prefs->get('excludedGenres') || '',
         excludedArtists      => $prefs->get('excludedArtists') || '',
         excludedPathPatterns => $prefs->get('excludedPathPatterns') || '',
@@ -567,6 +592,7 @@ sub dontStopTheMusic {
                 excluded      => 0,
                 duration      => 0,
                 repeatDays    => 0,
+                songVersion   => 0,
                 unrated       => 0,
                 unratedNoSlot => 0,
                 ratingLow     => 0,
@@ -1459,8 +1485,8 @@ sub _evaluateCandidateTracks {
 
     my $recentSongKeys;
     if ($dedupeSongs && $repeatDays > 0) {
-        $state->{recentSongKeys} ||= _batchFetchRecentSongKeys($repeatDays);
-        $recentSongKeys = $state->{recentSongKeys};
+        $state->{recentSongKeys}{$repeatDays} ||= _batchFetchRecentSongKeys($repeatDays);
+        $recentSongKeys = $state->{recentSongKeys}{$repeatDays};
     }
 
     $candidatesRef ||= [];
@@ -1556,7 +1582,7 @@ sub _evaluateCandidateTracks {
                 if ($sk && defined $recentSongKeys->{$sk}) {
                     my $ageSeconds = time() - $recentSongKeys->{$sk};
                     if ($ageSeconds < ($repeatDays * 86400)) {
-                        $st->{repeatDays}++;
+                        $st->{songVersion}++;
                         $log->debug(sprintf(
                             'Skip (another version played %.1f days ago < %d days): %s',
                             ($ageSeconds / 86400),
@@ -1644,8 +1670,8 @@ sub _evaluateCandidateTracks {
     for my $track (@eligibleUnrated) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
         last if $state->{unratedSlots} <= 0;
-        if (_violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-            $st->{cooldown}++;
+        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+            $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
             next;
         }
 
@@ -1672,8 +1698,8 @@ sub _evaluateCandidateTracks {
     # 2. Fill remaining slots with rated >= minRating tracks (safe fallback if no unrated found)
     for my $track (@eligibleRated) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
-        if (_violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-            $st->{cooldown}++;
+        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+            $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
             next;
         }
 
@@ -1707,20 +1733,24 @@ sub _normalizeArtistKey {
     return $s;
 }
 
-my $SONG_VERSION_KEYWORD_RE = qr/\b(?:remaster(?:ed)?|re-?master(?:ed)?|live|acoustic|unplugged|demo|remix(?:ed)?|mix|edit|version|ver\.?|radio|single|album|extended|original|club|dub|vip|instrumental|karaoke|mono|stereo|bonus|deluxe|expanded|anniversary|special|explicit|clean|reissue|re-?recorded|sessions?|bbc|alt\.?|alternate|take|feat\.?|ft\.?|featuring|with|stripped|orchestral|symphonic|studio|lp|ep|ost|soundtrack|vocal|a\s*cappella|acappella|rework|remake|redo|redux|cut|excerpt)\b/i;
-my $SONG_VERSION_YEAR_RE    = qr/^(?:19|20)\d{2}(?:\s+edition)?$/i;
-my $SONG_PART_MARKER_RE     = qr/^(?:part|pt\.?)\s+(?:\d+|[ivx]+)$/i;
+my $HAVE_NFD = eval { require Unicode::Normalize; 1 } ? 1 : 0;
+my $SONG_PART_MARKER_RE = qr/^(?:part|pt\.?)\s+(?:\d+|[ivx]+)$/i;
+
+my $SONG_VERSION_QUALIFIER = qr/(?:the|a|an|(?:19|20)\d{2}|\d+(?:st|nd|rd|th)|super|special|limited|collector'?s|extended|expanded|deluxe|anniversary|original|album|single|radio|club|dub|vip|official|full|short|long|clean|explicit|uncensored|instrumental|acoustic|unplugged|live|studio|demo|alternate|alt\.?|early|rough|re-?recorded|new|classic|mono|stereo|remaster(?:ed)?|re-?master(?:ed)?|remix(?:ed)?|rework(?:ed)?|remake|redo|redux|stripped|orchestral|symphonic|vocal|a\s+cappella|acappella|bonus|hidden|uk|us|eu|jp|international|japanese|american|british|european|digital|vinyl|cd|lp|ep|7"?|12"?|bbc|peel|mtv|npr|tiny\s+desk|kexp)/i;
+
+my $SONG_VERSION_CORE = qr/(?:remaster(?:ed)?|re-?master(?:ed)?|remix(?:ed)?|mix|edit|version|ver\.?|cut|demo|take|alt\.?|alternate|live|acoustic|unplugged|instrumental|karaoke|mono|stereo|re-?recorded|rework(?:ed)?|remake|redo|redux|stripped|vocal|a\s+cappella|acappella|bonus\s+track|bonus|hidden\s+track|sessions?|edition|reissue|explicit|clean|ost|soundtrack)/i;
+
+my $SONG_VERSION_TAIL_RE = qr/(?:^(?:$SONG_VERSION_QUALIFIER\s+)*$SONG_VERSION_CORE(?:\s+(?:(?:19|20)\d{2}|\d+|edition|reissue|version|ver\.?|mix|edit|remaster(?:ed)?|re-?master(?:ed)?|mono|stereo|deluxe|expanded|anniversary|bonus|track))*$|^(?:(?:recorded|performed)\s+)?(?:live|acoustic|unplugged|demo|session|sessions|re-?recorded)\s+(?:at|in|from|on|@)\s+.+$|^(?:19|20)\d{2}(?:\s+(?:edition|reissue|version|mix|master|remaster(?:ed)?|re-?master(?:ed)?))?$|^(?:feat\.?|ft\.?|featuring)\s+.+$|^(?:.+\s+)?(?:remix(?:ed)?|rework(?:ed)?|remaster(?:ed)?|re-?master(?:ed)?)(?:\s+(?:19|20)\d{2})?$)/i;
 
 sub _normalizeSongTitle {
     my ($title) = @_;
     return '' unless defined $title && length $title;
 
     my $s = lc($title);
-    eval {
-        require Unicode::Normalize;
+    if ($HAVE_NFD) {
         $s = Unicode::Normalize::NFD($s);
         $s =~ s/\pM//g;
-    };
+    }
     $s =~ s/^\s+|\s+$//g;
     $s =~ s/\s+/ /g;
     return '' unless length $s;
@@ -1740,7 +1770,7 @@ sub _normalizeSongTitle {
             if (
                 length($base)
                 && $inner !~ $SONG_PART_MARKER_RE
-                && ($inner =~ $SONG_VERSION_KEYWORD_RE || $inner =~ $SONG_VERSION_YEAR_RE)
+                && $inner =~ $SONG_VERSION_TAIL_RE
             ) {
                 $s = $base;
                 next;
@@ -1754,7 +1784,7 @@ sub _normalizeSongTitle {
             if (
                 length($base)
                 && $tail !~ $SONG_PART_MARKER_RE
-                && ($tail =~ $SONG_VERSION_KEYWORD_RE || $tail =~ $SONG_VERSION_YEAR_RE)
+                && $tail =~ $SONG_VERSION_TAIL_RE
             ) {
                 $s = $base;
                 next;
@@ -1798,6 +1828,29 @@ sub _batchFetchRecentSongKeys {
     return \%recent unless $dbh;
 
     my $cutoff = time() - ($repeatDays * 86400);
+
+    # Fast single-query join avoiding N+1 objectForUrl calls on large histories
+    my $joinedOk = eval {
+        my $rows = $dbh->selectall_arrayref(
+            'SELECT t.title, c.name, tp.lastPlayed FROM tracks_persistent tp JOIN tracks t ON t.url = tp.url LEFT JOIN contributors c ON c.id = t.primary_artist WHERE tp.lastPlayed >= ?',
+            undef,
+            $cutoff
+        );
+        return 0 unless $rows && ref $rows eq 'ARRAY';
+        for my $row (@$rows) {
+            next unless $row && defined $row->[0] && defined $row->[2] && $row->[2] > 0;
+            my ($title, $artist, $lp) = ($row->[0], defined $row->[1] ? $row->[1] : '', $row->[2]);
+            my $sk = _buildSongVersionKey($artist, $title);
+            next unless $sk;
+            if (!defined $recent{$sk} || $lp > $recent{$sk}) {
+                $recent{$sk} = $lp;
+            }
+        }
+        return 1;
+    };
+    return \%recent if $joinedOk;
+
+    # Fallback for older/custom schemas where the join fails
     eval {
         my $rows = $dbh->selectall_arrayref(
             'SELECT url, lastPlayed FROM tracks_persistent WHERE lastPlayed >= ?',
@@ -2314,7 +2367,7 @@ sub _violatesCooldown {
         my $candSongKey = _buildSongVersionKey($track->artistName || '', $title);
         if ($candSongKey && $snap->{songKeys} && $snap->{songKeys}->{$candSongKey}) {
             $log->debug("Skip (duplicate song version in playlist): $title");
-            return 1;
+            return 2;
         }
     }
 
@@ -2413,8 +2466,8 @@ sub _finalizeSelectionImpl {
             last if scalar @{$state->{selected}} >= $state->{wanted};
             my $track = $cand->{track};
             next if $alreadySelected{$track->url};
-            if (_violatesCooldown($client, $track, $state->{selected}, $profile, $fbCooldownSnap)) {
-                $st->{cooldown}++;
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $fbCooldownSnap)) {
+                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
                 next;
             }
             $log->info(sprintf(
@@ -2465,8 +2518,8 @@ sub _finalizeSelectionImpl {
 
         my $recentSongKeys;
         if ($dedupeSongs && $repeatDays > 0) {
-            $state->{recentSongKeys} ||= _batchFetchRecentSongKeys($repeatDays);
-            $recentSongKeys = $state->{recentSongKeys};
+            $state->{recentSongKeys}{$repeatDays} ||= _batchFetchRecentSongKeys($repeatDays);
+            $recentSongKeys = $state->{recentSongKeys}{$repeatDays};
         }
 
         my $lvUrls = _getLibraryViewTrackUrls($libraryId, 200);
@@ -2509,7 +2562,7 @@ sub _finalizeSelectionImpl {
                 if ($dedupeSongs && $recentSongKeys) {
                     my $sk = _buildSongVersionKey($track->artistName || '', $track->title || '');
                     if ($sk && defined $recentSongKeys->{$sk} && (time() - $recentSongKeys->{$sk}) < ($repeatDays * 86400)) {
-                        $st->{repeatDays}++;
+                        $st->{songVersion}++;
                         next;
                     }
                 }
@@ -2552,8 +2605,8 @@ sub _finalizeSelectionImpl {
         for my $track (@lvRated) {
             last if scalar @{$state->{selected}} >= $state->{wanted};
             next if $alreadySelected{$track->url};
-            if (_violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap)) {
-                $st->{cooldown}++;
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap)) {
+                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
                 next;
             }
             $log->info(sprintf(
@@ -2571,8 +2624,8 @@ sub _finalizeSelectionImpl {
             for my $track (@lvUnrated) {
                 last if scalar @{$state->{selected}} >= $state->{wanted};
                 next if $alreadySelected{$track->url};
-                if (_violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap)) {
-                    $st->{cooldown}++;
+                if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap)) {
+                    $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
                     next;
                 }
                 $log->info(sprintf(
@@ -2601,7 +2654,7 @@ sub _finalizeSelectionImpl {
 
     if (!scalar @{$state->{selected}}) {
         $log->warn(sprintf(
-            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, repeatDays=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, cooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
+            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, repeatDays=%d, songVersion=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, cooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
             $state->{wanted},
             $state->{attempt},
             ($profile->{name} || $profile->{id} || 'default'),
@@ -2617,6 +2670,7 @@ sub _finalizeSelectionImpl {
             $st->{excluded},
             $st->{duration},
             $st->{repeatDays},
+            ($st->{songVersion} || 0),
             $st->{unrated},
             $st->{unratedNoSlot},
             $st->{ratingLow},
@@ -2641,9 +2695,10 @@ sub _finalizeSelectionImpl {
     for my $track (@{$state->{selected}}) {
         push @urls, $track->url;
         push @{$clientHistory{$cid}}, {
-            url    => $track->url,
-            artist => lc($track->artistName || ''),
-            album  => lc($track->albumname  || ''),
+            url     => $track->url,
+            artist  => lc($track->artistName || ''),
+            album   => lc($track->albumname  || ''),
+            songKey => _buildSongVersionKey($track->artistName || '', $track->can('title') ? ($track->title || '') : ''),
         };
     }
 

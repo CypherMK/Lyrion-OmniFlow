@@ -652,7 +652,7 @@
         var node = el.parentNode;
         var row = null;
         while (node && node.id !== 'ofProfileForm') {
-          if (node.className && /settingSection/.test(node.className)) {
+          if (node.className && /\bsettingSection\b/.test(node.className)) {
             row = node;
             break;
           }
@@ -663,8 +663,8 @@
         }
       });
       rows.forEach(function (row) {
-        var cls = String(row.className || '').replace(/s*of-row-disabled/g, '');
-        row.className = isDisabled ? (cls + ' of-row-disabled').replace(/^s+/, '') : cls;
+        var cls = String(row.className || '').replace(/\s*\bof-row-disabled\b/g, '');
+        row.className = isDisabled ? (cls + ' of-row-disabled').replace(/^\s+/, '') : cls;
       });
     }
 

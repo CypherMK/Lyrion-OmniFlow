@@ -39,4 +39,4 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 
 ## Automated Releases (GitHub Actions)
 
-Pushing a version tag (e.g. `git tag v1.1.4 && git push origin v1.1.4`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.1.4.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
+Pushing a version tag (e.g. `git tag v1.1.5 && git push origin v1.1.5`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.1.5.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
