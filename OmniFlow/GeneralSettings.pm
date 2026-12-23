@@ -30,6 +30,8 @@ sub prefs {
             lmsPathPrefix
             debugLogging
             tasteCacheHours
+            popularityCacheDays
+            yearCacheDays
             listenbrainzUsername
             lastfmUsername
             lastfmApiKey

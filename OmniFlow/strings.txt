@@ -830,6 +830,334 @@ PLUGIN_OMNIFLOW_LFM_API_KEY_DESC
 	ES	Clave API de tu cuenta Last.fm (obligatoria para Last.fm).
 	IT	Chiave API del tuo account Last.fm (richiesta per Last.fm).
 
+PLUGIN_OMNIFLOW_SEC_POPULARITY
+	EN	Global Hits Filter (Deezer / ListenBrainz / Last.fm)
+	NL	Hit-filter (Deezer / ListenBrainz / Last.fm)
+	DE	Hit-Filter (Deezer / ListenBrainz / Last.fm)
+	FR	Filtre de hits (Deezer / ListenBrainz / Last.fm)
+	ES	Filtro de éxitos (Deezer / ListenBrainz / Last.fm)
+	IT	Filtro hit (Deezer / ListenBrainz / Last.fm)
+
+PLUGIN_OMNIFLOW_POPULARITY_MODE
+	EN	Hit-filter mode
+	NL	Hit-filtermodus
+	DE	Hit-Filter-Modus
+	FR	Mode filtre de hits
+	ES	Modo filtro de éxitos
+	IT	Modalità filtro hit
+
+PLUGIN_OMNIFLOW_POPULARITY_MODE_DESC
+	EN	Play generally well-known hits even when you have few or no local ratings. Works independently of your personal taste profile.
+	NL	Draai algemeen bekende hits, ook als je weinig of geen eigen ratings hebt. Werkt los van je persoonlijke smaakprofiel.
+	DE	Spiele allgemein bekannte Hits, auch mit wenigen oder keinen eigenen Bewertungen.
+	FR	Diffusez des titres connus même avec peu ou pas de notes locales.
+	ES	Reproduce éxitos conocidos aunque tengas pocas o ninguna puntuación local.
+	IT	Riproduci hit molto conosciute anche con pochi o nessun voto locale.
+
+PLUGIN_OMNIFLOW_POPULARITY_MODE_OFF
+	EN	Off (all tracks eligible)
+	NL	Uit (alle nummers toegestaan)
+	DE	Aus (alle Titel erlaubt)
+	FR	Désactivé (toutes les pistes)
+	ES	Desactivado (todas las pistas)
+	IT	Disattivato (tutti i brani)
+
+PLUGIN_OMNIFLOW_POPULARITY_MODE_PREFER
+	EN	Prefer hits (boost popular tracks)
+	NL	Voorkeur voor hits (boost bekende nummers)
+	DE	Hits bevorzugen (bekannte Titel nach oben)
+	FR	Privilégier les hits
+	ES	Preferir éxitos
+	IT	Preferisci hit
+
+PLUGIN_OMNIFLOW_POPULARITY_MODE_ONLY
+	EN	Hits only (filter obscure tracks)
+	NL	Alleen hits (filter onbekende nummers)
+	DE	Nur Hits (unbekannte Titel filtern)
+	FR	Hits uniquement
+	ES	Solo éxitos
+	IT	Solo hit
+
+PLUGIN_OMNIFLOW_POPULARITY_STRICTNESS
+	EN	Hit strictness
+	NL	Hit-strengheid
+	DE	Hit-Strenge
+	FR	Exigence hits
+	ES	Exigencia de éxitos
+	IT	Severità hit
+
+PLUGIN_OMNIFLOW_POPULARITY_STRICTNESS_DESC
+	EN	Minimum global popularity threshold (0-100) required in Hits only mode: Relaxed=35, Normal=60, Strict=80.
+	NL	Minimale score (0-100) voor Alleen hits: Soepel=35, Normaal=60, Streng=80.
+	DE	Minimale Popularitätsschwelle (0-100) für Nur Hits: Locker=35, Normal=60, Streng=80.
+	FR	Seuil minimal (0-100) en mode Hits uniquement : Souple=35, Normal=60, Strict=80.
+	ES	Umbral mínimo (0-100) en modo Solo éxitos: Relajado=35, Normal=60, Estricto=80.
+	IT	Soglia minima (0-100) in Solo hit: Ampio=35, Normale=60, Rigido=80.
+
+PLUGIN_OMNIFLOW_POPULARITY_STRICT_RELAXED
+	EN	Relaxed (score >= 35)
+	NL	Soepel (score >= 35)
+	DE	Locker (Wert >= 35)
+	FR	Souple (score >= 35)
+	ES	Relajado (puntuación >= 35)
+	IT	Ampio (punteggio >= 35)
+
+PLUGIN_OMNIFLOW_POPULARITY_STRICT_NORMAL
+	EN	Normal (score >= 60)
+	NL	Normaal (score >= 60)
+	DE	Normal (Wert >= 60)
+	FR	Normal (score >= 60)
+	ES	Normal (puntuación >= 60)
+	IT	Normale (punteggio >= 60)
+
+PLUGIN_OMNIFLOW_POPULARITY_STRICT_STRICT
+	EN	Strict (score >= 80)
+	NL	Streng (score >= 80)
+	DE	Streng (Wert >= 80)
+	FR	Strict (score >= 80)
+	ES	Estricto (puntuación >= 80)
+	IT	Rigido (punteggio >= 80)
+
+PLUGIN_OMNIFLOW_POPULARITY_SOURCE
+	EN	Popularity source
+	NL	Bron voor bekendheid
+	DE	Popularitätsquelle
+	FR	Source de popularité
+	ES	Fuente de popularidad
+	IT	Fonte popolarità
+
+PLUGIN_OMNIFLOW_POPULARITY_SOURCE_DESC
+	EN	Auto combines free keyless Deezer popularity rank + ListenBrainz global stats (and Last.fm top tracks when an API key is set), keeping the highest score.
+	NL	Auto combineert gratis Deezer populariteit + ListenBrainz globale stats zonder API-key (plus Last.fm als er een API-key is) en kiest de hoogste score.
+	DE	Auto kombiniert kostenloses Deezer-Ranking + ListenBrainz Global-Stats ohne API-Key (plus Last.fm mit API-Key) und nimmt den höchsten Wert.
+	FR	Auto combine Deezer + ListenBrainz gratuitement sans clé API (plus Last.fm si une clé est définie) et garde le meilleur score.
+	ES	Auto combina Deezer + ListenBrainz gratis sin clave API (y Last.fm si hay clave) y usa la puntuación más alta.
+	IT	Auto combina Deezer + ListenBrainz gratis senza chiave API (e Last.fm se la chiave è impostata) scegliendo il punteggio più alto.
+
+PLUGIN_OMNIFLOW_POPULARITY_SOURCE_AUTO
+	EN	Auto (Deezer + ListenBrainz + Last.fm)
+	NL	Auto (Deezer + ListenBrainz + Last.fm)
+	DE	Auto (Deezer + ListenBrainz + Last.fm)
+	FR	Auto (Deezer + ListenBrainz + Last.fm)
+	ES	Auto (Deezer + ListenBrainz + Last.fm)
+	IT	Auto (Deezer + ListenBrainz + Last.fm)
+
+PLUGIN_OMNIFLOW_POPULARITY_SOURCE_DEEZER
+	EN	Deezer popularity rank (free, no key)
+	NL	Deezer populariteitsscore (gratis, geen key)
+	DE	Deezer-Popularitätsrang (kostenlos, ohne Key)
+	FR	Classement Deezer (gratuit, sans clé)
+	ES	Popularidad de Deezer (gratis, sin clave)
+	IT	Popolarità Deezer (gratis, senza chiave)
+
+PLUGIN_OMNIFLOW_POPULARITY_SOURCE_LFM
+	EN	Last.fm top tracks
+	NL	Last.fm topnummers
+	DE	Last.fm Top-Titel
+	FR	Top titres Last.fm
+	ES	Top pistas Last.fm
+	IT	Top brani Last.fm
+
+PLUGIN_OMNIFLOW_POPULARITY_SOURCE_LB
+	EN	ListenBrainz global stats
+	NL	ListenBrainz globale stats
+	DE	ListenBrainz Global-Stats
+	FR	Stats mondiales ListenBrainz
+	ES	Estadísticas globales ListenBrainz
+	IT	Statistiche globali ListenBrainz
+
+PLUGIN_OMNIFLOW_POPULARITY_SOURCE_BOTH
+	EN	Both (Last.fm + ListenBrainz)
+	NL	Beide (Last.fm + ListenBrainz)
+	DE	Beide (Last.fm + ListenBrainz)
+	FR	Les deux (Last.fm + ListenBrainz)
+	ES	Ambas (Last.fm + ListenBrainz)
+	IT	Entrambe (Last.fm + ListenBrainz)
+
+PLUGIN_OMNIFLOW_POPULARITY_MISSING_LFM_KEY
+	EN	Last.fm API key is empty. Add a key in General Settings or select Deezer / ListenBrainz / Auto.
+	NL	Last.fm API-key is leeg. Vul een key in bij Algemene instellingen of kies Deezer / ListenBrainz / Auto.
+	DE	Last.fm-API-Key ist leer. Bitte in den Allgemeinen Einstellungen ergänzen oder Deezer / ListenBrainz / Auto wählen.
+	FR	Clé API Last.fm vide. Ajoutez-la dans les Paramètres généraux ou choisissez Deezer / ListenBrainz / Auto.
+	ES	Clave API de Last.fm vacía. Añádela en Ajustes generales o elige Deezer / ListenBrainz / Auto.
+	IT	Chiave API Last.fm vuota. Aggiungila in Impostazioni generali o scegli Deezer / ListenBrainz / Auto.
+
+PLUGIN_OMNIFLOW_POPULARITY_CACHE_DAYS
+	EN	Popularity cache (days)
+	NL	Hit-filter cache (dagen)
+	DE	Hit-Filter-Cache (Tage)
+	FR	Cache popularité (jours)
+	ES	Caché popularidad (días)
+	IT	Cache popolarità (giorni)
+
+PLUGIN_OMNIFLOW_POPULARITY_CACHE_DAYS_DESC
+	EN	How many days global popularity data stays cached in LMS (default 30 days, 1-180).
+	NL	Aantal dagen dat hit-filtergegevens in de LMS-cache blijven (standaard 30 dagen, 1-180).
+	DE	Anzahl Tage im LMS-Cache für globale Hit-Daten (Standard 30, 1-180).
+	FR	Nombre de jours de mise en cache des classements mondiaux dans LMS (défaut 30, 1-180).
+	ES	Días que los datos globales de popularidad permanecen en caché en LMS (por defecto 30, 1-180).
+	IT	Giorni di permanenza in cache dei dati globali di popolarità in LMS (predefinito 30, 1-180).
+
+PLUGIN_OMNIFLOW_SEC_YEAR
+	EN	Year & Decade Filter
+	NL	Jaar- & decenniafilter
+	DE	Jahr- & Jahrzehntfilter
+	FR	Filtre année et décennie
+	ES	Filtro de año y década
+	IT	Filtro anno e decennio
+
+PLUGIN_OMNIFLOW_DECADE_PRESETS
+	EN	Quick decade preset
+	NL	Snelle decenniumkeuze
+	DE	Jahrzehnt-Schnellwahl
+	FR	Décennie rapide
+	ES	Década rápida
+	IT	Decennio rapido
+
+PLUGIN_OMNIFLOW_DECADE_PRESETS_DESC
+	EN	Click a decade to fill From year and To year automatically, or Clear to disable the year filter.
+	NL	Klik op een decennium om Van jaar en Tot jaar automatisch in te vullen, of Wis om het jaarfilter uit te zetten.
+	DE	Klicke auf ein Jahrzehnt, um Von/Bis automatisch zu füllen, oder Leeren zum Deaktivieren.
+	FR	Cliquez sur une décennie pour remplir automatiquement les années, ou Effacer pour désactiver.
+	ES	Pulsa una década para rellenar el rango automáticamente, o Limpiar para desactivar.
+	IT	Clicca un decennio per compilare automaticamente gli anni, o Cancella per disattivare.
+
+PLUGIN_OMNIFLOW_YEAR_CLEAR
+	EN	Clear
+	NL	Wis
+	DE	Leeren
+	FR	Effacer
+	ES	Limpiar
+	IT	Cancella
+
+PLUGIN_OMNIFLOW_MIN_YEAR
+	EN	From year
+	NL	Van jaar
+	DE	Von Jahr
+	FR	De l'année
+	ES	Desde año
+	IT	Dall'anno
+
+PLUGIN_OMNIFLOW_MIN_YEAR_DESC
+	EN	Earliest release year to allow (0 = no minimum, e.g. 1980). Uses the local LMS year tag.
+	NL	Vroegst toegestane jaar (0 = geen ondergrens, bijv. 1980). Gebruikt het lokale LMS-jaartal.
+	DE	Frühestes erlaubtes Erscheinungsjahr (0 = kein Minimum, z. B. 1980).
+	FR	Année minimale autorisée (0 = aucun minimum, ex. 1980).
+	ES	Año mínimo permitido (0 = sin mínimo, ej. 1980).
+	IT	Anno minimo consentito (0 = nessun minimo, es. 1980).
+
+PLUGIN_OMNIFLOW_MAX_YEAR
+	EN	To year
+	NL	Tot jaar
+	DE	Bis Jahr
+	FR	À l'année
+	ES	Hasta año
+	IT	All'anno
+
+PLUGIN_OMNIFLOW_MAX_YEAR_DESC
+	EN	Latest release year to allow (0 = no maximum, e.g. 1989). Uses the local LMS year tag.
+	NL	Laatst toegestane jaar (0 = geen bovengrens, bijv. 1989). Gebruikt het lokale LMS-jaartal.
+	DE	Spätestes erlaubtes Erscheinungsjahr (0 = kein Maximum, z. B. 1989).
+	FR	Année maximale autorisée (0 = aucun maximum, ex. 1989).
+	ES	Año máximo permitido (0 = sin máximo, ej. 1989).
+	IT	Anno massimo consentito (0 = nessun massimo, es. 1989).
+
+PLUGIN_OMNIFLOW_UNKNOWN_YEAR_MODE
+	EN	Tracks without a year
+	NL	Nummers zonder jaartal
+	DE	Titel ohne Jahreszahl
+	FR	Titres sans année
+	ES	Pistas sin año
+	IT	Brani senza anno
+
+PLUGIN_OMNIFLOW_UNKNOWN_YEAR_MODE_DESC
+	EN	Choose whether tracks with a missing or 0 year tag are kept or excluded when a year range is active.
+	NL	Kies of nummers zonder jaartal behouden of uitgesloten worden wanneer een jaarperiode actief is.
+	DE	Legt fest, ob Titel ohne Jahreszahl bei aktivem Zeitraum erlaubt oder ausgeschlossen werden.
+	FR	Choisissez si les titres sans année sont conservés ou exclus lorsqu'une période est active.
+	ES	Elige si las pistas sin año se conservan o excluyen cuando hay un rango activo.
+	IT	Scegli se i brani senza anno vengono mantenuti o esclusi con un intervallo attivo.
+
+PLUGIN_OMNIFLOW_UNKNOWN_YEAR_ALLOW
+	EN	Allow (keep tracks without year)
+	NL	Toestaan (behoud nummers zonder jaartal)
+	DE	Erlauben (Titel ohne Jahr behalten)
+	FR	Autoriser (conserver sans année)
+	ES	Permitir (mantener sin año)
+	IT	Consenti (mantieni senza anno)
+
+PLUGIN_OMNIFLOW_UNKNOWN_YEAR_EXCLUDE
+	EN	Exclude (require a known year)
+	NL	Uitsluiten (jaartal verplicht)
+	DE	Ausschließen (Jahr erforderlich)
+	FR	Exclure (année requise)
+	ES	Excluir (año requerido)
+	IT	Escludi (anno richiesto)
+
+PLUGIN_OMNIFLOW_YEAR_SOURCE
+	EN	Year source
+	NL	Jaarbron
+	DE	Jahresquelle
+	FR	Source de l'année
+	ES	Fuente del año
+	IT	Fonte anno
+
+PLUGIN_OMNIFLOW_YEAR_SOURCE_DESC
+	EN	Choose local LMS tags only, local tags with MusicBrainz fallback when missing (recommended), or MusicBrainz original first-release year first. MusicBrainz needs no API key and runs gently in the background (1 req / 3.5s with backoff).
+	NL	Kies alleen lokale LMS-tags, lokale tags met MusicBrainz bij ontbrekende tag (aanbevolen), of MusicBrainz origineel jaar eerst. MusicBrainz heeft geen API-key nodig en loopt rustig op de achtergrond (1 verzoek / 3,5s met backoff).
+	DE	Wähle nur lokale Tags, lokale Tags mit MusicBrainz bei leerem Tag (empfohlen) oder MusicBrainz-Originaljahr zuerst. Kein API-Key nötig, 1 Anfrage / 3,5s im Hintergrund mit Backoff.
+	FR	Choisissez tags locaux uniquement, tags locaux avec MusicBrainz si absent (recommandé), ou année originale MusicBrainz d'abord (sans clé API, 1 req / 3,5s en arrière-plan avec backoff).
+	ES	Elige solo etiquetas locales, etiquetas locales con MusicBrainz si falta (recomendado), o año original de MusicBrainz primero (sin clave API, 1 pet. / 3,5s en segundo plano con backoff).
+	IT	Scegli solo tag locali, tag locali con MusicBrainz se mancante (consigliato), oppure anno originale MusicBrainz (senza chiave API, 1 ric. / 3,5s in background con backoff).
+
+PLUGIN_OMNIFLOW_YEAR_SOURCE_TAG
+	EN	Local LMS tag only (offline)
+	NL	Alleen lokale LMS-tag (offline)
+	DE	Nur lokaler LMS-Tag (offline)
+	FR	Tag LMS local uniquement (hors ligne)
+	ES	Solo etiqueta local LMS (sin conexión)
+	IT	Solo tag locale LMS (offline)
+
+PLUGIN_OMNIFLOW_YEAR_SOURCE_TAG_THEN_MB
+	EN	Local tag, MusicBrainz if missing
+	NL	Lokale tag, MusicBrainz bij geen tag
+	DE	Lokaler Tag, MusicBrainz falls leer
+	FR	Tag local, MusicBrainz si absent
+	ES	Etiqueta local, MusicBrainz si falta
+	IT	Tag locale, MusicBrainz se mancante
+
+PLUGIN_OMNIFLOW_YEAR_SOURCE_MB_FIRST
+	EN	MusicBrainz original year (tag fallback)
+	NL	MusicBrainz origineel jaar (tag terugval)
+	DE	MusicBrainz Originaljahr (Tag Fallback)
+	FR	MusicBrainz année d'origine (tag secours)
+	ES	MusicBrainz año original (tag respaldo)
+	IT	MusicBrainz anno originale (tag fallback)
+
+PLUGIN_OMNIFLOW_YEAR_SOURCE_MB_FIRST_WARN
+	EN	Very slow: MusicBrainz frequently returns 503 rate-limits, so building the cache takes a long time and remasters/compilations may still slip in meanwhile. Local tags (or tag + MusicBrainz if missing) is much faster.
+	NL	Zeer traag: MusicBrainz geeft vaak 503-limieten terug, waardoor het vullen van de cache lang duurt en remasters/compilaties tussentijds toch kunnen meedraaien. Lokale tags (of tag + MusicBrainz bij geen tag) is veel sneller.
+	DE	Sehr langsam: MusicBrainz liefert oft 503-Limits, sodass der Cache-Aufbau lange dauert und Remaster/Compilations bis dahin durchrutschen können. Lokale Tags (oder Tag + MusicBrainz falls leer) sind viel schneller.
+	FR	Très lent : MusicBrainz renvoie souvent des limites 503, le cache prend longtemps à se remplir et les remasters/compilations peuvent passer entre-temps. Les tags locaux (ou tag + MusicBrainz si absent) sont bien plus rapides.
+	ES	Muy lento: MusicBrainz devuelve límites 503 con frecuencia, llenar la caché tarda mucho y los remasters/recopilaciones pueden colarse mientras tanto. Las etiquetas locales (o etiqueta + MusicBrainz si falta) son mucho más rápidas.
+	IT	Molto lento: MusicBrainz restituisce spesso limiti 503, quindi la cache impiega molto tempo e remaster/compilation possono passare nel frattempo. I tag locali (o tag + MusicBrainz se mancante) sono molto più veloci.
+
+PLUGIN_OMNIFLOW_YEAR_CACHE_DAYS
+	EN	Year cache (days)
+	NL	Jaar-cache (dagen)
+	DE	Jahr-Cache (Tage)
+	FR	Cache des années (jours)
+	ES	Caché de años (días)
+	IT	Cache anni (giorni)
+
+PLUGIN_OMNIFLOW_YEAR_CACHE_DAYS_DESC
+	EN	How many days MusicBrainz release years stay cached locally in LMS (default 90 days, 1-365).
+	NL	Aantal dagen dat MusicBrainz-jaartallen lokaal in de cache blijven (standaard 90 dagen, 1-365).
+	DE	Anzahl Tage im lokalen LMS-Cache für MusicBrainz-Jahre (Standard 90, 1-365).
+	FR	Durée de cache locale des années MusicBrainz dans LMS (défaut 90 jours, 1-365).
+	ES	Días que los años de MusicBrainz permanecen en caché local (por defecto 90, 1-365).
+	IT	Giorni di cache locale degli anni MusicBrainz in LMS (predefinito 90, 1-365).
+
 PLUGIN_OMNIFLOW_LIBRARY_VIEW_MODE
 	EN	Library View mode
 	NL	Bibliotheekweergave

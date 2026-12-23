@@ -14,6 +14,8 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 - Track duration filter: 90s - 720s (`$track->secs`)
 - Cooldowns for artist (6), album (4), and track (20)
 - Optional taste profile weighting: disabled — fetches up to **500** ListenBrainz artists (normalized keys, multi-profile cache warmup, in-flight deduplication) and logs a concise `Taste summary` with hit counts and elapsed time per mix
+- **Global Hits Filter (Deezer / ListenBrainz / Last.fm)**: per-profile mode (`off`, `prefer`, or `only`) with `relaxed` / `normal` / `strict` thresholds and long local caching (default **30 days**). Combines free, keyless **Deezer** track popularity rank and **ListenBrainz** sitewide stats (plus optional Last.fm `artist.getTopTracks` when an API key is configured) so users with zero API keys and few local ratings can still play well-known hits without blocking DSTM (warms asynchronously and fails open while cache is cold)
+- **Year & Decade Filter**: per-profile `From year` / `To year` range with quick decade buttons (`60s`-`20s`), missing-year handling, and configurable **Year source** (local LMS tag only, local tag with **MusicBrainz** fallback when missing, or MusicBrainz original first-release year first — keyless, sequential 1 req / 3.5s background queue with 503/429 backoff, original release-group matching, 90-day local cache)
 - Fast candidate filtering: batches `tracks_persistent` `rating` and `lastPlayed` lookups into a single SQL query per response and builds the cooldown snapshot once per attempt
 - **Library Views (Virtual Libraries)**: restrict DSTM mixes to the entire library, the player's active Library View (`Slim::Music::VirtualLibraries->getLibraryIdForClient`), or a fixed Library View ID via SQL lookup on `library_track`
 - **Multiple Mix Profiles**: define multiple named profiles (default: Default Flow, Focus, Discovery); manage them from tabs at the top of the settings page with `+` to add and a quick Duplicate button. New profiles inherit global taste defaults and show an inline warning if required account details are missing
@@ -40,4 +42,4 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 
 ## Automated Releases (GitHub Actions)
 
-Pushing a version tag (e.g. `git tag v1.1.7 && git push origin v1.1.7`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.1.7.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
+Pushing a version tag (e.g. `git tag v1.2.0 && git push origin v1.2.0`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.2.0.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.

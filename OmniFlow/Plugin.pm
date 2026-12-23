@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.1.7';
+our $VERSION = '1.2.0';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -48,6 +48,27 @@ my %clientAddedCount;
 my @registeredProfileTokens;
 # Deduplicate concurrent background taste-cache refreshes
 my %tasteFetchInFlight;
+# Deduplicate concurrent background global popularity cache refreshes
+my %popularityFetchInFlight;
+my @deezerPopQueue;
+my %deezerPopInFlight;
+my $deezerPopTimerActive = 0;
+my $deezerPopRequestActive = 0;
+my $deezerPopBackoffUntil = 0;
+my $DEEZER_MIN_INTERVAL_SEC = 0.4;
+my $DEEZER_BACKOFF_SEC = 10;
+my @musicbrainzYearQueue;
+my %musicbrainzYearInFlight;
+my $musicbrainzTimerActive = 0;
+my $musicbrainzRequestActive = 0;
+my $musicbrainzBackoffSec = 0;
+my $musicbrainzBackoffUntil = 0;
+my $musicbrainzConsecutive503 = 0;
+my $MB_MIN_INTERVAL_SEC = 3.5;
+my $MB_MAX_BACKOFF_SEC = 60;
+my $MB_LONG_PAUSE_SEC = 300;
+my $MB_LONG_PAUSE_AFTER = 5;
+my $MB_MAX_RETRIES = 2;
 # Active & recent dry-run profile test jobs (reusable by future daily playlist maker)
 my %profileTestJobs;
 my $profileTestSeq = 0;
@@ -92,6 +113,8 @@ sub initPlugin {
         tasteSource          => 'off',
         tasteWeight          => 25,
         tasteCacheHours      => 24,
+        popularityCacheDays  => 30,
+        yearCacheDays        => 90,
         tasteRange           => 'year',
         listenbrainzUsername => '',
         lastfmUsername       => '',
@@ -99,7 +122,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]',
     });
 
     if (main::WEBUI) {
@@ -145,6 +168,7 @@ sub initPlugin {
     }
 
     _refreshTasteCacheForAllProfiles();
+    _refreshPopularityCacheForAllProfiles();
 }
 
 sub onSettingsSaved {
@@ -152,6 +176,7 @@ sub onSettingsSaved {
     _registerProfileHandlers();
     _reconcileClientProfiles();
     _refreshTasteCacheForAllProfiles();
+    _refreshPopularityCacheForAllProfiles();
 }
 
 my $lastConfiguredDebugLevel;
@@ -247,6 +272,10 @@ sub _buildLegacyProfile {
         excludeCompilations  => $prefs->get('excludeCompilations') ? 1 : 0,
         minDurationSec       => $prefs->get('minDurationSec') || 0,
         maxDurationSec       => $prefs->get('maxDurationSec') || 0,
+        minYear              => 0,
+        maxYear              => 0,
+        unknownYearMode      => 'allow',
+        yearSource           => 'tag_then_musicbrainz',
         mixSize              => $prefs->get('mixSize') || 50,
         tracksToAdd          => $prefs->get('tracksToAdd') || 2,
         style                => defined $prefs->get('style') ? $prefs->get('style') : 140,
@@ -262,6 +291,9 @@ sub _buildLegacyProfile {
         tasteSource          => $prefs->get('tasteSource') || 'off',
         tasteWeight          => $prefs->get('tasteWeight') || 0,
         tasteRange           => $prefs->get('tasteRange') || 'year',
+        popularityMode       => 'off',
+        popularityStrictness => 'normal',
+        popularitySource     => 'auto',
         libraryViewMode      => $prefs->get('libraryViewMode') || 'all',
         libraryViewId        => $prefs->get('libraryViewId') || '',
     };
@@ -276,16 +308,32 @@ sub _sanitizeProfile {
     $merged{name} = $id unless defined $merged{name} && length $merged{name};
     $merged{mixSource}  = ($merged{mixSource} && $merged{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
     $merged{rejectType} = _normalizeRejectType($merged{rejectType});
-    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown maxRetries tasteWeight)) {
+    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown maxRetries tasteWeight)) {
         my $v = $merged{$numKey};
         $merged{$numKey} = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? int($v) : ($base->{$numKey} || 0);
+    }
+    for my $yrKey (qw(minYear maxYear)) {
+        if ($merged{$yrKey} <= 0) {
+            $merged{$yrKey} = 0;
+        }
+        elsif ($merged{$yrKey} < 1900) {
+            $merged{$yrKey} = 1900;
+        }
+        elsif ($merged{$yrKey} > 2100) {
+            $merged{$yrKey} = 2100;
+        }
     }
     for my $boolKey (qw(dedupeSongVersions excludeCompilations mixGenre)) {
         $merged{$boolKey} = $merged{$boolKey} ? 1 : 0;
     }
-    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords fallbackBehavior tasteSource tasteRange libraryViewMode libraryViewId unratedMode)) {
+    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords fallbackBehavior tasteSource tasteRange popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode)) {
         $merged{$strKey} = defined $merged{$strKey} ? "$merged{$strKey}" : ($base->{$strKey} || '');
     }
+    $merged{popularityMode} = 'off' unless $merged{popularityMode} =~ /^(?:off|prefer|only)$/;
+    $merged{popularityStrictness} = 'normal' unless $merged{popularityStrictness} =~ /^(?:relaxed|normal|strict)$/;
+    $merged{popularitySource} = 'auto' unless $merged{popularitySource} =~ /^(?:auto|deezer|lastfm|listenbrainz|both)$/;
+    $merged{unknownYearMode} = 'allow' unless $merged{unknownYearMode} =~ /^(?:allow|exclude)$/;
+    $merged{yearSource} = 'tag_then_musicbrainz' unless $merged{yearSource} =~ /^(?:tag|tag_then_musicbrainz|musicbrainz_first)$/;
     return \%merged;
 }
 
@@ -632,11 +680,13 @@ sub dontStopTheMusic {
                 genre         => 0,
                 excluded      => 0,
                 duration      => 0,
+                year          => 0,
                 repeatDays    => 0,
                 songVersion   => 0,
                 unrated       => 0,
                 unratedNoSlot => 0,
                 ratingLow     => 0,
+                notPopular    => 0,
                 cooldown      => 0,
             },
         };
@@ -1544,6 +1594,17 @@ sub _evaluateCandidateTracks {
         $recentSongKeys = $state->{recentSongKeys}{$repeatDays};
     }
 
+    my $popMode      = $profile->{popularityMode} || 'off';
+    my $popActive    = ($popMode ne 'off') ? 1 : 0;
+    my $popThreshold = _getPopularityThreshold($profile->{popularityStrictness} || 'normal');
+    my $popQueued    = 0;
+    my $popChecked   = 0;
+    my $popHits      = 0;
+    my $popPending   = 0;
+    if ($popActive) {
+        _refreshPopularityCacheIfNeeded($profile);
+    }
+
     $candidatesRef ||= [];
     my @urlsForBatch = map { $_->{url} } grep { $_ && $_->{url} } @$candidatesRef;
     my $metaMap      = _batchFetchPersistentMeta(\@urlsForBatch);
@@ -1616,6 +1677,35 @@ sub _evaluateCandidateTracks {
             next;
         }
 
+        # Year / decade filter (local LMS tag and/or optional MusicBrainz original year, 0 = disabled)
+        my $rawMinYear = int($profile->{minYear} || 0);
+        my $rawMaxYear = int($profile->{maxYear} || 0);
+        if ($rawMinYear > 0 || $rawMaxYear > 0) {
+            my $minYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMaxYear : $rawMinYear;
+            my $maxYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMinYear : $rawMaxYear;
+            my $unkYearMode = $profile->{unknownYearMode} || 'allow';
+            my $yrInfo = _resolveEffectiveTrackYear($track, $profile);
+            my $trYear = int($yrInfo->{year} || 0);
+            if ($trYear <= 0) {
+                # While MusicBrainz lookup is still pending on a cold cache, fail open so the mix doesn't deadlock
+                if ($unkYearMode eq 'exclude' && !$yrInfo->{pending}) {
+                    $st->{year} = ($st->{year} || 0) + 1;
+                    $log->debug('Skip (missing year, excluded): ' . $track->title);
+                    next;
+                }
+            }
+            elsif ($minYear > 0 && $trYear < $minYear) {
+                $st->{year} = ($st->{year} || 0) + 1;
+                $log->debug(sprintf('Skip (year %d [%s] < %d): %s', $trYear, ($yrInfo->{source} || 'tag'), $minYear, $track->title));
+                next;
+            }
+            elsif ($maxYear > 0 && $trYear > $maxYear) {
+                $st->{year} = ($st->{year} || 0) + 1;
+                $log->debug(sprintf('Skip (year %d [%s] > %d): %s', $trYear, ($yrInfo->{source} || 'tag'), $maxYear, $track->title));
+                next;
+            }
+        }
+
         # Repeat-days guard using batched tracks_persistent.lastPlayed (Unix epoch seconds)
         if ($repeatDays > 0) {
             my $lastPlayed = _getTrackLastPlayed($track, $metaMap);
@@ -1652,7 +1742,50 @@ sub _evaluateCandidateTracks {
 
         # Strict rating check against configured minRating (LMS 0-100 scale, 0 = no minimum)
         my $rating = _getTrackRating($track, $metaMap);
-        if (!defined $rating || $rating <= 0) {
+        my $isUnratedTrack = (!defined $rating || $rating <= 0) ? 1 : 0;
+        if (!$isUnratedTrack && $rating < $minRating) {
+            $st->{ratingLow}++;
+            $log->debug(sprintf('Skip (rating %d < %d): %s', $rating, $minRating, $track->title));
+            next;
+        }
+
+        # Global Hits / Popularity check (works even with minRating=0 and unratedMode='allow')
+        if ($popActive) {
+            my $popInfo = _getTrackPopularityScore($track, $profile);
+            $popChecked++;
+            if ($popInfo->{pending}) {
+                $popPending++;
+                # Queue bounded async Last.fm / Deezer lookups for uncached tracks without blocking DSTM
+                if ($popQueued < 6 && $popInfo->{needLastFm}) {
+                    $popQueued += _queueLastFmArtistPopularityFetch($track->artistName || '');
+                }
+                if ($popQueued < 12 && $popInfo->{needDeezer}) {
+                    $popQueued += _queueDeezerTrackPopularityFetch($track);
+                }
+                if ($popMode eq 'only' && !$popInfo->{hasAnyData}) {
+                    # Fail-open on cold cache so the very first mix does not stall at 0 tracks
+                    $log->debug('Popularity cache warming (allowing temporarily): ' . ($track->title || ''));
+                }
+            }
+            elsif ($popInfo->{score} > 0) {
+                $popHits++;
+            }
+
+            if ($popMode eq 'only' && $popInfo->{hasAnyData} && $popInfo->{score} < $popThreshold) {
+                $st->{notPopular} = ($st->{notPopular} || 0) + 1;
+                $log->debug(sprintf(
+                    'Skip (not popular: %d < %d, src=%s): %s - %s',
+                    $popInfo->{score},
+                    $popThreshold,
+                    ($popInfo->{source} || 'none'),
+                    ($track->artistName || ''),
+                    ($track->title || '')
+                ));
+                next;
+            }
+        }
+
+        if ($isUnratedTrack) {
             if ($unratedMode eq 'ratio') {
                 push @eligibleUnrated, $track;
             }
@@ -1665,13 +1798,22 @@ sub _evaluateCandidateTracks {
             }
             next;
         }
-        elsif ($rating < $minRating) {
-            $st->{ratingLow}++;
-            $log->debug(sprintf('Skip (rating %d < %d): %s', $rating, $minRating, $track->title));
-            next;
-        }
 
         push @eligibleRated, $track;
+    }
+
+    if ($popActive) {
+        $log->info(sprintf(
+            'Popularity summary: mode=%s, source=%s, threshold=%d, hits=%d/%d, skipped=%d, pending=%d, queued=%d',
+            $popMode,
+            ($profile->{popularitySource} || 'auto'),
+            $popThreshold,
+            $popHits,
+            $popChecked,
+            ($st->{notPopular} || 0),
+            $popPending,
+            $popQueued
+        ));
     }
 
     # Record acoustic rank for unrated fallback candidates (never low-rated tracks)
@@ -1693,7 +1835,7 @@ sub _evaluateCandidateTracks {
     if ($tasteSource ne 'off') {
         $state->{tasteCached} = _getTasteCacheCount($profile);
     }
-    if ($tasteSource ne 'off' && $tasteWeight > 0) {
+    if (($tasteSource ne 'off' && $tasteWeight > 0) || $popMode eq 'prefer') {
         my $w = $tasteWeight > 100 ? 1 : ($tasteWeight / 100);
         my $sortByHybrid = sub {
             my ($listRef) = @_;
@@ -1703,10 +1845,18 @@ sub _evaluateCandidateTracks {
             for my $i (0 .. ($total - 1)) {
                 my $t = $listRef->[$i];
                 my $acoustic = 100 - int(($i / $total) * 60);
-                my $taste = _getArtistTasteScore($t->artistName || '', $profile);
-                $attemptTasteChecked++;
-                $attemptTasteHits++ if $taste > 0;
-                my $hybrid = ((1 - $w) * $acoustic) + ($w * $taste);
+                my $base = $acoustic;
+                if ($tasteSource ne 'off' && $tasteWeight > 0) {
+                    my $taste = _getArtistTasteScore($t->artistName || '', $profile);
+                    $attemptTasteChecked++;
+                    $attemptTasteHits++ if $taste > 0;
+                    $base = ((1 - $w) * $acoustic) + ($w * $taste);
+                }
+                my $hybrid = $base;
+                if ($popMode eq 'prefer') {
+                    my $pop = _getTrackPopularityScore($t, $profile)->{score} || 0;
+                    $hybrid = (0.7 * $base) + (0.3 * $pop);
+                }
                 push @scored, [ $hybrid, $t ];
             }
             @$listRef = map { $_->[1] } sort { $b->[0] <=> $a->[0] } @scored;
@@ -2136,6 +2286,782 @@ sub _getArtistTasteScore {
     return $lfmScore if $source eq 'lastfm';
     return int(($lbScore + $lfmScore) / 2) if $lbScore > 0 && $lfmScore > 0;
     return $lbScore > $lfmScore ? $lbScore : $lfmScore;
+}
+
+# --- Global Hits / Popularity Filter (Last.fm artist.getTopTracks + ListenBrainz sitewide) ---
+
+sub _getPopularityThreshold {
+    my ($strictness) = @_;
+    $strictness ||= 'normal';
+    return 35 if $strictness eq 'relaxed';
+    return 80 if $strictness eq 'strict';
+    return 60;
+}
+
+sub _getPopularityCacheTtlSec {
+    my $days = $prefs->get('popularityCacheDays');
+    $days = 30 unless defined $days && $days =~ /^\d+$/;
+    $days = 1 if $days < 1;
+    $days = 180 if $days > 180;
+    return int($days * 86400);
+}
+
+sub _effectivePopularitySource {
+    my ($profile) = @_;
+    my $src = $profile ? ($profile->{popularitySource} || 'auto') : 'auto';
+    return $src if $src =~ /^(?:auto|deezer|lastfm|listenbrainz|both)$/;
+    return 'auto';
+}
+
+sub _refreshPopularityCacheForAllProfiles {
+    my $profiles = _getProfiles();
+    for my $p (@$profiles) {
+        next if ($p->{popularityMode} || 'off') eq 'off';
+        _refreshPopularityCacheIfNeeded($p);
+        last; # ListenBrainz global cache is shared across profiles
+    }
+}
+
+sub _refreshPopularityCacheIfNeeded {
+    my ($profile) = @_;
+    my $eff = _effectivePopularitySource($profile);
+    return unless $eff eq 'auto' || $eff eq 'listenbrainz' || $eff eq 'both';
+    _refreshListenBrainzGlobalCache();
+}
+
+sub _refreshListenBrainzGlobalCache {
+    my $ttlSec = _getPopularityCacheTtlSec();
+    my $now    = time();
+
+    # 1. Sitewide top recordings (keyless public endpoint)
+    my $recKey = 'lb_global_recordings_1000';
+    if (!defined $cache->get($recKey) && ($now - ($popularityFetchInFlight{$recKey} || 0)) > 120) {
+        $popularityFetchInFlight{$recKey} = $now;
+        my $url = 'https://api.listenbrainz.org/1/stats/sitewide/recordings?count=1000&range=all_time';
+        my $http = Slim::Networking::SimpleAsyncHTTP->new(
+            sub {
+                delete $popularityFetchInFlight{$recKey};
+                my $res = shift;
+                my $data = eval { from_json($res->content) };
+                return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{recordings} eq 'ARRAY';
+                my %scores;
+                my $list = $data->{payload}->{recordings};
+                my $total = scalar(@$list) || 1;
+                for my $i (0 .. $#$list) {
+                    my $r = $list->[$i] or next;
+                    my $artist = $r->{artist_name} || '';
+                    my $title  = $r->{track_name} || '';
+                    my $key = _buildSongVersionKey($artist, $title);
+                    next unless length $key;
+                    my $score = 100 - int(($i / $total) * 65);
+                    $score = 35 if $score < 35;
+                    $scores{$key} = $score if !defined $scores{$key} || $score > $scores{$key};
+                }
+                $cache->set($recKey, \%scores, $ttlSec);
+                $log->info(sprintf('Cached %d ListenBrainz global hit recordings (ttl=%dd)', scalar(keys %scores), int($ttlSec / 86400)));
+            },
+            sub {
+                delete $popularityFetchInFlight{$recKey};
+                my ($httpErr, $error) = @_;
+                $log->warn("ListenBrainz global recordings refresh failed: $error");
+            },
+            { timeout => 10 }
+        );
+        $http->get($url);
+    }
+
+    # 2. Sitewide top artists (fallback signal for well-known artists)
+    my $artKey = 'lb_global_artists_1000';
+    if (!defined $cache->get($artKey) && ($now - ($popularityFetchInFlight{$artKey} || 0)) > 120) {
+        $popularityFetchInFlight{$artKey} = $now;
+        my $url = 'https://api.listenbrainz.org/1/stats/sitewide/artists?count=1000&range=all_time';
+        my $http = Slim::Networking::SimpleAsyncHTTP->new(
+            sub {
+                delete $popularityFetchInFlight{$artKey};
+                my $res = shift;
+                my $data = eval { from_json($res->content) };
+                return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{artists} eq 'ARRAY';
+                my %scores;
+                my $list = $data->{payload}->{artists};
+                my $total = scalar(@$list) || 1;
+                for my $i (0 .. $#$list) {
+                    my $a = $list->[$i] or next;
+                    my $norm = _normalizeArtistKey($a->{artist_name} || '');
+                    next unless length $norm;
+                    my $score = 100 - int(($i / $total) * 65);
+                    $score = 35 if $score < 35;
+                    $scores{$norm} = $score if !defined $scores{$norm} || $score > $scores{$norm};
+                }
+                $cache->set($artKey, \%scores, $ttlSec);
+                $log->info(sprintf('Cached %d ListenBrainz global hit artists (ttl=%dd)', scalar(keys %scores), int($ttlSec / 86400)));
+            },
+            sub {
+                delete $popularityFetchInFlight{$artKey};
+                my ($httpErr, $error) = @_;
+                $log->warn("ListenBrainz global artists refresh failed: $error");
+            },
+            { timeout => 10 }
+        );
+        $http->get($url);
+    }
+}
+
+sub _queueLastFmArtistPopularityFetch {
+    my ($artistName) = @_;
+    return 0 unless defined $artistName && length $artistName;
+    my $lfmKey = $prefs->get('lastfmApiKey') || '';
+    $lfmKey =~ s/^\s+|\s+$//g;
+    return 0 unless length $lfmKey;
+
+    my $normArtist = _normalizeArtistKey($artistName);
+    return 0 unless length $normArtist;
+    my $ck = "lfm_toptracks_${normArtist}";
+    my $now = time();
+    return 0 if defined $cache->get($ck);
+    return 0 if ($now - ($popularityFetchInFlight{$ck} || 0)) <= 120;
+
+    $popularityFetchInFlight{$ck} = $now;
+    my $ttlSec = _getPopularityCacheTtlSec();
+    my $url = sprintf(
+        'https://ws.audioscrobbler.com/2.0/?method=artist.gettoptracks&artist=%s&limit=25&autocorrect=1&api_key=%s&format=json',
+        uri_escape_utf8($artistName),
+        uri_escape_utf8($lfmKey)
+    );
+    my $http = Slim::Networking::SimpleAsyncHTTP->new(
+        sub {
+            delete $popularityFetchInFlight{$ck};
+            my $res = shift;
+            my $data = eval { from_json($res->content) };
+            my %scores;
+            if ($data && ref $data->{toptracks} eq 'HASH' && ref $data->{toptracks}->{track} eq 'ARRAY') {
+                my $list = $data->{toptracks}->{track};
+                my $total = scalar(@$list) || 1;
+                for my $i (0 .. $#$list) {
+                    my $tr = $list->[$i] or next;
+                    my $normTitle = _normalizeSongTitle($tr->{name} || '');
+                    next unless length $normTitle;
+                    # Rank 1 = 100, top 5 >= 80 (strict), top 10 >= 60 (normal), top 25 >= 35 (relaxed)
+                    my $score = 100 - int(($i / ($total > 1 ? $total - 1 : 1)) * 65);
+                    $score = 100 if $i == 0;
+                    $score = 35 if $score < 35;
+                    $scores{$normTitle} = $score if !defined $scores{$normTitle} || $score > $scores{$normTitle};
+                }
+            }
+            # Cache even empty results to avoid repeatedly hitting Last.fm for obscure artists
+            $cache->set($ck, \%scores, $ttlSec);
+            $log->debug(sprintf('Cached %d Last.fm top tracks for "%s"', scalar(keys %scores), $artistName));
+        },
+        sub {
+            delete $popularityFetchInFlight{$ck};
+            my ($httpErr, $error) = @_;
+            $log->warn("Last.fm top tracks lookup failed for '$artistName': $error");
+        },
+        { timeout => 8 }
+    );
+    $http->get($url);
+    return 1;
+}
+
+sub _normalizeDeezerRank {
+    my ($rank) = @_;
+    return 0 unless defined $rank && $rank =~ /^\d+(?:\.\d+)?$/;
+    my $score = int($rank / 10000);
+    $score = 0 if $score < 0;
+    $score = 100 if $score > 100;
+    return $score;
+}
+
+sub _extractDeezerTrackScore {
+    my ($data, $normArtist, $normTitle) = @_;
+    return { score => 0, rank => 0 } unless $data && ref $data eq 'HASH' && ref $data->{data} eq 'ARRAY';
+    my $bestRank = 0;
+    for my $item (@{$data->{data}}) {
+        next unless ref $item eq 'HASH';
+        my $itemArtist = (ref $item->{artist} eq 'HASH') ? ($item->{artist}{name} || '') : '';
+        my $itemTitle  = defined $item->{title} ? $item->{title} : '';
+        my $nItemArtist = _normalizeArtistKey($itemArtist);
+        my $nItemTitle  = _normalizeSongTitle($itemTitle);
+        next unless length($nItemArtist) && length($nItemTitle);
+
+        if (length $normArtist) {
+            next unless $nItemArtist eq $normArtist
+                || (length($nItemArtist) >= 3 && index($normArtist, $nItemArtist) == 0)
+                || (length($normArtist) >= 3 && index($nItemArtist, $normArtist) == 0);
+        }
+        if (length $normTitle) {
+            next unless $nItemTitle eq $normTitle
+                || (length($normTitle) >= 4 && index($nItemTitle, $normTitle) == 0)
+                || (length($nItemTitle) >= 4 && index($normTitle, $nItemTitle) == 0);
+        }
+
+        my $r = (defined $item->{rank} && $item->{rank} =~ /^\d+(?:\.\d+)?$/) ? int($item->{rank}) : 0;
+        $bestRank = $r if $r > $bestRank;
+    }
+    return {
+        score => _normalizeDeezerRank($bestRank),
+        rank  => $bestRank,
+    };
+}
+
+sub _scheduleNextDeezerPop {
+    my ($delaySec) = @_;
+    return unless @deezerPopQueue;
+    my $now = Time::HiRes::time();
+    my $wait = (defined $delaySec && $delaySec > 0) ? $delaySec : $DEEZER_MIN_INTERVAL_SEC;
+    my $backoffWait = $deezerPopBackoffUntil - $now;
+    $wait = $backoffWait if $backoffWait > $wait;
+    $deezerPopTimerActive = 1;
+    Slim::Utils::Timers::setTimer(undef, $now + $wait, \&_processDeezerPopQueue);
+}
+
+sub _finishDeezerPopRequest {
+    my ($delaySec) = @_;
+    $deezerPopRequestActive = 0;
+    _scheduleNextDeezerPop($delaySec);
+}
+
+sub _queueDeezerTrackPopularityFetch {
+    my ($track) = @_;
+    return 0 unless $track;
+    my $artist = $track->can('artistName') ? ($track->artistName || '') : '';
+    my $title  = $track->can('title')      ? ($track->title || '')      : '';
+    return 0 unless length($artist) && length($title);
+
+    my $songKey    = _buildSongVersionKey($artist, $title);
+    my $normArtist = _normalizeArtistKey($artist);
+    my $normTitle  = _normalizeSongTitle($title);
+    return 0 unless length $songKey;
+
+    my $ck = "deezer_pop_${songKey}";
+    return 0 if defined $cache->get($ck);
+    return 0 if $deezerPopInFlight{$ck};
+    return 0 if scalar(@deezerPopQueue) >= 60;
+
+    my $cleanTitle = $title;
+    $cleanTitle =~ s/\s*[(\[](?:[^)\]]*\b(?:remaster(?:ed)?|remix|edit|live|demo|acoustic|mono|stereo|version|extended|instrumental|bonus|deluxe|anniversary|reissue)\b[^)\]]*)[)\]]\s*$//i;
+    $cleanTitle =~ s/\s+-\s+.*\b(?:remaster(?:ed)?|remix|radio edit|live|demo|acoustic|extended|version)\b.*$//i;
+    $cleanTitle = $title unless $cleanTitle =~ /\S/;
+    (my $qArtist = $artist) =~ s/"/ /g;
+    (my $qTitle  = $cleanTitle) =~ s/"/ /g;
+    my $query = 'artist:"' . $qArtist . '" track:"' . $qTitle . '"';
+    my $url = 'https://api.deezer.com/search/track?q=' . uri_escape_utf8($query) . '&limit=5';
+
+    $deezerPopInFlight{$ck} = time();
+    push @deezerPopQueue, {
+        cacheKey   => $ck,
+        url        => $url,
+        normArtist => $normArtist,
+        normTitle  => $normTitle,
+        label      => "$artist - $title",
+    };
+
+    if (!$deezerPopTimerActive && !$deezerPopRequestActive) {
+        my $now = Time::HiRes::time();
+        my $wait = 0.05;
+        my $backoffWait = $deezerPopBackoffUntil - $now;
+        $wait = $backoffWait if $backoffWait > $wait;
+        $deezerPopTimerActive = 1;
+        Slim::Utils::Timers::setTimer(undef, $now + $wait, \&_processDeezerPopQueue);
+    }
+    return 1;
+}
+
+sub _processDeezerPopQueue {
+    if ($deezerPopRequestActive) {
+        $deezerPopTimerActive = 0;
+        return;
+    }
+
+    my $now = Time::HiRes::time();
+    if ($deezerPopBackoffUntil > $now) {
+        _scheduleNextDeezerPop($deezerPopBackoffUntil - $now);
+        return;
+    }
+
+    my $item = shift @deezerPopQueue;
+    if (!$item) {
+        $deezerPopTimerActive = 0;
+        return;
+    }
+
+    $deezerPopTimerActive   = 0;
+    $deezerPopRequestActive = 1;
+
+    my $ck     = $item->{cacheKey};
+    my $ttlSec = _getPopularityCacheTtlSec();
+    my $handled = 0;
+    eval {
+        my $http = Slim::Networking::SimpleAsyncHTTP->new(
+            sub {
+                return if $handled++;
+                my $res = shift;
+                my $data = eval { from_json($res->content) };
+                if ($data && ref $data->{error} eq 'HASH' && ($data->{error}{code} || 0) == 4) {
+                    $deezerPopBackoffUntil = Time::HiRes::time() + $DEEZER_BACKOFF_SEC;
+                    $log->debug("Deezer rate limit reached (code 4) for $item->{label}; backing off ${DEEZER_BACKOFF_SEC}s.");
+                    delete $deezerPopInFlight{$ck};
+                    _finishDeezerPopRequest($DEEZER_BACKOFF_SEC);
+                    return;
+                }
+                delete $deezerPopInFlight{$ck};
+                my $parsed = _extractDeezerTrackScore($data, $item->{normArtist}, $item->{normTitle});
+                $cache->set($ck, $parsed, $ttlSec);
+                $log->debug(sprintf('Cached Deezer popularity score=%d (rank=%d) for %s', $parsed->{score}, $parsed->{rank}, $item->{label}));
+                _finishDeezerPopRequest($DEEZER_MIN_INTERVAL_SEC);
+            },
+            sub {
+                return if $handled++;
+                delete $deezerPopInFlight{$ck};
+                my ($httpErr, $error) = @_;
+                my $errText = defined $error ? "$error" : 'unknown error';
+                if ($errText =~ /\b(?:429|503)\b/) {
+                    $deezerPopBackoffUntil = Time::HiRes::time() + $DEEZER_BACKOFF_SEC;
+                    $log->debug("Deezer rate-limited ($errText) for $item->{label}; backing off ${DEEZER_BACKOFF_SEC}s.");
+                    _finishDeezerPopRequest($DEEZER_BACKOFF_SEC);
+                    return;
+                }
+                $log->debug("Deezer lookup failed for $item->{label}: $errText");
+                _finishDeezerPopRequest($DEEZER_MIN_INTERVAL_SEC);
+            },
+            { timeout => 8 }
+        );
+        $http->get($item->{url});
+    };
+    if ($@ && !$handled++) {
+        delete $deezerPopInFlight{$ck};
+        $log->debug("Deezer request exception for $item->{label}: $@");
+        _finishDeezerPopRequest($DEEZER_MIN_INTERVAL_SEC);
+    }
+}
+
+sub _getTrackPopularityScore {
+    my ($track, $profile) = @_;
+    return { score => 0, source => '', hasAnyData => 0, pending => 0, needLastFm => 0, needDeezer => 0 } unless $track;
+    my $artist = $track->can('artistName') ? ($track->artistName || '') : '';
+    my $title  = $track->can('title')      ? ($track->title || '')      : '';
+    my $normArtist = _normalizeArtistKey($artist);
+    my $normTitle  = _normalizeSongTitle($title);
+    my $songKey    = _buildSongVersionKey($artist, $title);
+
+    my $eff = _effectivePopularitySource($profile);
+    my $lfmKey = $prefs->get('lastfmApiKey') || '';
+    $lfmKey =~ s/^\s+|\s+$//g;
+
+    my $wantDz  = ($eff eq 'deezer' || $eff eq 'auto');
+    my $wantLfm = ($eff eq 'lastfm' || $eff eq 'both' || $eff eq 'auto') && length($lfmKey);
+    my $wantLb  = ($eff eq 'listenbrainz' || $eff eq 'both' || $eff eq 'auto');
+
+    my $dzCached = 0;
+    my $dzScore  = 0;
+    my $needDz   = 0;
+    if ($wantDz && length $songKey) {
+        my $dzEntry = $cache->get("deezer_pop_${songKey}");
+        if (ref $dzEntry eq 'HASH' && defined $dzEntry->{score}) {
+            $dzCached = 1;
+            $dzScore  = int($dzEntry->{score});
+        }
+        elsif (defined $dzEntry && $dzEntry =~ /^\d+$/) {
+            $dzCached = 1;
+            $dzScore  = int($dzEntry);
+        }
+        else {
+            $needDz = 1;
+        }
+    }
+
+    my $lfmCached = 0;
+    my $lfmScore  = 0;
+    my $needLfm   = 0;
+    if ($wantLfm && length $normArtist) {
+        my $map = $cache->get("lfm_toptracks_${normArtist}");
+        if (ref $map eq 'HASH') {
+            $lfmCached = 1;
+            $lfmScore = (length $normTitle && defined $map->{$normTitle}) ? $map->{$normTitle} : 0;
+        }
+        else {
+            $needLfm = 1;
+        }
+    }
+
+    my $lbCached = 0;
+    my $lbScore  = 0;
+    if ($wantLb) {
+        my $recMap = $cache->get('lb_global_recordings_1000');
+        my $artMap = $cache->get('lb_global_artists_1000');
+        if (ref $recMap eq 'HASH' || ref $artMap eq 'HASH') {
+            $lbCached = 1;
+            if (ref $recMap eq 'HASH' && length $songKey && defined $recMap->{$songKey}) {
+                $lbScore = $recMap->{$songKey};
+            }
+            elsif (ref $artMap eq 'HASH' && length $normArtist && defined $artMap->{$normArtist}) {
+                # Artist-only hit gets half weight so obscure album cuts do not slip past strict mode
+                $lbScore = int($artMap->{$normArtist} * 0.5);
+            }
+        }
+    }
+
+    my $hasAnyData = ($dzCached || $lfmCached || $lbCached) ? 1 : 0;
+    my $pending    = (($wantDz && !$dzCached) || ($wantLfm && !$lfmCached) || ($wantLb && !$lbCached)) ? 1 : 0;
+
+    my ($finalScore, $label) = (0, '');
+    if ($eff eq 'deezer') {
+        $finalScore = $dzScore;
+        $label = 'Deezer' if $dzScore > 0;
+    }
+    elsif ($eff eq 'lastfm') {
+        $finalScore = $lfmScore;
+        $label = 'Last.fm' if $lfmScore > 0;
+    }
+    elsif ($eff eq 'listenbrainz') {
+        $finalScore = $lbScore;
+        $label = 'ListenBrainz' if $lbScore > 0;
+    }
+    elsif ($eff eq 'both') {
+        if ($lfmScore > 0 && $lbScore > 0) {
+            $finalScore = int(0.6 * $lfmScore + 0.4 * $lbScore);
+            $label = 'Last.fm + ListenBrainz';
+        }
+        elsif ($lfmScore > 0) {
+            $finalScore = $lfmScore;
+            $label = 'Last.fm';
+        }
+        elsif ($lbScore > 0) {
+            $finalScore = $lbScore;
+            $label = 'ListenBrainz';
+        }
+    }
+    else {
+        # 'auto': combine keyless Deezer + ListenBrainz (plus Last.fm if API key set), pick highest score
+        my @cands;
+        push @cands, { score => $dzScore,  label => 'Deezer' }       if $dzScore > 0;
+        push @cands, { score => $lbScore,  label => 'ListenBrainz' } if $lbScore > 0;
+        push @cands, { score => $lfmScore, label => 'Last.fm' }      if $lfmScore > 0;
+        if (@cands) {
+            @cands = sort { $b->{score} <=> $a->{score} } @cands;
+            $finalScore = $cands[0]{score};
+            $label = join(' + ', map { $_->{label} } @cands);
+        }
+    }
+
+    return {
+        score      => $finalScore,
+        source     => $label,
+        hasAnyData => $hasAnyData,
+        pending    => $pending,
+        needLastFm => $needLfm,
+        needDeezer => $needDz,
+    };
+}
+
+sub _getYearCacheTtlSec {
+    my $days = $prefs->get('yearCacheDays');
+    $days = 90 unless defined $days && $days =~ /^\d+$/;
+    $days = 1 if $days < 1;
+    $days = 365 if $days > 365;
+    return $days * 86400;
+}
+
+sub _isSecondaryReleaseGroup {
+    my ($rel) = @_;
+    return 0 unless $rel && ref $rel eq 'HASH';
+    my $rg = $rel->{'release-group'};
+    return 0 unless $rg && ref $rg eq 'HASH';
+    my $sec = $rg->{'secondary-types'};
+    if (ref $sec eq 'ARRAY') {
+        for my $t (@$sec) {
+            return 1 if defined $t && $t =~ /^(?:Compilation|Live|Remix|DJ-mix|Mixtape\/Street|Interview|Audio drama|Spokenword)$/i;
+        }
+    }
+    return 0;
+}
+
+sub _extractEarliestYearFromMusicBrainz {
+    my ($data) = @_;
+    return 0 unless $data && ref $data eq 'HASH';
+    my @recs;
+    my $isSearch = 0;
+    if (ref $data->{recordings} eq 'ARRAY') {
+        @recs = @{$data->{recordings}};
+        $isSearch = 1;
+    }
+    else {
+        @recs = ($data);
+    }
+
+    my $bestOriginal = 0;
+    my $bestFallback = 0;
+
+    for my $rec (@recs) {
+        next unless $rec && ref $rec eq 'HASH';
+        # For search results, skip weak/unrelated matches when MusicBrainz provides a score
+        if ($isSearch && defined $rec->{score} && $rec->{score} =~ /^\d+$/ && int($rec->{score}) < 70) {
+            next;
+        }
+
+        my $recHasReleaseList = (ref $rec->{releases} eq 'ARRAY' && scalar(@{$rec->{releases}}) > 0) ? 1 : 0;
+        my $recHasOriginalRel = 0;
+        my $recEarliestOrig   = 0;
+        my $recEarliestAny    = 0;
+
+        if ($recHasReleaseList) {
+            for my $rel (@{$rec->{releases}}) {
+                next unless $rel && ref $rel eq 'HASH';
+                my $isSecondary = _isSecondaryReleaseGroup($rel);
+                if (defined $rel->{date} && $rel->{date} =~ /^(\d{4})/) {
+                    my $y = int($1);
+                    if ($y >= 1900 && $y <= 2100) {
+                        $recEarliestAny = $y if (!$recEarliestAny || $y < $recEarliestAny);
+                        if (!$isSecondary) {
+                            $recHasOriginalRel = 1;
+                            $recEarliestOrig = $y if (!$recEarliestOrig || $y < $recEarliestOrig);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (defined $rec->{'first-release-date'} && $rec->{'first-release-date'} =~ /^(\d{4})/) {
+            my $y = int($1);
+            if ($y >= 1900 && $y <= 2100) {
+                $recEarliestAny = $y if (!$recEarliestAny || $y < $recEarliestAny);
+                # Trust first-release-date as original unless all listed releases are compilations/live/remixes
+                if (!$recHasReleaseList || $recHasOriginalRel) {
+                    $recEarliestOrig = $y if (!$recEarliestOrig || $y < $recEarliestOrig);
+                }
+            }
+        }
+
+        if ($recEarliestOrig && (!$bestOriginal || $recEarliestOrig < $bestOriginal)) {
+            $bestOriginal = $recEarliestOrig;
+        }
+        if ($recEarliestAny && (!$bestFallback || $recEarliestAny < $bestFallback)) {
+            $bestFallback = $recEarliestAny;
+        }
+    }
+
+    return $bestOriginal || $bestFallback;
+}
+
+sub _getMusicBrainzYearCacheKey {
+    my ($track) = @_;
+    return '' unless $track;
+    my $mbid = $track->can('musicbrainz_id') ? ($track->musicbrainz_id || '') : '';
+    if ($mbid =~ /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) {
+        return 'mb_year_id_' . lc($mbid);
+    }
+    my $artist = $track->can('artistName') ? ($track->artistName || '') : '';
+    my $title  = $track->can('title')      ? ($track->title || '')      : '';
+    my $songKey = _buildSongVersionKey($artist, $title);
+    return length($songKey) ? "mb_year_${songKey}" : '';
+}
+
+sub _computeMusicBrainzBackoff {
+    my ($currentSec) = @_;
+    my $cur = int($currentSec || 0);
+    my $next = $cur <= 0 ? 5 : ($cur * 2);
+    $next = $MB_MAX_BACKOFF_SEC if $next > $MB_MAX_BACKOFF_SEC;
+    return $next;
+}
+
+sub _scheduleNextMusicBrainzYear {
+    my ($delaySec) = @_;
+    if (!@musicbrainzYearQueue) {
+        $musicbrainzTimerActive = 0;
+        return;
+    }
+    my $now = Time::HiRes::time();
+    my $wait = defined $delaySec ? $delaySec : $MB_MIN_INTERVAL_SEC;
+    $wait = $MB_MIN_INTERVAL_SEC if $wait < $MB_MIN_INTERVAL_SEC;
+    my $backoffWait = $musicbrainzBackoffUntil - $now;
+    $wait = $backoffWait if $backoffWait > $wait;
+
+    $musicbrainzTimerActive = 1;
+    Slim::Utils::Timers::setTimer(undef, $now + $wait, \&_processMusicBrainzYearQueue);
+}
+
+sub _queueMusicBrainzYearFetch {
+    my ($track) = @_;
+    my $cacheKey = _getMusicBrainzYearCacheKey($track);
+    return 0 unless length $cacheKey;
+    return 0 if defined $cache->get($cacheKey);
+    return 0 if $musicbrainzYearInFlight{$cacheKey};
+    return 0 if scalar(@musicbrainzYearQueue) >= 40;
+
+    my $mbid = $track->can('musicbrainz_id') ? ($track->musicbrainz_id || '') : '';
+    my $url;
+    if ($mbid =~ /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) {
+        $url = 'https://musicbrainz.org/ws/2/recording/' . lc($mbid) . '?fmt=json';
+    }
+    else {
+        my $artist = $track->can('artistName') ? ($track->artistName || '') : '';
+        my $title  = $track->can('title')      ? ($track->title || '')      : '';
+        return 0 unless length($artist) && length($title);
+        (my $qArtist = $artist) =~ s/"/ /g;
+        my $cleanTitle = $title;
+        # Strip common remix/remaster/live/edit tags so search finds the original studio recording
+        $cleanTitle =~ s/\s*[(\[](?:[^)\]]*\b(?:remaster(?:ed)?|remix|edit|live|demo|acoustic|mono|stereo|version|extended|instrumental|bonus|deluxe|anniversary|reissue)\b[^)\]]*)[)\]]\s*$//i;
+        $cleanTitle =~ s/\s+-\s+.*\b(?:remaster(?:ed)?|remix|radio edit|live|demo|acoustic|extended|version)\b.*$//i;
+        $cleanTitle = $title unless $cleanTitle =~ /\S/;
+        (my $qTitle = $cleanTitle) =~ s/"/ /g;
+        my $query = 'recording:"' . $qTitle . '" AND artist:"' . $qArtist . '"';
+        $url = 'https://musicbrainz.org/ws/2/recording/?query=' . uri_escape_utf8($query) . '&fmt=json&limit=10';
+    }
+
+    $musicbrainzYearInFlight{$cacheKey} = time();
+    push @musicbrainzYearQueue, {
+        cacheKey => $cacheKey,
+        url      => $url,
+        label    => ($track->can('title') ? ($track->title || $cacheKey) : $cacheKey),
+        retries  => 0,
+    };
+
+    if (!$musicbrainzTimerActive && !$musicbrainzRequestActive) {
+        my $now = Time::HiRes::time();
+        my $wait = 0.05;
+        my $backoffWait = $musicbrainzBackoffUntil - $now;
+        $wait = $backoffWait if $backoffWait > $wait;
+        $musicbrainzTimerActive = 1;
+        Slim::Utils::Timers::setTimer(undef, $now + $wait, \&_processMusicBrainzYearQueue);
+    }
+    return 1;
+}
+
+sub _finishMusicBrainzRequest {
+    my ($delaySec) = @_;
+    $musicbrainzRequestActive = 0;
+    _scheduleNextMusicBrainzYear($delaySec);
+}
+
+sub _processMusicBrainzYearQueue {
+    # Never overlap requests: wait until the active HTTP request finishes.
+    if ($musicbrainzRequestActive) {
+        $musicbrainzTimerActive = 0;
+        return;
+    }
+
+    my $now = Time::HiRes::time();
+    if ($musicbrainzBackoffUntil > $now) {
+        _scheduleNextMusicBrainzYear($musicbrainzBackoffUntil - $now);
+        return;
+    }
+
+    my $item = shift @musicbrainzYearQueue;
+    if (!$item) {
+        $musicbrainzTimerActive = 0;
+        return;
+    }
+
+    $musicbrainzTimerActive   = 0;
+    $musicbrainzRequestActive = 1;
+
+    my $cacheKey = $item->{cacheKey};
+    my $ttlSec   = _getYearCacheTtlSec();
+    my $ua       = 'Lyrion-OmniFlow/1.2.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+
+    my $handled = 0;
+    eval {
+        my $http = Slim::Networking::SimpleAsyncHTTP->new(
+            sub {
+                return if $handled++;
+                delete $musicbrainzYearInFlight{$cacheKey};
+                $musicbrainzBackoffSec     = 0;
+                $musicbrainzBackoffUntil   = 0;
+                $musicbrainzConsecutive503 = 0;
+                my $res = shift;
+                my $data = eval { from_json($res->content) };
+                my $yr = _extractEarliestYearFromMusicBrainz($data);
+                $cache->set($cacheKey, { year => $yr }, $ttlSec);
+                if ($yr > 0) {
+                    $log->debug(sprintf('Cached MusicBrainz original year %d for %s', $yr, $item->{label}));
+                }
+                _finishMusicBrainzRequest($MB_MIN_INTERVAL_SEC);
+            },
+            sub {
+                return if $handled++;
+                my ($httpErr, $error) = @_;
+                my $errText = defined $error ? "$error" : 'unknown error';
+                my $isRateLimited = ($errText =~ /\b(?:503|429)\b/);
+                if ($isRateLimited) {
+                    $musicbrainzConsecutive503++;
+                    if ($musicbrainzConsecutive503 >= $MB_LONG_PAUSE_AFTER) {
+                        $musicbrainzBackoffSec = $MB_LONG_PAUSE_SEC;
+                    }
+                    else {
+                        $musicbrainzBackoffSec = _computeMusicBrainzBackoff($musicbrainzBackoffSec);
+                    }
+                    $musicbrainzBackoffUntil = Time::HiRes::time() + $musicbrainzBackoffSec;
+                    my $retries = int($item->{retries} || 0);
+                    if ($retries < $MB_MAX_RETRIES) {
+                        $item->{retries} = $retries + 1;
+                        push @musicbrainzYearQueue, $item;
+                        $log->debug(sprintf(
+                            'MusicBrainz rate-limited (%s) for %s; pausing %ds (retry %d/%d, streak=%d).',
+                            $errText, $item->{label}, $musicbrainzBackoffSec, $item->{retries}, $MB_MAX_RETRIES, $musicbrainzConsecutive503
+                        ));
+                    }
+                    else {
+                        delete $musicbrainzYearInFlight{$cacheKey};
+                        $log->debug(sprintf(
+                            'MusicBrainz rate-limited (%s) for %s; max retries reached, pausing %ds (streak=%d).',
+                            $errText, $item->{label}, $musicbrainzBackoffSec, $musicbrainzConsecutive503
+                        ));
+                    }
+                    _finishMusicBrainzRequest($musicbrainzBackoffSec);
+                    return;
+                }
+
+                delete $musicbrainzYearInFlight{$cacheKey};
+                $log->debug("MusicBrainz year lookup failed for $item->{label}: $errText");
+                _finishMusicBrainzRequest($MB_MIN_INTERVAL_SEC);
+            },
+            { timeout => 10 }
+        );
+        $http->get($item->{url}, 'User-Agent' => $ua);
+    };
+    if ($@) {
+        if (!$handled++) {
+            delete $musicbrainzYearInFlight{$cacheKey};
+            $log->debug("MusicBrainz queue error: $@");
+            _finishMusicBrainzRequest($MB_MIN_INTERVAL_SEC);
+        }
+    }
+}
+
+sub _resolveEffectiveTrackYear {
+    my ($track, $profile) = @_;
+    return { year => 0, source => '', pending => 0 } unless $track;
+    my $src = ($profile && $profile->{yearSource}) ? $profile->{yearSource} : 'tag_then_musicbrainz';
+    my $tagYear = ($track->can('year') && defined $track->year) ? int($track->year || 0) : 0;
+
+    if ($src eq 'tag') {
+        return { year => $tagYear, source => ($tagYear > 0 ? 'tag' : ''), pending => 0 };
+    }
+
+    my $cacheKey = _getMusicBrainzYearCacheKey($track);
+    my $cached = length($cacheKey) ? $cache->get($cacheKey) : undef;
+
+    if ($src eq 'musicbrainz_first') {
+        if (ref $cached eq 'HASH') {
+            my $mbYear = int($cached->{year} || 0);
+            if ($mbYear > 0) {
+                return { year => $mbYear, source => 'musicbrainz', pending => 0 };
+            }
+            return { year => $tagYear, source => ($tagYear > 0 ? 'tag' : ''), pending => 0 };
+        }
+        _queueMusicBrainzYearFetch($track);
+        return { year => $tagYear, source => ($tagYear > 0 ? 'tag' : ''), pending => 1 };
+    }
+
+    # tag_then_musicbrainz (default)
+    if ($tagYear > 0) {
+        return { year => $tagYear, source => 'tag', pending => 0 };
+    }
+    if (ref $cached eq 'HASH') {
+        my $mbYear = int($cached->{year} || 0);
+        return { year => $mbYear, source => ($mbYear > 0 ? 'musicbrainz' : ''), pending => 0 };
+    }
+    _queueMusicBrainzYearFetch($track);
+    return { year => 0, source => '', pending => 1 };
 }
 
 sub _parseList {
@@ -2729,7 +3655,7 @@ sub _finalizeSelectionImpl {
 
     if (!scalar @{$state->{selected}}) {
         $log->warn(sprintf(
-            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, repeatDays=%d, songVersion=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, cooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
+            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, year=%d, repeatDays=%d, songVersion=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, notPopular=%d, cooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
             $state->{wanted},
             $state->{attempt},
             ($profile->{name} || $profile->{id} || 'default'),
@@ -2744,11 +3670,13 @@ sub _finalizeSelectionImpl {
             $st->{genre},
             $st->{excluded},
             $st->{duration},
+            ($st->{year} || 0),
             $st->{repeatDays},
             ($st->{songVersion} || 0),
             $st->{unrated},
             $st->{unratedNoSlot},
             $st->{ratingLow},
+            ($st->{notPopular} || 0),
             $st->{cooldown},
             ($state->{elapsedMs} || 0)
         ));
@@ -2970,7 +3898,7 @@ sub _finishDryRunJob {
 
     my $sk = $job->{skipSummary} || {};
     $log->info(sprintf(
-        'Test profile finished (profile="%s", source=%s, found=%d/%d, rounds=%d, reason=%s, elapsed=%dms, ratingLow=%d, unrated=%d, unratedNoSlot=%d, repeatDays=%d, songVersion=%d, cooldown=%d, excluded=%d, duration=%d, genre=%d, libraryView=%d).',
+        'Test profile finished (profile="%s", source=%s, found=%d/%d, rounds=%d, reason=%s, elapsed=%dms, ratingLow=%d, notPopular=%d, unrated=%d, unratedNoSlot=%d, repeatDays=%d, songVersion=%d, cooldown=%d, excluded=%d, duration=%d, year=%d, genre=%d, libraryView=%d).',
         ($job->{profileName} || 'default'),
         ($job->{source} || 'musicip'),
         scalar(@{$job->{tracks}}),
@@ -2979,6 +3907,7 @@ sub _finishDryRunJob {
         $job->{stopReason},
         $job->{elapsedMs},
         ($sk->{ratingLow} || 0),
+        ($sk->{notPopular} || 0),
         ($sk->{unrated} || 0),
         ($sk->{unratedNoSlot} || 0),
         ($sk->{repeatDays} || 0),
@@ -2986,6 +3915,7 @@ sub _finishDryRunJob {
         ($sk->{cooldown} || 0),
         ($sk->{excluded} || 0),
         ($sk->{duration} || 0),
+        ($sk->{year} || 0),
         ($sk->{genre} || 0),
         ($sk->{libraryView} || 0),
     ));
@@ -3108,11 +4038,13 @@ sub _startNextDryRunRound {
             genre         => 0,
             excluded      => 0,
             duration      => 0,
+            year          => 0,
             repeatDays    => 0,
             songVersion   => 0,
             unrated       => 0,
             unratedNoSlot => 0,
             ratingLow     => 0,
+            notPopular    => 0,
             cooldown      => 0,
         },
     };
@@ -3133,7 +4065,7 @@ sub _finalizeDryRunRound {
 
     my $st = $state->{skipStats} || {};
     my $sk = $job->{skipSummary};
-    for my $k (qw(lines dups notInDb libraryView genre excluded duration repeatDays songVersion unrated unratedNoSlot ratingLow cooldown)) {
+    for my $k (qw(lines dups notInDb libraryView genre excluded duration year repeatDays songVersion unrated unratedNoSlot ratingLow notPopular cooldown)) {
         $sk->{$k} = ($sk->{$k} || 0) + ($st->{$k} || 0);
     }
 
@@ -3258,11 +4190,13 @@ sub startProfileTestRun {
             genre         => 0,
             excluded      => 0,
             duration      => 0,
+            year          => 0,
             repeatDays    => 0,
             songVersion   => 0,
             unrated       => 0,
             unratedNoSlot => 0,
             ratingLow     => 0,
+            notPopular    => 0,
             cooldown      => 0,
         },
     };

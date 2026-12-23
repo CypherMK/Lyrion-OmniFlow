@@ -133,6 +133,7 @@ sub reset_state {
     sub artistName { return $_[0]->{artist} || ''; }
     sub albumname  { return $_[0]->{album} || ''; }
     sub secs       { return defined $_[0]->{secs} ? $_[0]->{secs} : 200; }
+    sub year       { return $_[0]->{year}; }
     sub genre      { return defined $_[0]->{genre} ? MockGenre->new($_[0]->{genre}) : undef; }
     sub album      {
         return undef unless defined $_[0]->{album} || defined $_[0]->{compilation};
@@ -472,7 +473,13 @@ BEGIN {
     }
 
     package Slim::Utils::Cache;
-    sub new { return bless { store => {} }, $_[0]; }
+    our %STORES;
+    sub new {
+        my ($class, $ns) = @_;
+        $ns ||= 'default';
+        $STORES{$ns} ||= {};
+        return bless { store => $STORES{$ns} }, $class;
+    }
     sub get { return $_[0]->{store}{$_[1]}; }
     sub set { $_[0]->{store}{$_[1]} = $_[2]; }
 

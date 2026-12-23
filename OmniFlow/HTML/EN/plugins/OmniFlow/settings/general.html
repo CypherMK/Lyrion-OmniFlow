@@ -141,6 +141,14 @@
       <input type="text" class="stdedit" name="pref_tasteCacheHours" id="tasteCacheHours" value="[% prefs.tasteCacheHours | html %]" size="6">
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_POPULARITY_CACHE_DAYS" desc="PLUGIN_OMNIFLOW_POPULARITY_CACHE_DAYS_DESC" %]
+      <input type="text" class="stdedit" name="pref_popularityCacheDays" id="popularityCacheDays" value="[% prefs.popularityCacheDays | html %]" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_YEAR_CACHE_DAYS" desc="PLUGIN_OMNIFLOW_YEAR_CACHE_DAYS_DESC" %]
+      <input type="text" class="stdedit" name="pref_yearCacheDays" id="yearCacheDays" value="[% prefs.yearCacheDays | html %]" size="6">
+    [% END %]
+
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_DIAGNOSTICS" | string %]</h2>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_DEBUG_LOGGING" desc="PLUGIN_OMNIFLOW_DEBUG_LOGGING_DESC" %]
