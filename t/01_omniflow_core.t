@@ -525,8 +525,13 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         is(scalar(@main::EXECUTED_COMMANDS), 0, 'playProfileTestRun running guard executes zero player commands');
         Plugins::OmniFlow::Plugin::shutdownPlugin();
     }
+    my $failedId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile => $dr_prof,
+        artist  => 'NoSuchArtistXYZ',
+        title   => 'NoSuchTrackXYZ',
+    });
     @main::EXECUTED_COMMANDS = ();
-    my $rErr = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $missId, player => $lvClient->id });
+    my $rErr = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $failedId, player => $lvClient->id });
     is($rErr->{status}, 'error', 'playProfileTestRun rejects failed job');
     is($rErr->{error}, 'job_failed', 'playProfileTestRun returns job_failed for error job');
     is(scalar(@main::EXECUTED_COMMANDS), 0, 'playProfileTestRun error guard executes zero player commands');
