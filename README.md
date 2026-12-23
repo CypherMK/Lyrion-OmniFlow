@@ -94,4 +94,4 @@ Click **Apply** to save.
 ## Development & AI Transparency
 
 This plugin is developed with AI-assisted engineering for architectural consistency, robust Perl state-machine design, comprehensive unit testing, and documentation. All network protocols (HTTP XML/Direct and Telnet), volume sync routines, and safety guards are verified against real Marantz and Denon AVR hardware.
-Pull requests and feedback in the [Lyrion community forum](https://forums.lyrion.org/forum/user-forums/3rd-party-software/1835219-announce-marantzhttp) are always welcome!
+Pull requests and feedback in the forum are always welcome!
