@@ -454,6 +454,74 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is($ratioSt->{status}, 'done', 'dry-run with ratio mode completes');
     ok($ratedFound >= 15, "dry-run ratio mode preserves rated tracks first (got rated=$ratedFound, unrated=$unratedFound)");
     ok($unratedFound <= 2, "dry-run ratio mode caps unrated tracks to 1-per-10 ratio (got $unratedFound)");
+
+    # 14. v1.1.7 Library View modes ('fixed' & 'follow_player'), profileId fallback, POST-only/405/CSRF, Play Now, and watchdog cleanup
+    my $lvClient = MockClient->new('cc:dd:ee:ff:00:11', 'Living Room');
+    local @main::CLIENTS = ($lvClient);
+    local %main::MOCK_CLIENT_LIBS = ('cc:dd:ee:ff:00:11' => 'lib_rock');
+    local $main::MOCK_LIBRARY_TRACKS{'lib_fixed'} = { 501 => 1, 502 => 1 };
+    local $main::MOCK_LIBRARY_TRACKS{'lib_rock'}  = { 501 => 1 };
+
+    my $fixedLvJob = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile => { %$dr_prof, libraryViewMode => 'fixed', libraryViewId => 'lib_fixed' },
+        artist  => 'RatioRatedArtist 1',
+        title   => 'RatioRated 1',
+    });
+    my $fixedLvSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($fixedLvJob);
+    is($fixedLvSt->{status}, 'done', 'dry-run fixed Library View runs without undefined sub error');
+    ok($fixedLvSt->{foundCount} >= 1, 'dry-run fixed Library View finds matching view tracks');
+
+    my $followLvJob = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile => { %$dr_prof, libraryViewMode => 'follow_player' },
+        client  => $lvClient,
+        artist  => 'RatioRatedArtist 1',
+        title   => 'RatioRated 1',
+    });
+    my $followLvSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($followLvJob);
+    is($followLvSt->{status}, 'done', 'dry-run follow_player Library View runs without undefined sub error');
+
+    # _handleWebTestStart: GET rejected with 405, invalid profileJson falls back cleanly via _getProfiles()
+    my $getRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebTestStart($lvClient, {}, undef, MockHttpConn->new('GET'), $getRes);
+    is($getRes->code, 405, '_handleWebTestStart rejects non-POST GET with HTTP 405');
+
+    local $main::PREFS{profilesJson} = '[{"id":"test_prof","name":"Test Prof","mixSource":"musicip","minRating":60,"unratedMode":"exclude","libraryViewMode":"all"}]';
+    my $fbJson = Plugins::OmniFlow::Plugin::_handleWebTestStart(
+        $lvClient,
+        { profileJson => '{invalid', profileId => 'test_prof', artist => 'RatioRatedArtist 1', title => 'RatioRated 1' },
+        undef,
+        MockHttpConn->new('POST'),
+        MockWebResponse->new
+    );
+    ok(ref $fbJson eq 'SCALAR' && $$fbJson =~ /"status":"done"/, '_handleWebTestStart falls back cleanly via _getProfiles when profileJson is invalid');
+
+    # LIKE wildcard escaping in _findSeedTrackByQuery (% and _ treated as literals)
+    ok(!Plugins::OmniFlow::Plugin::_findSeedTrackByQuery('%', '%'), 'LIKE wildcard queries do not match non-literal titles');
+
+    # playProfileTestRun: queues playlist clear/play/add on target player and handles missing player/job
+    @main::EXECUTED_COMMANDS = ();
+    my ($fbJobId) = (ref $fbJson eq 'SCALAR' && $$fbJson =~ /"id":"([^"]+)"/) ? ($1) : ($followLvJob);
+    my $playRes = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $fbJobId, player => $lvClient->id });
+    is($playRes->{status}, 'ok', 'playProfileTestRun queues playlist successfully');
+    is($playRes->{playerName}, 'Living Room', 'playProfileTestRun reports player display name');
+    ok(@main::EXECUTED_COMMANDS >= 2 && $main::EXECUTED_COMMANDS[0]{cmd}[1] eq 'clear' && $main::EXECUTED_COMMANDS[1]{cmd}[1] eq 'play', 'playProfileTestRun sends playlist clear + play');
+
+    my $missPlay = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => 'nonexistent_job_999' });
+    is($missPlay->{status}, 'not_found', 'playProfileTestRun returns not_found for unknown job');
+
+    my $playGetRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebTestPlay($lvClient, { jobId => $fbJobId }, undef, MockHttpConn->new('GET'), $playGetRes);
+    is($playGetRes->code, 405, '_handleWebTestPlay rejects non-POST GET with HTTP 405');
+
+    # Slim::Web::Pages + CSRF protection wiring in WEBUI initPlugin
+    {
+        local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
+        local @main::PROTECTED_URIS = ();
+        local %main::REGISTERED_PAGES = ();
+        Plugins::OmniFlow::Plugin->initPlugin();
+        ok(scalar(@main::PROTECTED_URIS) >= 3, 'initPlugin registers CSRF protection on all 3 test JSON endpoints');
+        ok(scalar(keys %main::REGISTERED_PAGES) >= 3, 'initPlugin registers test JSON endpoints via Slim::Web::Pages');
+    }
 }
 
 print "1..$tests\n";

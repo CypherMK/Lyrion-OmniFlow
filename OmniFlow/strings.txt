@@ -886,14 +886,6 @@ PLUGIN_OMNIFLOW_LIBRARY_VIEW_ID_DESC
 	ES	Seleccione una vista virtual de LMS detectada o introduzca su library_id si elige vista fija.
 	IT	Seleziona una libreria virtuale LMS rilevata o inserisci il suo library_id per la vista fissa.
 
-PLUGIN_OMNIFLOW_DEFAULT_PROFILE
-	EN	Default mix profile
-	NL	Standaard mixprofiel
-	DE	Standard-Mixprofil
-	FR	Profil de mix par défaut
-	ES	Perfil de mezcla predeterminado
-	IT	Profilo mix predefinito
-
 PLUGIN_OMNIFLOW_PROFILES
 	EN	Mix profiles
 	NL	Mixprofielen
@@ -901,14 +893,6 @@ PLUGIN_OMNIFLOW_PROFILES
 	FR	Profils de mix
 	ES	Perfiles de mezcla
 	IT	Profili mix
-
-PLUGIN_OMNIFLOW_PROFILES_DESC
-	EN	Each profile registers its own Don't Stop The Music provider entry so every player can pick a tailored mix profile.
-	NL	Elk profiel registreert een eigen Don't Stop The Music-keuze zodat elke speler een eigen mixprofiel kan gebruiken.
-	DE	Jedes Profil registriert einen eigenen Don't Stop The Music-Eintrag für individuelle Mixe pro Player.
-	FR	Chaque profil enregistre sa propre entrée Don't Stop The Music afin que chaque lecteur choisisse son style de mix.
-	ES	Cada perfil registra su propia entrada en Don't Stop The Music para elegir un estilo distinto por reproductor.
-	IT	Ogni profilo registra una propria voce Don't Stop The Music così ogni lettore può scegliere il proprio stile.
 
 PLUGIN_OMNIFLOW_PROFILES_ADD
 	EN	Add profile
@@ -1150,6 +1134,14 @@ PLUGIN_OMNIFLOW_TEST_PROFILE
 	ES	Perfil
 	IT	Profilo
 
+PLUGIN_OMNIFLOW_TEST_PROFILE_DESC
+	EN	Choose which mix profile to preview.
+	NL	Kies welk mixprofiel je wilt testen.
+	DE	Wähle das Mixprofil für die Vorschau.
+	FR	Choisissez le profil de mix à tester.
+	ES	Elige el perfil de mezcla a probar.
+	IT	Scegli il profilo mix da testare.
+
 PLUGIN_OMNIFLOW_TEST_ARTIST
 	EN	Seed artist (optional)
 	NL	Seed artiest (optioneel)
@@ -1189,6 +1181,38 @@ PLUGIN_OMNIFLOW_TEST_RUNNING
 	FR	Génération de l’aperçu...
 	ES	Generando vista previa...
 	IT	Creazione anteprima...
+
+PLUGIN_OMNIFLOW_TEST_PLAY_NOW
+	EN	Play now
+	NL	Speel nu af
+	DE	Jetzt abspielen
+	FR	Lire maintenant
+	ES	Reproducir ahora
+	IT	Riproduci ora
+
+PLUGIN_OMNIFLOW_TEST_PLAYING
+	EN	Playing preview list on
+	NL	Proeflijst wordt afgespeeld op
+	DE	Vorschau wird abgespielt auf
+	FR	Lecture de l’aperçu sur
+	ES	Reproduciendo vista previa en
+	IT	Riproduzione anteprima su
+
+PLUGIN_OMNIFLOW_TEST_NO_PLAYER
+	EN	No LMS player found. Connect or select a player first.
+	NL	Geen LMS-speler gevonden. Verbind of selecteer eerst een speler.
+	DE	Kein LMS-Player gefunden. Bitte zuerst einen Player verbinden.
+	FR	Aucun lecteur LMS trouvé. Connectez d’abord un lecteur.
+	ES	No se encontró ningún reproductor LMS. Conecta un reproductor primero.
+	IT	Nessun lettore LMS trovato. Collega prima un lettore.
+
+PLUGIN_OMNIFLOW_TEST_NOT_FOUND
+	EN	Preview result expired. Please run the test again.
+	NL	Testresultaat verlopen. Start de test opnieuw.
+	DE	Testergebnis abgelaufen. Bitte Test erneut starten.
+	FR	Résultat du test expiré. Veuillez relancer le test.
+	ES	El resultado de la prueba expiró. Vuelve a ejecutarla.
+	IT	Risultato del test scaduto. Avvia di nuovo il test.
 
 PLUGIN_OMNIFLOW_TEST_SUMMARY
 	EN	Summary

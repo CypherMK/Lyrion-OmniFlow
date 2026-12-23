@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.1.6';
+our $VERSION = '1.1.7';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -106,15 +106,22 @@ sub initPlugin {
         Plugins::OmniFlow::Settings->new;
         Plugins::OmniFlow::GeneralSettings->new;
         eval {
-            if (Slim::Web::HTTP->can('addPageFunction')) {
-                Slim::Web::HTTP::addPageFunction(
-                    qr{^plugins/OmniFlow/test/start\.json$},
-                    \&_handleWebTestStart
-                );
-                Slim::Web::HTTP::addPageFunction(
-                    qr{^plugins/OmniFlow/test/status\.json$},
-                    \&_handleWebTestStatus
-                );
+            my $registerPage = sub {
+                my ($rx, $fn) = @_;
+                if (Slim::Web::Pages->can('addPageFunction')) {
+                    Slim::Web::Pages->addPageFunction($rx, $fn);
+                }
+                elsif (Slim::Web::HTTP->can('addPageFunction')) {
+                    Slim::Web::HTTP::addPageFunction($rx, $fn);
+                }
+            };
+            $registerPage->(qr{^plugins/OmniFlow/test/start\.json$},  \&_handleWebTestStart);
+            $registerPage->(qr{^plugins/OmniFlow/test/status\.json$}, \&_handleWebTestStatus);
+            $registerPage->(qr{^plugins/OmniFlow/test/play\.json$},   \&_handleWebTestPlay);
+            if (Slim::Web::HTTP::CSRF->can('protectURI')) {
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/start.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/status.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/play.json");
             }
         };
     }
@@ -260,6 +267,28 @@ sub _buildLegacyProfile {
     };
 }
 
+sub _sanitizeProfile {
+    my ($item, $forcedId) = @_;
+    my $base = _buildLegacyProfile();
+    return $base unless $item && ref $item eq 'HASH';
+    my $id = defined $forcedId ? $forcedId : _sanitizeProfileId($item->{id} || $item->{name} || 'profile');
+    my %merged = (%$base, %$item, id => $id);
+    $merged{name} = $id unless defined $merged{name} && length $merged{name};
+    $merged{mixSource}  = ($merged{mixSource} && $merged{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+    $merged{rejectType} = _normalizeRejectType($merged{rejectType});
+    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown maxRetries tasteWeight)) {
+        my $v = $merged{$numKey};
+        $merged{$numKey} = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? int($v) : ($base->{$numKey} || 0);
+    }
+    for my $boolKey (qw(dedupeSongVersions excludeCompilations mixGenre)) {
+        $merged{$boolKey} = $merged{$boolKey} ? 1 : 0;
+    }
+    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords fallbackBehavior tasteSource tasteRange libraryViewMode libraryViewId unratedMode)) {
+        $merged{$strKey} = defined $merged{$strKey} ? "$merged{$strKey}" : ($base->{$strKey} || '');
+    }
+    return \%merged;
+}
+
 sub _getProfiles {
     my $raw = $prefs->get('profilesJson');
     my $decoded;
@@ -277,10 +306,7 @@ sub _getProfiles {
         my $id = _sanitizeProfileId($item->{id} || $item->{name} || 'profile');
         next if $seen{$id};
         $seen{$id} = 1;
-        my $base = _buildLegacyProfile();
-        my %merged = (%$base, %$item, id => $id);
-        $merged{name} = $id unless defined $merged{name} && length $merged{name};
-        push @profiles, \%merged;
+        push @profiles, _sanitizeProfile($item, $id);
     }
 
     return @profiles ? \@profiles : [ _buildLegacyProfile() ];
@@ -1700,123 +1726,54 @@ sub _evaluateCandidateTracks {
     );
 
     my %pickedUnratedUrls;
-    if ($state->{dryRun}) {
-        # In dry-run mode, place rated >= minRating tracks first (reserving only scheduled unrated ratio slots)
-        my $ratedCap = $state->{wanted} - ($state->{unratedSlots} || 0);
-        $ratedCap = 0 if $ratedCap < 0;
-        my %pickedRatedUrls;
-
-        for my $track (@eligibleRated) {
-            last if scalar @{$state->{selected}} >= $ratedCap;
-            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
-                next;
-            }
-            my $rating = _getTrackRating($track, $metaMap);
-            $log->info(sprintf(
-                'Accepted track "%s" by %s (rating=%s)',
-                ($track->title || $track->url),
-                ($track->artistName || 'Unknown'),
-                (defined $rating ? $rating : 'unrated')
-            ));
-            push @{$state->{selected}}, $track;
-            _appendCooldownSnapshot($cooldownSnap, $track);
-            $pickedRatedUrls{$track->url} = 1;
+    # 1. Fill scheduled unrated ratio slots first (matches production order)
+    for my $track (@eligibleUnrated) {
+        last if scalar @{$state->{selected}} >= $state->{wanted};
+        last if $state->{unratedSlots} <= 0;
+        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+            $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
+            next;
         }
 
-        for my $track (@eligibleUnrated) {
-            last if scalar @{$state->{selected}} >= $state->{wanted};
-            last if $state->{unratedSlots} <= 0;
-            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
-                next;
-            }
-            $log->info(sprintf(
-                'Accepted unrated ratio track "%s" by %s',
-                ($track->title || $track->url),
-                ($track->artistName || 'Unknown')
-            ));
-            push @{$state->{selected}}, $track;
-            _appendCooldownSnapshot($cooldownSnap, $track);
-            $pickedUnratedUrls{$track->url} = 1;
-            $state->{unratedSlots}--;
-        }
+        $log->info(sprintf(
+            'Accepted unrated ratio track "%s" by %s',
+            ($track->title || $track->url),
+            ($track->artistName || 'Unknown')
+        ));
+        push @{$state->{selected}}, $track;
+        _appendCooldownSnapshot($cooldownSnap, $track);
+        $pickedUnratedUrls{$track->url} = 1;
+        $state->{unratedSlots}--;
+    }
 
-        if ($unratedMode eq 'ratio') {
-            for my $entry (@unratedWithRank) {
-                next if $pickedUnratedUrls{$entry->{track}->url};
-                $st->{unratedNoSlot}++;
-            }
-        }
-
-        for my $track (@eligibleRated) {
-            last if scalar @{$state->{selected}} >= $state->{wanted};
-            next if $pickedRatedUrls{$track->url};
-            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
-                next;
-            }
-            my $rating = _getTrackRating($track, $metaMap);
-            $log->info(sprintf(
-                'Accepted track "%s" by %s (rating=%s)',
-                ($track->title || $track->url),
-                ($track->artistName || 'Unknown'),
-                (defined $rating ? $rating : 'unrated')
-            ));
-            push @{$state->{selected}}, $track;
-            _appendCooldownSnapshot($cooldownSnap, $track);
+    # Save unscheduled unrated candidates as fallback in production (avoiding LMS Nummermix)
+    if ($unratedMode eq 'ratio') {
+        for my $entry (@unratedWithRank) {
+            next if $pickedUnratedUrls{$entry->{track}->url};
+            $st->{unratedNoSlot}++;
+            push @{$state->{fallbackUnrated}}, $entry unless $state->{dryRun};
         }
     }
-    else {
-        # 1. Fill scheduled unrated ratio slots first
-        for my $track (@eligibleUnrated) {
-            last if scalar @{$state->{selected}} >= $state->{wanted};
-            last if $state->{unratedSlots} <= 0;
-            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
-                next;
-            }
 
-            $log->info(sprintf(
-                'Accepted unrated ratio track "%s" by %s',
-                ($track->title || $track->url),
-                ($track->artistName || 'Unknown')
-            ));
-            push @{$state->{selected}}, $track;
-            _appendCooldownSnapshot($cooldownSnap, $track);
-            $pickedUnratedUrls{$track->url} = 1;
+    # 2. Fill remaining slots with rated >= minRating tracks
+    for my $track (@eligibleRated) {
+        last if scalar @{$state->{selected}} >= $state->{wanted};
+        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
+            $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
+            next;
+        }
+
+        my $rating = _getTrackRating($track, $metaMap);
+        $log->info(sprintf(
+            'Accepted track "%s" by %s (rating=%s)',
+            ($track->title || $track->url),
+            ($track->artistName || 'Unknown'),
+            (defined $rating ? $rating : 'unrated')
+        ));
+        push @{$state->{selected}}, $track;
+        _appendCooldownSnapshot($cooldownSnap, $track);
+        if ($state->{unratedSlots} > 0) {
             $state->{unratedSlots}--;
-        }
-
-        # Save unscheduled unrated candidates as fallback (avoiding LMS Nummermix)
-        if ($unratedMode eq 'ratio') {
-            for my $entry (@unratedWithRank) {
-                next if $pickedUnratedUrls{$entry->{track}->url};
-                $st->{unratedNoSlot}++;
-                push @{$state->{fallbackUnrated}}, $entry;
-            }
-        }
-
-        # 2. Fill remaining slots with rated >= minRating tracks (safe fallback if no unrated found)
-        for my $track (@eligibleRated) {
-            last if scalar @{$state->{selected}} >= $state->{wanted};
-            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-                $st->{$cd == 2 ? 'songVersion' : 'cooldown'}++;
-                next;
-            }
-
-            my $rating = _getTrackRating($track, $metaMap);
-            $log->info(sprintf(
-                'Accepted track "%s" by %s (rating=%s)',
-                ($track->title || $track->url),
-                ($track->artistName || 'Unknown'),
-                (defined $rating ? $rating : 'unrated')
-            ));
-            push @{$state->{selected}}, $track;
-            _appendCooldownSnapshot($cooldownSnap, $track);
-            if ($state->{unratedSlots} > 0) {
-                $state->{unratedSlots}--;
-            }
         }
     }
 
@@ -2866,13 +2823,38 @@ sub _translatePath {
 # ------------------------------------------------------------------------------
 
 sub _trimProfileTestJobs {
-    my @ids = sort {
-        ($profileTestJobs{$a}->{createdAt} || 0) <=> ($profileTestJobs{$b}->{createdAt} || 0)
-    } keys %profileTestJobs;
-    while (@ids > 5) {
-        my $old = shift @ids;
+    my $byAge = sub {
+        my ($ja, $jb) = ($profileTestJobs{$_[0]}, $profileTestJobs{$_[1]});
+        my $ca = $ja->{createdAt} || 0;
+        my $cb = $jb->{createdAt} || 0;
+        return ($ca <=> $cb) || (($ja->{seq} || 0) <=> ($jb->{seq} || 0));
+    };
+
+    my @finished = sort { $byAge->($a, $b) }
+        grep { ($profileTestJobs{$_}->{status} || '') ne 'running' } keys %profileTestJobs;
+
+    while (scalar(keys %profileTestJobs) >= 5 && @finished) {
+        my $old = shift @finished;
         delete $profileTestJobs{$old};
     }
+
+    if (scalar(keys %profileTestJobs) >= 5) {
+        my @running = sort { $byAge->($a, $b) } keys %profileTestJobs;
+        while (scalar(keys %profileTestJobs) >= 5 && @running) {
+            my $old = shift @running;
+            my $job = delete $profileTestJobs{$old};
+            if ($job && $job->{watchdogSub}) {
+                eval { Slim::Utils::Timers::killTimers($job, $job->{watchdogSub}) };
+                undef $job->{watchdogSub};
+            }
+        }
+    }
+}
+
+sub _escapeLikePattern {
+    my ($s) = @_;
+    $s =~ s/([\\%_])/\\$1/g;
+    return $s;
 }
 
 sub _findSeedTrackByQuery {
@@ -2888,12 +2870,12 @@ sub _findSeedTrackByQuery {
     my @conds = ('t.audio = 1');
     my @binds;
     if (length $aq) {
-        push @conds, "LOWER(COALESCE(c.name, '')) LIKE ?";
-        push @binds, '%' . $aq . '%';
+        push @conds, "LOWER(COALESCE(c.name, '')) LIKE ? ESCAPE '\\'";
+        push @binds, '%' . _escapeLikePattern($aq) . '%';
     }
     if (length $tq) {
-        push @conds, "LOWER(COALESCE(t.title, '')) LIKE ?";
-        push @binds, '%' . $tq . '%';
+        push @conds, "LOWER(COALESCE(t.title, '')) LIKE ? ESCAPE '\\'";
+        push @binds, '%' . _escapeLikePattern($tq) . '%';
     }
 
     my $bestTrack;
@@ -2978,6 +2960,10 @@ sub _getFrequentSeedTracks {
 sub _finishDryRunJob {
     my ($job, $stopReason) = @_;
     return if !$job || $job->{status} eq 'done' || $job->{status} eq 'error';
+    if ($job->{watchdogSub}) {
+        eval { Slim::Utils::Timers::killTimers($job, $job->{watchdogSub}) };
+        undef $job->{watchdogSub};
+    }
     $job->{stopReason} = $stopReason || 'no_more_tracks';
     $job->{status}     = 'done';
     $job->{elapsedMs}  = int(tv_interval($job->{startedAt}) * 1000);
@@ -3219,14 +3205,12 @@ sub startProfileTestRun {
     $maxRounds = 100 if $maxRounds > 100;
 
     my $client = $opts->{client};
-    my $libraryId = '';
-    if (($profile->{libraryViewMode} || 'all') eq 'fixed') {
-        $libraryId = $profile->{libraryViewId} || '';
+    if (!$client && defined $opts->{player} && length $opts->{player}) {
+        $client = eval { Slim::Player::Client::getClient($opts->{player}) };
     }
-    elsif (($profile->{libraryViewMode} || 'all') eq 'follow_player' && $client) {
-        $libraryId = _getActiveLibraryIdForClient($client, $profile);
-    }
-    my $viewSize = length($libraryId) ? _countLibraryViewTracks($libraryId) : 0;
+    my $libraryId = _getActiveLibraryId($client, $profile);
+    my $viewSize  = length($libraryId) ? _getLibraryViewSize($libraryId) : 0;
+    $viewSize = 0 if !defined($viewSize) || $viewSize < 0;
 
     my $artist = defined $opts->{artist} ? $opts->{artist} : '';
     my $title  = defined $opts->{title}  ? $opts->{title}  : '';
@@ -3252,6 +3236,7 @@ sub startProfileTestRun {
         rounds             => 0,
         startedAt          => [gettimeofday],
         createdAt          => time(),
+        seq                => $profileTestSeq,
         elapsedMs          => 0,
         seedOrigin         => 'frequent',
         seedTrack          => undef,
@@ -3263,8 +3248,9 @@ sub startProfileTestRun {
         dryRunHistory      => [],
         dryRunUnratedCount => 0,
         tracks             => [],
-        onComplete      => $opts->{onComplete},
-        skipSummary     => {
+        onComplete         => $opts->{onComplete},
+        watchdogSub        => undef,
+        skipSummary        => {
             lines         => 0,
             dups          => 0,
             notInDb       => 0,
@@ -3313,6 +3299,15 @@ sub startProfileTestRun {
     $job->{addedUrlMap}{$initialSeed->url} = 1;
     push @{$job->{seedQueue}}, $initialSeed;
 
+    my $watchdogSub = sub {
+        if ($job && $job->{status} eq 'running') {
+            $log->warn("Dry-run job $jobId hit hard watchdog deadline; finalizing.");
+            _finishDryRunJob($job, 'time_limit');
+        }
+    };
+    $job->{watchdogSub} = $watchdogSub;
+    eval { Slim::Utils::Timers::setTimer($job, Time::HiRes::time() + $timeLimitSec + 2, $watchdogSub) };
+
     _startNextDryRunRound($job);
     return $jobId;
 }
@@ -3356,11 +3351,91 @@ sub getProfileTestStatus {
     };
 }
 
+sub playProfileTestRun {
+    my ($opts) = @_;
+    $opts ||= {};
+    my $jobId = $opts->{jobId};
+    my $job = defined $jobId ? $profileTestJobs{$jobId} : undef;
+    return { status => 'not_found', error => 'not_found' } unless $job;
+
+    my $tracks = $job->{tracks} || [];
+    my @urls = map { $_->{url} } grep { $_ && $_->{url} } @$tracks;
+    return { status => 'error', error => 'empty_tracks' } unless @urls;
+
+    my $targetClient;
+    my $playerId = defined $opts->{player} ? $opts->{player} : '';
+    $playerId =~ s/^\s+|\s+$//g;
+    if (length $playerId) {
+        $targetClient = eval { Slim::Player::Client::getClient($playerId) };
+    }
+    if (!$targetClient && $opts->{client} && blessed($opts->{client})) {
+        $targetClient = $opts->{client};
+    }
+    if (!$targetClient) {
+        my @all = eval { Slim::Player::Client::clients() };
+        $targetClient = $all[0] if @all && blessed($all[0]);
+    }
+    return { status => 'error', error => 'no_player' } unless $targetClient && $targetClient->can('execute');
+
+    my $ok = eval {
+        $targetClient->execute(['playlist', 'clear']);
+        $targetClient->execute(['playlist', 'play', $urls[0]]);
+        for my $i (1 .. $#urls) {
+            $targetClient->execute(['playlist', 'add', $urls[$i]]);
+        }
+        return 1;
+    };
+    if (!$ok) {
+        $log->error('Error queuing test playlist on player: ' . ($@ || 'unknown'));
+        return { status => 'error', error => 'play_failed' };
+    }
+
+    my $playerName = ($targetClient->can('name') && $targetClient->name)
+        ? $targetClient->name
+        : ($targetClient->can('id') ? $targetClient->id : '');
+
+    $log->info(sprintf(
+        'Queued %d test track(s) for immediate playback on player "%s".',
+        scalar(@urls),
+        $playerName
+    ));
+
+    return {
+        status      => 'ok',
+        playedCount => scalar(@urls),
+        playerId    => ($targetClient->can('id') ? $targetClient->id : ''),
+        playerName  => $playerName,
+    };
+}
+
+sub _isNonPostHttpRequest {
+    my ($httpClient) = @_;
+    return 0 unless $httpClient && blessed($httpClient) && $httpClient->can('request');
+    my $req = eval { $httpClient->request };
+    return 0 unless $req && blessed($req) && $req->can('method');
+    my $m = uc($req->method || '');
+    return ($m && $m ne 'POST') ? 1 : 0;
+}
+
 sub _sendJsonResponse {
-    my ($client, $params, $callback, $httpClient, $response, $payload) = @_;
+    my ($client, $params, $callback, $httpClient, $response, $payload, $httpCode) = @_;
     my $json = eval { to_json($payload) } || '{"status":"error","error":"json_encode"}';
+    if (!$httpCode && ref $payload eq 'HASH') {
+        my $st = $payload->{status} || '';
+        my $er = $payload->{error} || '';
+        if ($st eq 'not_found') {
+            $httpCode = 404;
+        }
+        elsif ($er eq 'method_not_allowed') {
+            $httpCode = 405;
+        }
+        elsif ($er eq 'internal_error') {
+            $httpCode = 500;
+        }
+    }
+    $httpCode ||= 200;
     if ($response) {
-        $response->code(200) if $response->can('code');
+        $response->code($httpCode) if $response->can('code');
         $response->content_type('application/json; charset=utf-8') if $response->can('content_type');
         $response->header('Cache-Control' => 'no-store') if $response->can('header');
     }
@@ -3373,15 +3448,18 @@ sub _sendJsonResponse {
 
 sub _handleWebTestStart {
     my ($client, $params, $callback, $httpClient, $response) = @_;
+    if (_isNonPostHttpRequest($httpClient)) {
+        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
+    }
     my $payload;
     my $ok = eval {
         my $profile;
         if ($params->{profileJson}) {
             my $parsed = eval { from_json($params->{profileJson}) };
-            $profile = $parsed if ref $parsed eq 'HASH';
+            $profile = _sanitizeProfile($parsed) if ref $parsed eq 'HASH';
         }
         if (!$profile && $params->{profileId}) {
-            my $profiles = _loadProfiles();
+            my $profiles = _getProfiles();
             for my $p (@$profiles) {
                 if (($p->{id} || '') eq $params->{profileId}) {
                     $profile = $p;
@@ -3395,6 +3473,7 @@ sub _handleWebTestStart {
             profile      => $profile,
             artist       => $params->{artist} || '',
             title        => $params->{title} || '',
+            player       => $params->{player} || '',
             targetCount  => 50,
             timeLimitSec => 30,
             client       => $client,
@@ -3413,6 +3492,25 @@ sub _handleWebTestStatus {
     my ($client, $params, $callback, $httpClient, $response) = @_;
     my $payload = eval { getProfileTestStatus($params->{jobId} || '') }
         || { status => 'error', error => 'internal_error' };
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+}
+
+sub _handleWebTestPlay {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    if (_isNonPostHttpRequest($httpClient)) {
+        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
+    }
+    my $payload = eval {
+        playProfileTestRun({
+            jobId  => $params->{jobId} || '',
+            player => $params->{player} || '',
+            client => $client,
+        });
+    };
+    if (!$payload) {
+        $log->error('Error queuing test playlist: ' . ($@ || 'unknown'));
+        $payload = { status => 'error', error => 'internal_error' };
+    }
     return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
 }
 

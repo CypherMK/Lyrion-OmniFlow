@@ -8,9 +8,10 @@ use Cwd qw(abs_path);
 my $root = abs_path(dirname(__FILE__) . '/../../..');
 unshift @INC, $root unless grep { $_ eq $root } @INC;
 
+our $MOCK_WEBUI = 0;
 {
     package main;
-    use constant WEBUI => 0;
+    sub WEBUI { return $OmniFlow::TestMocks::MOCK_WEBUI ? 1 : 0; }
 }
 
 our %PREFS;
@@ -33,8 +34,12 @@ our $NEXT_HTTP_BODY = '';
 our @REGISTERED_HANDLERS;
 our @TIMERS;
 our %MOCK_LIBRARY_TRACKS;
+our %MOCK_CLIENT_LIBS;
 our %MOCK_PERSISTENT;
 our $USE_MOCK_DBH = 0;
+our @EXECUTED_COMMANDS;
+our @PROTECTED_URIS;
+our %REGISTERED_PAGES;
 
 sub reset_state {
     %PREFS = ();
@@ -57,8 +62,12 @@ sub reset_state {
     @REGISTERED_HANDLERS = ();
     @TIMERS = ();
     %MOCK_LIBRARY_TRACKS = ();
+    %MOCK_CLIENT_LIBS = ();
     %MOCK_PERSISTENT = ();
     $USE_MOCK_DBH = 0;
+    @EXECUTED_COMMANDS = ();
+    @PROTECTED_URIS = ();
+    %REGISTERED_PAGES = ();
 }
 
 # Sync main::* aliases so tests can read/write $main::* directly
@@ -84,8 +93,12 @@ sub reset_state {
     *main::REGISTERED_HANDLERS = \@REGISTERED_HANDLERS;
     *main::TIMERS = \@TIMERS;
     *main::MOCK_LIBRARY_TRACKS = \%MOCK_LIBRARY_TRACKS;
+    *main::MOCK_CLIENT_LIBS = \%MOCK_CLIENT_LIBS;
     *main::MOCK_PERSISTENT = \%MOCK_PERSISTENT;
     *main::USE_MOCK_DBH = \$USE_MOCK_DBH;
+    *main::EXECUTED_COMMANDS = \@EXECUTED_COMMANDS;
+    *main::PROTECTED_URIS = \@PROTECTED_URIS;
+    *main::REGISTERED_PAGES = \%REGISTERED_PAGES;
 }
 
 {
@@ -141,8 +154,37 @@ sub reset_state {
 
 {
     package MockClient;
-    sub new { my ($class, $id) = @_; return bless { id => $id }, $class; }
-    sub id  { return $_[0]->{id}; }
+    sub new {
+        my ($class, $id, $name) = @_;
+        return bless { id => $id, name => ($name || $id) }, $class;
+    }
+    sub id   { return $_[0]->{id}; }
+    sub name { return $_[0]->{name}; }
+    sub execute {
+        my ($self, $cmd) = @_;
+        push @main::EXECUTED_COMMANDS, { clientId => $self->{id}, cmd => $cmd };
+        return 1;
+    }
+}
+
+{
+    package MockHttpReq;
+    sub new    { my ($class, $method) = @_; return bless { method => $method }, $class; }
+    sub method { return $_[0]->{method}; }
+}
+
+{
+    package MockHttpConn;
+    sub new     { my ($class, $method) = @_; return bless { req => MockHttpReq->new($method) }, $class; }
+    sub request { return $_[0]->{req}; }
+}
+
+{
+    package MockWebResponse;
+    sub new          { return bless { code => 200, headers => {} }, $_[0]; }
+    sub code         { my ($s, $c) = @_; $s->{code} = $c if defined $c; return $s->{code}; }
+    sub content_type { my ($s, $c) = @_; $s->{content_type} = $c if defined $c; return $s->{content_type}; }
+    sub header       { my ($s, $k, $v) = @_; $s->{headers}{$k} = $v if defined $v; return $s->{headers}{$k}; }
 }
 
 {
@@ -183,7 +225,12 @@ sub reset_state {
         my ($self, @params) = @_;
         $self->{rows} = [];
         $self->{idx} = 0;
-        if ($self->{sql} =~ /FROM\s+library_track/i) {
+        if ($self->{sql} =~ /SELECT\s+COUNT\(\*\)\s+FROM\s+library_track/i) {
+            my $lib = shift @params;
+            my $set = $main::MOCK_LIBRARY_TRACKS{$lib} || {};
+            push @{$self->{rows}}, [ scalar keys %$set ];
+        }
+        elsif ($self->{sql} =~ /FROM\s+library_track/i) {
             my $lib = shift @params;
             my $set = $main::MOCK_LIBRARY_TRACKS{$lib} || {};
             for my $tid (@params) {
@@ -213,8 +260,12 @@ sub reset_state {
         elsif ($self->{sql} =~ /FROM\s+tracks\s+t\s+LEFT\s+JOIN\s+contributors/i) {
             my $wantArtist = ($self->{sql} =~ /LOWER\(COALESCE\(c\.name/i) ? shift @params : '';
             my $wantTitle  = ($self->{sql} =~ /LOWER\(COALESCE\(t\.title/i) ? shift @params : '';
-            $wantArtist =~ s/^%|%$//g if defined $wantArtist;
-            $wantTitle  =~ s/^%|%$//g if defined $wantTitle;
+            for my $v ($wantArtist, $wantTitle) {
+                if (defined $v) {
+                    $v =~ s/^%|%$//g;
+                    $v =~ s/\\([\\%_])/$1/g;
+                }
+            }
             for my $u (keys %main::TRACKS_BY_URL) {
                 my $tr = $main::TRACKS_BY_URL{$u};
                 next unless $tr;
@@ -277,6 +328,10 @@ BEGIN {
     $INC{'Slim/Networking/SimpleAsyncHTTP.pm'} = __FILE__;
     $INC{'Slim/Player/Playlist.pm'} = __FILE__;
     $INC{'Slim/Player/Client.pm'} = __FILE__;
+    $INC{'Slim/Music/VirtualLibraries.pm'} = __FILE__;
+    $INC{'Slim/Web/Pages.pm'} = __FILE__;
+    $INC{'Slim/Web/Settings.pm'} = __FILE__;
+    $INC{'Slim/Web/HTTP/CSRF.pm'} = __FILE__;
     $INC{'Slim/Schema.pm'} = __FILE__;
     $INC{'Slim/Utils/Cache.pm'} = __FILE__;
     $INC{'Slim/Utils/Log.pm'} = __FILE__;
@@ -366,6 +421,40 @@ BEGIN {
 
     package Slim::Player::Client;
     sub clients { return @main::CLIENTS; }
+    sub getClient {
+        my ($class_or_id, $maybe_id) = @_;
+        my $id = defined $maybe_id ? $maybe_id : $class_or_id;
+        for my $c (@main::CLIENTS) {
+            return $c if $c && $c->id eq ($id // '');
+        }
+        return undef;
+    }
+
+    package Slim::Music::VirtualLibraries;
+    sub getLibraries { return {}; }
+    sub getLibraryIdForClient {
+        my ($class, $client) = @_;
+        return ($client && $client->can('id')) ? ($main::MOCK_CLIENT_LIBS{$client->id} || '') : '';
+    }
+    sub getTrackCount {
+        my ($class, $libId) = @_;
+        my $set = $main::MOCK_LIBRARY_TRACKS{$libId} || {};
+        return scalar keys %$set;
+    }
+
+    package Slim::Web::Pages;
+    sub addPageFunction {
+        my ($class, $rx, $fn) = @_;
+        $main::REGISTERED_PAGES{"$rx"} = $fn;
+    }
+
+    package Slim::Web::Settings;
+    sub new { return bless {}, $_[0]; }
+    sub handler { return $_[2]; }
+
+    package Slim::Web::HTTP::CSRF;
+    sub protectName { return $_[1]; }
+    sub protectURI  { my ($c, $u) = @_; push @main::PROTECTED_URIS, $u; return $u; }
 
     package Slim::Schema;
     sub objectForUrl {
@@ -484,6 +573,10 @@ BEGIN {
     }
 }
 
+require "OmniFlow/Settings.pm";
+require "OmniFlow/GeneralSettings.pm";
+$INC{"Plugins/OmniFlow/Settings.pm"} = __FILE__;
+$INC{"Plugins/OmniFlow/GeneralSettings.pm"} = __FILE__;
 require OmniFlow::Plugin;
 
 1;

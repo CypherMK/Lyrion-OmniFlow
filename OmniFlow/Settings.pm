@@ -44,6 +44,20 @@ sub handler {
     }
     $params->{libraryViews} = \@views;
 
+    my @players;
+    eval {
+        require Slim::Player::Client;
+        for my $c (sort { lc(($a->can('name') ? $a->name : '') || $a->id) cmp lc(($b->can('name') ? $b->name : '') || $b->id) } Slim::Player::Client::clients()) {
+            next unless $c && $c->can('id');
+            push @players, {
+                id   => $c->id,
+                name => ($c->can('name') && $c->name) ? $c->name : $c->id,
+            };
+        }
+    };
+    $params->{players} = \@players;
+    $params->{activePlayerId} = ($client && $client->can('id')) ? $client->id : '';
+
     my $lbUser  = $prefs->get('listenbrainzUsername') || '';
     my $lfmUser = $prefs->get('lastfmUsername') || '';
     my $lfmKey  = $prefs->get('lastfmApiKey') || '';
