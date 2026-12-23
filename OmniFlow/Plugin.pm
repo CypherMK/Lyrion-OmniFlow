@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.1';
+our $VERSION = '1.2.2';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -71,6 +71,8 @@ my $MB_LONG_PAUSE_AFTER = 5;
 my $MB_MAX_RETRIES = 2;
 # Active & recent dry-run profile test jobs (reusable by future daily playlist maker)
 my %profileTestJobs;
+# Active DSTM mix states holding watchdog/poll timers so shutdown & exceptions clean up deterministically
+my %activeStates;
 my $profileTestSeq = 0;
 
 sub initPlugin {
@@ -171,6 +173,7 @@ sub initPlugin {
     _refreshPopularityCacheForAllProfiles();
 }
 
+# Note: LMS calls shutdownPlugin on server/scanner shutdown rather than runtime enable=0 transitions.
 sub shutdownPlugin {
     eval { Slim::Utils::Timers::killTimers(undef, \&_processMusicBrainzYearQueue) };
     eval { Slim::Utils::Timers::killTimers(undef, \&_processDeezerPopQueue) };
@@ -184,11 +187,56 @@ sub shutdownPlugin {
     $deezerPopTimerActive     = 0;
     $deezerPopRequestActive   = 0;
     $deezerPopBackoffUntil    = 0;
+    %tasteFetchInFlight       = ();
+    %popularityFetchInFlight  = ();
+    for my $st (values %activeStates) {
+        _clearStateTimers($st);
+    }
+    %activeStates = ();
     for my $job (values %profileTestJobs) {
         next unless ref $job eq 'HASH' && $job->{watchdogSub};
         eval { Slim::Utils::Timers::killTimers($job, $job->{watchdogSub}) };
         undef $job->{watchdogSub};
     }
+}
+
+sub _registerStateTimer {
+    my ($state, $target, $sub) = @_;
+    return unless $state && ref $state eq 'HASH' && $sub;
+    $state->{_timers} ||= [];
+    my $exists = grep { $_->[0] == $target && $_->[1] == $sub } @{$state->{_timers}};
+    push @{$state->{_timers}}, [ $target, $sub ] unless $exists;
+    $activeStates{"$state"} = $state;
+}
+
+sub _unregisterStateTimer {
+    my ($state, $target, $sub) = @_;
+    return unless $sub;
+    eval { Slim::Utils::Timers::killTimers($target, $sub) };
+    return unless $state && ref $state eq 'HASH' && ref $state->{_timers} eq 'ARRAY';
+    @{$state->{_timers}} = grep { !($_->[0] == $target && $_->[1] == $sub) } @{$state->{_timers}};
+    delete $activeStates{"$state"} unless @{$state->{_timers}};
+}
+
+sub _clearStateTimers {
+    my ($state) = @_;
+    return unless $state && ref $state eq 'HASH';
+    if (ref $state->{_timers} eq 'ARRAY') {
+        for my $entry (@{$state->{_timers}}) {
+            next unless ref $entry eq 'ARRAY' && $entry->[1];
+            eval { Slim::Utils::Timers::killTimers($entry->[0], $entry->[1]) };
+        }
+        @{$state->{_timers}} = ();
+    }
+    delete $activeStates{"$state"};
+}
+
+sub _redactSecrets {
+    my ($text) = @_;
+    return '' unless defined $text;
+    my $out = "$text";
+    $out =~ s/([?&;]?(?:api_key|token|password|sig)=)([^&\s]+)/${1}[REDACTED]/gi;
+    return $out;
 }
 
 sub onSettingsSaved {
@@ -238,7 +286,7 @@ sub _applyLogLevel {
     }
 }
 
-# Wrap async callbacks so unexpected exceptions cannot strand DSTM's active flag
+# Wrap async callbacks so unexpected exceptions cannot strand DSTM's active flag or leak timers
 sub _runGuarded {
     my ($state, $label, $code) = @_;
     my $ok = eval {
@@ -246,12 +294,15 @@ sub _runGuarded {
         return 1;
     };
     if (!$ok) {
-        my $err = $@ || 'unknown error';
+        my $err = _redactSecrets($@ || 'unknown error');
         $log->error("Unhandled error in $label (resetting DSTM active flag via empty callback): $err");
-        if ($state && ref $state eq 'HASH' && !$state->{finalized}) {
-            $state->{finalized} = 1;
-            if ($state->{cb} && $state->{client}) {
-                eval { $state->{cb}->($state->{client}, []) };
+        if ($state && ref $state eq 'HASH') {
+            _clearStateTimers($state);
+            if (!$state->{finalized}) {
+                $state->{finalized} = 1;
+                if ($state->{cb} && $state->{client}) {
+                    eval { $state->{cb}->($state->{client}, []) };
+                }
             }
         }
     }
@@ -1202,7 +1253,7 @@ sub _fetchBlissViaDstmPlugin {
         return if $called;
         $called = 1;
         if ($watchdogSub) {
-            eval { Slim::Utils::Timers::killTimers($state, $watchdogSub) };
+            _unregisterStateTimer($state, $state, $watchdogSub);
             undef $watchdogSub;
         }
         _runGuarded($state, 'Bliss Mixer (_dstmMix)', sub {
@@ -1243,6 +1294,7 @@ sub _fetchBlissViaDstmPlugin {
     $watchdogSub = sub {
         $finishDstm->([], 1);
     };
+    _registerStateTimer($state, $state, $watchdogSub);
     eval { Slim::Utils::Timers::setTimer($state, Time::HiRes::time() + $deadlineSec, $watchdogSub) };
 
     my $ok = eval {
@@ -1260,7 +1312,7 @@ sub _fetchBlissViaDstmPlugin {
 
     if (!$ok) {
         if ($watchdogSub) {
-            eval { Slim::Utils::Timers::killTimers($state, $watchdogSub) };
+            _unregisterStateTimer($state, $state, $watchdogSub);
             undef $watchdogSub;
         }
         $log->warn("Bliss Mixer (_dstmMix) call failed: $@");
@@ -1292,7 +1344,7 @@ sub _fetchBlissMixerCli {
             return if $handled;
             $handled = 1;
             if ($pollSub) {
-                eval { Slim::Utils::Timers::killTimers($state, $pollSub) };
+                _unregisterStateTimer($state, $state, $pollSub);
                 undef $pollSub;
             }
             _runGuarded($state, "Bliss Mixer (LMS plugin $cliCmd)", sub {
@@ -1377,6 +1429,7 @@ sub _fetchBlissMixerCli {
                 }
                 Slim::Utils::Timers::setTimer($state, Time::HiRes::time() + 0.25, $pollSub);
             };
+            _registerStateTimer($state, $state, $pollSub);
             Slim::Utils::Timers::setTimer($state, Time::HiRes::time() + 0.25, $pollSub);
         }
         return 1;
@@ -1852,6 +1905,26 @@ sub _evaluateCandidateTracks {
     if ($tasteSource ne 'off') {
         $state->{tasteCached} = _getTasteCacheCount($profile);
     }
+
+    # Record pure acoustic rank BEFORE hybrid re-ranking so fallbackUnrated does not double-count taste
+    my %evalPopByUrl;
+    my $unratedCount = scalar @eligibleUnrated;
+    my @unratedWithRank;
+    for my $i (0 .. ($unratedCount - 1)) {
+        my $t = $eligibleUnrated[$i];
+        my $acoustic = $unratedCount > 1 ? (100 - int(($i / $unratedCount) * 60)) : 100;
+        my $pop = 0;
+        if ($popMode eq 'prefer') {
+            $pop = _getTrackPopularityScore($t, $profile)->{score} || 0;
+            $evalPopByUrl{$t->url} = $pop if $t->can('url') && defined $t->url;
+        }
+        push @unratedWithRank, {
+            track    => $t,
+            acoustic => $acoustic,
+            pop      => $pop,
+        };
+    }
+
     if (($tasteSource ne 'off' && $tasteWeight > 0) || $popMode eq 'prefer') {
         my $w = $tasteWeight > 100 ? 1 : ($tasteWeight / 100);
         my $sortByHybrid = sub {
@@ -1871,7 +1944,10 @@ sub _evaluateCandidateTracks {
                 }
                 my $hybrid = $base;
                 if ($popMode eq 'prefer') {
-                    my $pop = _getTrackPopularityScore($t, $profile)->{score} || 0;
+                    my $u = ($t->can('url') && defined $t->url) ? $t->url : '';
+                    my $pop = (length($u) && exists $evalPopByUrl{$u})
+                        ? $evalPopByUrl{$u}
+                        : (_getTrackPopularityScore($t, $profile)->{score} || 0);
                     $hybrid = (0.7 * $base) + (0.3 * $pop);
                 }
                 push @scored, [ $hybrid, $t ];
@@ -1883,17 +1959,6 @@ sub _evaluateCandidateTracks {
     }
     $state->{tasteChecked} += $attemptTasteChecked;
     $state->{tasteHits}    += $attemptTasteHits;
-
-    # Record rank for unrated fallback candidates after hybrid re-ranking (never low-rated tracks)
-    my $unratedCount = scalar @eligibleUnrated;
-    my @unratedWithRank;
-    for my $i (0 .. ($unratedCount - 1)) {
-        my $acoustic = $unratedCount > 1 ? (100 - int(($i / $unratedCount) * 60)) : 100;
-        push @unratedWithRank, {
-            track    => $eligibleUnrated[$i],
-            acoustic => $acoustic,
-        };
-    }
 
     # Build cooldown snapshot once per response instead of once per candidate
     my $cooldownSnap = _buildCooldownSnapshot(
@@ -2086,8 +2151,10 @@ sub _batchFetchRecentSongKeys {
         }
         return 1;
     };
+    my $joinErr = $@ || 'unavailable';
     return \%recent if $joinedOk;
 
+    $log->debug("Recent song-key SQL join unavailable ($joinErr); falling back to per-URL lookup.");
     # Fallback for older/custom schemas where the join fails
     eval {
         my $rows = $dbh->selectall_arrayref(
@@ -2213,31 +2280,35 @@ sub _refreshTasteCacheIfNeeded {
                 );
                 my $http = Slim::Networking::SimpleAsyncHTTP->new(
                     sub {
-                        delete $tasteFetchInFlight{$ck};
                         my $res = shift;
-                        my $data = eval { from_json($res->content) };
-                        return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{artists} eq 'ARRAY';
-                        my %scores;
-                        my $maxCount = 1;
-                        for my $a (@{$data->{payload}->{artists}}) {
-                            my $c = $a->{listen_count} || 0;
-                            $maxCount = $c if $c > $maxCount;
-                        }
-                        for my $a (@{$data->{payload}->{artists}}) {
-                            next unless $a->{artist_name};
-                            my $norm = int((($a->{listen_count} || 0) / $maxCount) * 100);
-                            $norm = 1 if $norm < 1 && ($a->{listen_count} || 0) > 0;
-                            next unless $norm > 0;
-                            my $keyName = _normalizeArtistKey($a->{artist_name});
-                            $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
-                        }
-                        _cacheSet($ck, \%scores, $ttlSec);
-                        $log->info(sprintf('Cached %d ListenBrainz artists for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
+                        _runGuarded(undef, 'ListenBrainz taste cache response', sub {
+                            delete $tasteFetchInFlight{$ck};
+                            my $data = eval { from_json($res->content) };
+                            return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{artists} eq 'ARRAY';
+                            my %scores;
+                            my $maxCount = 1;
+                            for my $a (@{$data->{payload}->{artists}}) {
+                                my $c = $a->{listen_count} || 0;
+                                $maxCount = $c if $c > $maxCount;
+                            }
+                            for my $a (@{$data->{payload}->{artists}}) {
+                                next unless $a->{artist_name};
+                                my $norm = int((($a->{listen_count} || 0) / $maxCount) * 100);
+                                $norm = 1 if $norm < 1 && ($a->{listen_count} || 0) > 0;
+                                next unless $norm > 0;
+                                my $keyName = _normalizeArtistKey($a->{artist_name});
+                                $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
+                            }
+                            _cacheSet($ck, \%scores, $ttlSec);
+                            $log->info(sprintf('Cached %d ListenBrainz artists for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
+                        });
                     },
                     sub {
-                        delete $tasteFetchInFlight{$ck};
                         my ($httpErr, $error) = @_;
-                        $log->warn("ListenBrainz cache refresh failed: $error");
+                        _runGuarded(undef, 'ListenBrainz taste cache error', sub {
+                            delete $tasteFetchInFlight{$ck};
+                            $log->warn('ListenBrainz cache refresh failed: ' . _redactSecrets($error));
+                        });
                     },
                     { timeout => 8 }
                 );
@@ -2257,43 +2328,48 @@ sub _refreshTasteCacheIfNeeded {
             if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
                 $tasteFetchInFlight{$ck} = $now;
                 my $period = $range eq 'month' ? '1month' : ($range eq 'all_time' ? 'overall' : '12month');
-                my $url = sprintf(
-                    'https://ws.audioscrobbler.com/2.0/?method=user.gettopartists&user=%s&api_key=%s&period=%s&limit=250&format=json',
+                my $url = 'https://ws.audioscrobbler.com/2.0/';
+                my $formBody = sprintf(
+                    'method=user.gettopartists&user=%s&api_key=%s&period=%s&limit=250&format=json',
                     uri_escape_utf8($lfmUser),
                     uri_escape_utf8($lfmKey),
                     uri_escape_utf8($period)
                 );
                 my $http = Slim::Networking::SimpleAsyncHTTP->new(
                     sub {
-                        delete $tasteFetchInFlight{$ck};
                         my $res = shift;
-                        my $data = eval { from_json($res->content) };
-                        return unless $data && ref $data->{topartists} eq 'HASH' && ref $data->{topartists}->{artist} eq 'ARRAY';
-                        my %scores;
-                        my $maxCount = 1;
-                        for my $a (@{$data->{topartists}->{artist}}) {
-                            my $c = $a->{playcount} || 0;
-                            $maxCount = $c if $c > $maxCount;
-                        }
-                        for my $a (@{$data->{topartists}->{artist}}) {
-                            next unless $a->{name};
-                            my $norm = int((($a->{playcount} || 0) / $maxCount) * 100);
-                            $norm = 1 if $norm < 1 && ($a->{playcount} || 0) > 0;
-                            next unless $norm > 0;
-                            my $keyName = _normalizeArtistKey($a->{name});
-                            $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
-                        }
-                        _cacheSet($ck, \%scores, $ttlSec);
-                        $log->info(sprintf('Cached %d Last.fm artists for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
+                        _runGuarded(undef, 'Last.fm taste cache response', sub {
+                            delete $tasteFetchInFlight{$ck};
+                            my $data = eval { from_json($res->content) };
+                            return unless $data && ref $data->{topartists} eq 'HASH' && ref $data->{topartists}->{artist} eq 'ARRAY';
+                            my %scores;
+                            my $maxCount = 1;
+                            for my $a (@{$data->{topartists}->{artist}}) {
+                                my $c = $a->{playcount} || 0;
+                                $maxCount = $c if $c > $maxCount;
+                            }
+                            for my $a (@{$data->{topartists}->{artist}}) {
+                                next unless $a->{name};
+                                my $norm = int((($a->{playcount} || 0) / $maxCount) * 100);
+                                $norm = 1 if $norm < 1 && ($a->{playcount} || 0) > 0;
+                                next unless $norm > 0;
+                                my $keyName = _normalizeArtistKey($a->{name});
+                                $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
+                            }
+                            _cacheSet($ck, \%scores, $ttlSec);
+                            $log->info(sprintf('Cached %d Last.fm artists for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
+                        });
                     },
                     sub {
-                        delete $tasteFetchInFlight{$ck};
                         my ($httpErr, $error) = @_;
-                        $log->warn("Last.fm cache refresh failed: $error");
+                        _runGuarded(undef, 'Last.fm taste cache error', sub {
+                            delete $tasteFetchInFlight{$ck};
+                            $log->warn('Last.fm cache refresh failed: ' . _redactSecrets($error));
+                        });
                     },
                     { timeout => 8 }
                 );
-                $http->get($url);
+                $http->post($url, 'Content-Type' => 'application/x-www-form-urlencoded', $formBody);
             }
         }
     }
@@ -2474,43 +2550,48 @@ sub _queueLastFmArtistPopularityFetch {
 
     $popularityFetchInFlight{$ck} = $now;
     my $ttlSec = _getPopularityCacheTtlSec();
-    my $url = sprintf(
-        'https://ws.audioscrobbler.com/2.0/?method=artist.gettoptracks&artist=%s&limit=25&autocorrect=1&api_key=%s&format=json',
+    my $url = 'https://ws.audioscrobbler.com/2.0/';
+    my $formBody = sprintf(
+        'method=artist.gettoptracks&artist=%s&limit=25&autocorrect=1&api_key=%s&format=json',
         uri_escape_utf8($artistName),
         uri_escape_utf8($lfmKey)
     );
     my $http = Slim::Networking::SimpleAsyncHTTP->new(
         sub {
-            delete $popularityFetchInFlight{$ck};
             my $res = shift;
-            my $data = eval { from_json($res->content) };
-            my %scores;
-            if ($data && ref $data->{toptracks} eq 'HASH' && ref $data->{toptracks}->{track} eq 'ARRAY') {
-                my $list = $data->{toptracks}->{track};
-                my $total = scalar(@$list) || 1;
-                for my $i (0 .. $#$list) {
-                    my $tr = $list->[$i] or next;
-                    my $normTitle = _normalizeSongTitle($tr->{name} || '');
-                    next unless length $normTitle;
-                    # Rank 1 = 100, top 5 >= 80 (strict), top 10 >= 60 (normal), top 25 >= 35 (relaxed)
-                    my $score = 100 - int(($i / ($total > 1 ? $total - 1 : 1)) * 65);
-                    $score = 100 if $i == 0;
-                    $score = 35 if $score < 35;
-                    $scores{$normTitle} = $score if !defined $scores{$normTitle} || $score > $scores{$normTitle};
+            _runGuarded(undef, 'Last.fm top tracks response', sub {
+                delete $popularityFetchInFlight{$ck};
+                my $data = eval { from_json($res->content) };
+                my %scores;
+                if ($data && ref $data->{toptracks} eq 'HASH' && ref $data->{toptracks}->{track} eq 'ARRAY') {
+                    my $list = $data->{toptracks}->{track};
+                    my $total = scalar(@$list) || 1;
+                    for my $i (0 .. $#$list) {
+                        my $tr = $list->[$i] or next;
+                        my $normTitle = _normalizeSongTitle($tr->{name} || '');
+                        next unless length $normTitle;
+                        # Rank 1 = 100, top 5 >= 80 (strict), top 10 >= 60 (normal), top 25 >= 35 (relaxed)
+                        my $score = 100 - int(($i / ($total > 1 ? $total - 1 : 1)) * 65);
+                        $score = 100 if $i == 0;
+                        $score = 35 if $score < 35;
+                        $scores{$normTitle} = $score if !defined $scores{$normTitle} || $score > $scores{$normTitle};
+                    }
                 }
-            }
-            # Cache even empty results to avoid repeatedly hitting Last.fm for obscure artists
-            _cacheSet($ck, \%scores, $ttlSec);
-            $log->debug(sprintf('Cached %d Last.fm top tracks for "%s"', scalar(keys %scores), $artistName));
+                # Cache even empty results to avoid repeatedly hitting Last.fm for obscure artists
+                _cacheSet($ck, \%scores, $ttlSec);
+                $log->debug(sprintf('Cached %d Last.fm top tracks for "%s"', scalar(keys %scores), $artistName));
+            });
         },
         sub {
-            delete $popularityFetchInFlight{$ck};
             my ($httpErr, $error) = @_;
-            $log->warn("Last.fm top tracks lookup failed for '$artistName': $error");
+            _runGuarded(undef, 'Last.fm top tracks error', sub {
+                delete $popularityFetchInFlight{$ck};
+                $log->warn("Last.fm top tracks lookup failed for '$artistName': " . _redactSecrets($error));
+            });
         },
         { timeout => 8 }
     );
-    $http->get($url);
+    $http->post($url, 'Content-Type' => 'application/x-www-form-urlencoded', $formBody);
     return 1;
 }
 
@@ -3010,7 +3091,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.1 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.2.2 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -3451,13 +3532,14 @@ sub _finalizeSelection {
     my ($state) = @_;
     return if !$state || $state->{finalized};
     $state->{finalized} = 1;
+    _clearStateTimers($state);
     my $client = $state->{client};
     my $ok = eval {
         _finalizeSelectionImpl($state);
         return 1;
     };
     if (!$ok) {
-        my $err = $@ || 'unknown error';
+        my $err = _redactSecrets($@ || 'unknown error');
         $log->error("Unhandled error in _finalizeSelection (resetting DSTM active flag via empty callback): $err");
         if ($state->{cb} && $client) {
             eval { $state->{cb}->($client, []) };
@@ -3493,6 +3575,7 @@ sub _finalizeSelectionImpl {
     ) {
         my $tasteSource = $profile->{tasteSource} || 'off';
         my $tasteWeight = $profile->{tasteWeight} || 0;
+        my $popMode     = $profile->{popularityMode} || 'off';
         my $boostPct = $tasteWeight + 25;
         $boostPct = 100 if $boostPct > 100;
         my $wBoost = $boostPct / 100;
@@ -3500,12 +3583,17 @@ sub _finalizeSelectionImpl {
         my @rankedFallback;
         for my $entry (@{$state->{fallbackUnrated}}) {
             my $track = $entry->{track};
-            my $acoustic = $entry->{acoustic} || 50;
+            my $acoustic = defined $entry->{acoustic} ? $entry->{acoustic} : 50;
             my $taste = $tasteSource ne 'off' ? _getArtistTasteScore($track->artistName || '', $profile) : 0;
-            # Apply the same hybrid weighting across all fallback candidates so taste=0 does not outrank taste>0
-            my $score = $tasteSource ne 'off'
+            # Apply hybrid weighting once on pure acoustic rank so taste is not double-counted
+            my $base = $tasteSource ne 'off'
                 ? (((1 - $wBoost) * $acoustic) + ($wBoost * $taste))
                 : $acoustic;
+            my $score = $base;
+            if ($popMode eq 'prefer') {
+                my $pop = defined $entry->{pop} ? $entry->{pop} : (_getTrackPopularityScore($track, $profile)->{score} || 0);
+                $score = (0.7 * $base) + (0.3 * $pop);
+            }
             push @rankedFallback, {
                 track    => $track,
                 acoustic => $acoustic,
@@ -3980,17 +4068,6 @@ sub _finishDryRunJob {
     }
 }
 
-sub _countModuloUnratedSlotsUpTo {
-    my ($n, $uCount, $uInterval) = @_;
-    return 0 if !$n || $n <= 0 || !$uCount || $uCount <= 0 || !$uInterval || $uInterval <= 0;
-    $uCount = $uInterval if $uCount > $uInterval;
-    my $full = int($n / $uInterval);
-    my $rem  = $n % $uInterval;
-    my $threshold = $uInterval - $uCount;
-    my $extra = $rem > $threshold ? ($rem - $threshold) : 0;
-    return ($full * $uCount) + $extra;
-}
-
 sub _startNextDryRunRound {
     my ($job) = @_;
     return unless $job && $job->{status} eq 'running';
@@ -4043,17 +4120,18 @@ sub _startNextDryRunRound {
     my $stepWanted = $remaining < $baseStep ? $remaining : $baseStep;
 
     my $baseCount    = scalar(@{$job->{tracks}});
-    my $unratedAdded = $job->{dryRunUnratedCount} || 0;
     my $unratedSlots = 0;
     if (($profile->{unratedMode} || 'exclude') eq 'ratio') {
         my $uCount    = $profile->{unratedRatioCount} || 0;
         my $uInterval = $profile->{unratedRatioInterval} || 10;
         $uInterval = 1 if $uInterval < 1;
         $uCount    = $uInterval if $uCount > $uInterval;
-        my $targetByEnd = _countModuloUnratedSlotsUpTo($baseCount + $stepWanted, $uCount, $uInterval);
-        $unratedSlots = $targetByEnd - $unratedAdded;
-        $unratedSlots = 0 if $unratedSlots < 0;
-        $unratedSlots = $stepWanted if $unratedSlots > $stepWanted;
+        if ($uCount > 0) {
+            for my $slot (0 .. ($stepWanted - 1)) {
+                my $pos = ($baseCount + $slot) % $uInterval;
+                $unratedSlots++ if $pos >= ($uInterval - $uCount);
+            }
+        }
     }
 
     my %seenUrls = map { $_ => 1 } keys %{$job->{addedUrlMap}};
@@ -4145,7 +4223,6 @@ sub _finalizeDryRunRound {
         my $secs   = ($track->can('secs') && defined $track->secs) ? int($track->secs) : 0;
         my $rating = _getTrackRating($track, $metaMap);
         my $isUnrated = (!defined $rating || $rating <= 0) ? 1 : 0;
-        $job->{dryRunUnratedCount}++ if $isUnrated;
 
         push @{$job->{tracks}}, {
             url       => $u,
@@ -4233,7 +4310,6 @@ sub startProfileTestRun {
         usedSeedUrls       => {},
         addedUrlMap        => {},
         dryRunHistory      => [],
-        dryRunUnratedCount => 0,
         tracks             => [],
         onComplete         => $opts->{onComplete},
         watchdogSub        => undef,
@@ -4346,6 +4422,9 @@ sub playProfileTestRun {
     my $jobId = $opts->{jobId};
     my $job = defined $jobId ? $profileTestJobs{$jobId} : undef;
     return { status => 'not_found', error => 'not_found' } unless $job;
+    my $jobStatus = $job->{status} || '';
+    return { status => 'error', error => ($jobStatus eq 'running' ? 'not_ready' : 'job_failed') }
+        unless $jobStatus eq 'done';
 
     my $tracks = $job->{tracks} || [];
     my @urls = map { $_->{url} } grep { $_ && $_->{url} } @$tracks;

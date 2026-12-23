@@ -2,7 +2,7 @@
 <extension>
   <name>PLUGIN_OMNIFLOW</name>
   <module>Plugins::OmniFlow::Plugin</module>
-  <version>1.2.1</version>
+  <version>1.2.2</version>
   <description>PLUGIN_OMNIFLOW_DESC</description>
   <creator>CypherMK</creator>
   <defaultState>enabled</defaultState>

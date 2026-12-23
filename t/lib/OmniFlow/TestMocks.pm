@@ -482,12 +482,12 @@ BEGIN {
         return bless { store => $STORES{$ns} }, $class;
     }
     sub get {
-        die "Wide character in subroutine entry at /lms/Slim/Utils/DbCache.pm line 157.\n"
+        die "Wide character in subroutine entry\n"
             if defined $_[1] && $_[1] =~ /[^\x00-\xFF]/;
         return $_[0]->{store}{$_[1]};
     }
     sub set {
-        die "Wide character in subroutine entry at /lms/Slim/Utils/DbCache.pm line 157.\n"
+        die "Wide character in subroutine entry\n"
             if defined $_[1] && $_[1] =~ /[^\x00-\xFF]/;
         $_[0]->{store}{$_[1]} = $_[2];
     }
@@ -531,7 +531,11 @@ BEGIN {
     }
     sub killTimers {
         my ($obj, $sub) = @_;
-        @main::TIMERS = grep { !($_->{obj} == $obj && $_->{sub} == $sub) } @main::TIMERS;
+        @main::TIMERS = grep {
+            my $sameObj = (defined $_->{obj} && defined $obj) ? ($_->{obj} == $obj) : (!defined $_->{obj} && !defined $obj);
+            my $sameSub = (defined $_->{sub} && defined $sub) ? ($_->{sub} == $sub) : (!defined $_->{sub} && !defined $sub);
+            !($sameObj && $sameSub);
+        } @main::TIMERS;
     }
 
     package Slim::Utils::PluginManager;

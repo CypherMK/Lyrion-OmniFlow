@@ -395,7 +395,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
 
     # Ratio mode (1 unrated per 10 tracks) must NOT let unrated tracks fill all slots ahead of rated tracks
     my @ratio_pool;
-    for my $i (1 .. 18) {
+    for my $i (1 .. 20) {
         my $t = MockTrack->new(
             id     => 500 + $i,
             url    => "file:///music/Ratio/rated_$i.flac",
@@ -508,6 +508,28 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
 
     my $missPlay = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => 'nonexistent_job_999' });
     is($missPlay->{status}, 'not_found', 'playProfileTestRun returns not_found for unknown job');
+
+    # N5-v1.1.7: playProfileTestRun refuses running/failed jobs without touching any player
+    {
+        no warnings 'redefine';
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub { return 1; };
+        my $runningId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+            profile => $dr_prof,
+            artist  => 'RatioRatedArtist 1',
+            title   => 'RatioRated 1',
+        });
+        @main::EXECUTED_COMMANDS = ();
+        my $rRun = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $runningId, player => $lvClient->id });
+        is($rRun->{status}, 'error', 'playProfileTestRun rejects running job');
+        is($rRun->{error}, 'not_ready', 'playProfileTestRun returns not_ready for running job');
+        is(scalar(@main::EXECUTED_COMMANDS), 0, 'playProfileTestRun running guard executes zero player commands');
+        Plugins::OmniFlow::Plugin::shutdownPlugin();
+    }
+    @main::EXECUTED_COMMANDS = ();
+    my $rErr = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $missId, player => $lvClient->id });
+    is($rErr->{status}, 'error', 'playProfileTestRun rejects failed job');
+    is($rErr->{error}, 'job_failed', 'playProfileTestRun returns job_failed for error job');
+    is(scalar(@main::EXECUTED_COMMANDS), 0, 'playProfileTestRun error guard executes zero player commands');
 
     # N2-v1.1.7: invalid/empty player in _handleWebTestPlay returns no_player without wiping clients()[0]
     @main::EXECUTED_COMMANDS = ();
@@ -697,6 +719,146 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is(scalar(@{$warmLbColdDzState->{selected}}), 1, 'P0: keeps uncached track during Deezer warmup');
     Plugins::OmniFlow::Plugin::shutdownPlugin();
     local $main::PREFS{lastfmApiKey} = 'test_api_key_placeholder';
+
+    # v1.2.2 regression: Last.fm api_key must be sent via POST body (never URL) & redacted in logs, plus _runGuarded on taste callbacks
+    {
+        local $main::PREFS{tasteSource} = 'lastfm';
+        local $main::PREFS{lastfmUsername} = 'lfm_test_user';
+        local $main::PREFS{lastfmApiKey} = 'SUPER_SECRET_LFM_KEY_123';
+        local $main::LAST_HTTP_GET_URL = undef;
+        local $main::LAST_HTTP_POST = undef;
+        local $main::NEXT_HTTP_BODY = '{"topartists":{"artist":[{"name":"Miles Davis","playcount":"42"}]}}';
+        delete $popCache->{store}{'lfm_artists_lfm_test_user_year_250'};
+
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'lastfm', tasteRange => 'year' });
+        ok(!defined $main::LAST_HTTP_GET_URL, 'Last.fm taste refresh does not send HTTP GET with api_key in URL');
+        ok(defined $main::LAST_HTTP_POST && $main::LAST_HTTP_POST->{url} eq 'https://ws.audioscrobbler.com/2.0/', 'Last.fm taste refresh POSTs to clean 2.0 endpoint');
+        ok(defined $main::LAST_HTTP_POST && ($main::LAST_HTTP_POST->{body} || '') =~ /api_key=SUPER_SECRET_LFM_KEY_123/, 'Last.fm taste refresh sends api_key inside POST form body');
+
+        delete $popCache->{store}{'lfm_toptracks_bill withers'};
+        local $main::LAST_HTTP_POST = undef;
+        local $main::NEXT_HTTP_BODY = '{"toptracks":{"track":[{"name":"Lovely Day"}]}}';
+        Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Bill Withers');
+        ok(defined $main::LAST_HTTP_POST && ($main::LAST_HTTP_POST->{body} || '') =~ /method=artist\.gettoptracks.*api_key=SUPER_SECRET_LFM_KEY_123/, 'Last.fm artist.gettoptracks sends api_key inside POST form body');
+
+        # _redactSecrets strips api_key from logged error messages & _runGuarded catches taste callback crash
+        is(Plugins::OmniFlow::Plugin::_redactSecrets('HTTP failed https://ws.audioscrobbler.com/2.0/?api_key=SECRET99&format=json'), 'HTTP failed https://ws.audioscrobbler.com/2.0/?api_key=[REDACTED]&format=json', '_redactSecrets redacts api_key from error text');
+        delete $popCache->{store}{'lfm_artists_lfm_test_user_year_250'};
+        local $main::NEXT_HTTP_BODY = 'bad';
+        my $crashCaught = eval {
+            no warnings 'redefine';
+            local *Plugins::OmniFlow::Plugin::from_json = sub { die "taste boom api_key=SECRET_BOOM_42" };
+            Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'lastfm', tasteRange => 'year' });
+            1;
+        };
+        ok($crashCaught, '_refreshTasteCacheIfNeeded wraps callbacks in _runGuarded so JSON/callback errors do not escape');
+        Plugins::OmniFlow::Plugin::shutdownPlugin();
+    }
+
+    # v1.2.2 regression (B2): _runGuarded clears registered state timers on exception
+    {
+        @main::TIMERS = ();
+        my $timerSub = sub {};
+        my $errState = {
+            client => $lvClient,
+            cb => sub {},
+            finalized => 0,
+        };
+        Plugins::OmniFlow::Plugin::_registerStateTimer($errState, $errState, $timerSub);
+        Slim::Utils::Timers::setTimer($errState, time() + 10, $timerSub);
+        is(scalar(@main::TIMERS), 1, 'B2 precondition: active state timer registered');
+        Plugins::OmniFlow::Plugin::_runGuarded($errState, 'B2 timer cleanup test', sub { die "boom" });
+        is(scalar(@main::TIMERS), 0, 'B2: _runGuarded clears active state timers on exception');
+    }
+
+    # v1.2.2 regression (N3): fallbackUnrated keeps pure acoustic rank (no double-taste) and honors prefer popularity
+    {
+        my $popUnr1 = MockTrack->new(id => 951, url => 'file:///music/FB/U1.flac', title => 'Hit Unrated', artist => 'Bill Withers', album => 'A', genre => 'Soul', secs => 200);
+        my $popUnr2 = MockTrack->new(id => 952, url => 'file:///music/FB/U2.flac', title => 'Deep Unrated', artist => 'Studio Quintet', album => 'B', genre => 'Soul', secs => 200);
+        $main::TRACKS_BY_URL{$popUnr1->url} = $popUnr1;
+        $main::TRACKS_BY_URL{$popUnr2->url} = $popUnr2;
+        $main::MOCK_PERSISTENT{$popUnr1->url} = { rating => 0 };
+        $main::MOCK_PERSISTENT{$popUnr2->url} = { rating => 0 };
+        $popCache->set('lb_global_recordings_1000', { 'bill withers::lovely day' => 95, 'bill withers::hit unrated' => 95 });
+        $popCache->set('lb_artists_test_lb_year_500', { 'studio quintet' => 100 });
+        local $main::PREFS{listenbrainzUsername} = 'test_lb';
+
+        my $fbOut = [];
+        my $fbState = {
+            client => $lvClient,
+            cb => sub { $fbOut = $_[1] || []; },
+            finalized => 0,
+            profile => {
+                mixSource => 'musicip', minRating => 60, unratedMode => 'ratio',
+                unratedRatioCount => 1, unratedRatioInterval => 10,
+                fallbackBehavior => 'retry_next_seed',
+                tasteSource => 'listenbrainz', tasteWeight => 80, tasteRange => 'year',
+                popularityMode => 'prefer', popularitySource => 'listenbrainz',
+                trackRepeatDays => 0, dedupeSongVersions => 0, minDurationSec => 0, maxDurationSec => 0,
+                artistCooldown => 0, albumCooldown => 0, trackCooldown => 0,
+                libraryViewMode => 'all', libraryViewId => '',
+            },
+            libraryId => '', seeds => [$hitTrack], attempt => 1, maxRetries => 1,
+            wanted => 1, unratedSlots => 0, selected => [], fallbackUnrated => [], seenUrls => {},
+            skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+        };
+        # U1 starts rank #0 (pure acoustic=100, pop=95), U2 starts rank #1 (pure acoustic=70, taste=100)
+        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+            $fbState, $hitTrack,
+            [
+                { lmsPath => '/music/FB/U1.flac', url => $popUnr1->url, track => $popUnr1 },
+                { lmsPath => '/music/FB/U2.flac', url => $popUnr2->url, track => $popUnr2 },
+            ],
+            'MusicIP'
+        );
+        my ($u1Entry) = grep { $_->{track}->url eq $popUnr1->url } @{$fbState->{fallbackUnrated}};
+        ok($u1Entry && $u1Entry->{acoustic} == 100 && $u1Entry->{pop} == 95, 'N3: fallbackUnrated preserves pure acoustic=100 and pop=95 regardless of hybrid sort');
+        is(scalar(@$fbOut), 1, 'N3: fallbackUnrated selects one unrated track instead of dropping to Nummermix');
+    }
+
+    # v1.2.2 regression (N5 / N3-rest): dryRun per-batch unratedSlots does NOT accumulate debt across empty-unrated rounds
+    {
+        no warnings 'redefine';
+        my @debtExtraRated;
+        for my $ei (19 .. 22) {
+            my $et = MockTrack->new(
+                id => 550 + $ei, url => "file:///music/Ratio/rated_$ei.flac",
+                title => "RatioRated $ei", artist => "RatioRatedArtist $ei",
+                album => "RatioRatedAlbum $ei", secs => 200, genre => 'Rock',
+            );
+            $main::TRACKS_BY_URL{$et->url} = $et;
+            $main::MOCK_PERSISTENT{$et->url} = { rating => 80, lastPlayed => 0, playCount => 50 };
+            push @debtExtraRated, $et;
+        }
+        my $roundIdx = 0;
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            my ($self) = @_;
+            $roundIdx++;
+            # Round 1 returns 10 non-seed rated tracks (baseCount becomes 10 on Round 2).
+            # Round 2 returns 10 unrated + 12 non-seed rated tracks; per-batch parity allows only 1 unrated slot (not 2!).
+            my @list = $roundIdx == 1
+                ? (@ratio_pool[1..10])
+                : (@ratio_unrated[0..9], @ratio_pool[11..17], @debtExtraRated);
+            $self->{mock_content} = join("\n", map { my $p = $_->url; $p =~ s{^file://}{}; $p } @list) . "\n";
+            $self->{cb}->($self) if $self->{cb};
+        };
+        my $debtJob = Plugins::OmniFlow::Plugin::startProfileTestRun({
+            profile => {
+                %$dr_prof,
+                tracksToAdd          => 10,
+                unratedMode          => 'ratio',
+                unratedRatioCount    => 1,
+                unratedRatioInterval => 10,
+            },
+            artist            => 'RatioRatedArtist 1',
+            title             => 'RatioRated 1',
+            targetCount       => 20,
+            deterministicSeed => 1,
+        });
+        my $debtSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($debtJob);
+        my $debtUnrated = scalar grep { $_->{unrated} } @{$debtSt->{tracks} || []};
+        is($debtUnrated, 1, "N5: dryRun matches per-batch modulo (1 unrated in round 2 instead of accumulating debt, got=$debtUnrated)");
+    }
 
     # Now negative-cache Deezer miss -> pending=0 -> only mode filters obscure track and keeps hit
     $popCache->set("deezer_pop_${obscKey}", { score => 0, rank => 0 });

@@ -629,6 +629,7 @@
     };
     var testTabActive = false;
     var testPollTimer = null;
+    var testPollCount = 0;
     var testCountdownTimer = null;
     var testStartedAtMs = 0;
     var testTimeLimitSec = 30;
@@ -1274,7 +1275,8 @@
               testStartedAtMs = Date.now() - data.elapsedMs;
             }
             updateTestCountdown();
-            testPollTimer = setTimeout(function () { pollTestJob(jobId); }, 450);
+            testPollCount++;
+            testPollTimer = setTimeout(function () { pollTestJob(jobId); }, testPollCount <= 4 ? 500 : 1000);
             return;
           }
           stopTestTimers();
@@ -1350,7 +1352,8 @@
               testStartedAtMs = Date.now() - data.elapsedMs;
             }
             updateTestCountdown();
-            testPollTimer = setTimeout(function () { pollTestJob(data.id); }, 350);
+            testPollCount = 0;
+            testPollTimer = setTimeout(function () { pollTestJob(data.id); }, 500);
             return;
           }
           stopTestTimers();
