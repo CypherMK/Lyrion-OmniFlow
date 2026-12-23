@@ -42,43 +42,4 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 
 ## Automated Releases (GitHub Actions)
 
-Pushing a version tag (e.g. `git tag v1.2.0 && git push origin v1.2.0`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.2.0.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
-
-
-# OmniFlow Quick Manual
-
-## 1. Requirements
-* **Lyrion Music Server (LMS)** with the built-in **Don't Stop The Music (DSTM)** plugin enabled.
-* At least one acoustic mixer: **Bliss Mixer** (LMS plugin or standalone server) or **MusicIP**.
-
-## 2. Install
-1. In LMS, go to **Settings → Plugins → Additional Repositories**.
-2. Add: `https://raw.githubusercontent.com/CypherMK/Lyrion-OmniFlow/main/repo.xml`
-3. Install **OmniFlow** and restart LMS.
-
-## 3. One-Time Setup (General Settings)
-Go to **Settings → Advanced → OmniFlow — General Settings**:
-* **Servers:** Set your **MusicIP** and/or **Bliss Mixer** host and port (plus path mapping if LMS and your mixer use different music folder paths).
-* **Accounts (optional):** Enter your **ListenBrainz** username (no key needed) or **Last.fm** credentials for personal taste weighting.
-* **Cache & Logs:** Keep default cache periods (30 days for hits, 90 days for MusicBrainz years); enable **Debug logging** only when troubleshooting.
-
-## 4. Configure Mix Profiles
-Go to **Settings → Advanced → OmniFlow** (Mix Profiles):
-* **Tabs:** Switch profiles, click **`+`** to create one, or click **Duplicate** to copy an existing profile.
-* **Mix Engine:** Pick **MusicIP** or **Bliss Mixer**, set style/variety/mix size, and artist/album/track cooldowns.
-* **Library View:** Restrict the profile to your full library, the player's active Library View, or one fixed view.
-* **Ratings & Unrated:** Set the minimum star rating (`0` = no minimum) and whether unrated tracks are excluded, allowed, or mixed in at a fixed ratio (`X per Y tracks`).
-* **Exclusions & Duration:** Filter out genres, artists, folders, keywords, compilations, duplicate song versions (remasters/live/edits), and overly short or long tracks.
-* **Global Hits Filter (no API key needed):** Choose **Prefer hits** or **Hits only** (`Relaxed >= 35`, `Normal >= 60`, `Strict >= 80`). **Auto** mode uses free **Deezer** + **ListenBrainz** (plus optional Last.fm) and keeps the highest score.
-* **Year & Decade Filter:** Click a decade preset (`60s`–`20s`) or enter years. Choose whether to read local tags only, fall back to **MusicBrainz** for missing years, or look up MusicBrainz original release years first *(note: MusicBrainz lookups are throttled to 1 track per 3.5s on cold cache)*.
-* **Taste Profile (optional):** Blend your ListenBrainz / Last.fm top artists into track ordering without bypassing filters.
-
-Click **Apply** to save.
-
-## 5. Preview & Start Playing
-* **Test Profile:** Open the **Test Profile** tab in OmniFlow settings to preview up to 50 matching tracks and see what was skipped, then click **Play now** to send them to any player.
-* **Automatic DSTM Playback:** Go to **Settings → Player → Don't Stop The Music** and select your **OmniFlow: \<Profile Name\>** mix for that player. When the queue nearly finishes, OmniFlow refills it automatically.
-
-## 6. Quick Troubleshooting
-* **0 tracks added / falls back to another mix:** Your filters (e.g., strict hits + narrow decade + high min rating) are too tight for the seed track, or external caches are still warming up in the background. Relax one rule or run **Test Profile** to see the exact skip counts.
-* **After an update:** Always restart LMS and hard-refresh the browser page (**Ctrl+Shift+R**).
+Pushing a version tag (e.g. `git tag v1.2.1 && git push origin v1.2.1`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.2.1.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.

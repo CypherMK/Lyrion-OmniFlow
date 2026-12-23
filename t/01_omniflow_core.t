@@ -509,6 +509,23 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     my $missPlay = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => 'nonexistent_job_999' });
     is($missPlay->{status}, 'not_found', 'playProfileTestRun returns not_found for unknown job');
 
+    # N2-v1.1.7: invalid/empty player in _handleWebTestPlay returns no_player without wiping clients()[0]
+    @main::EXECUTED_COMMANDS = ();
+    my $noPlayerJson = Plugins::OmniFlow::Plugin::_handleWebTestPlay(
+        $lvClient,
+        { jobId => $fbJobId, player => '' },
+        undef,
+        MockHttpConn->new('POST'),
+        MockWebResponse->new
+    );
+    ok(ref $noPlayerJson eq 'SCALAR' && $$noPlayerJson =~ /"error":"no_player"/, '_handleWebTestPlay returns no_player when player param is empty');
+    is(scalar(@main::EXECUTED_COMMANDS), 0, '_handleWebTestPlay does not touch unrelated player when player param is empty');
+
+    # N1-v1.1.7: _isNonPostHttpRequest detects GET on $response->request even when $httpClient has no request() method
+    my $respReqGet = MockWebResponse->new(request => MockHttpReq->new('GET'));
+    Plugins::OmniFlow::Plugin::_handleWebTestPlay($lvClient, { jobId => $fbJobId, player => $lvClient->id }, undef, bless({}, 'MockBareSocket'), $respReqGet);
+    is($respReqGet->code, 405, '_handleWebTestPlay rejects GET via $response->request when socket has no request()');
+
     my $playGetRes = MockWebResponse->new;
     Plugins::OmniFlow::Plugin::_handleWebTestPlay($lvClient, { jobId => $fbJobId }, undef, MockHttpConn->new('GET'), $playGetRes);
     is($playGetRes->code, 405, '_handleWebTestPlay rejects non-POST GET with HTTP 405');
@@ -586,19 +603,21 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is($dzOnly->{source}, 'Deezer', 'deezer source labels Deezer');
     my $autoRescue = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($rescueTrack, { popularitySource => 'auto' });
     is($autoRescue->{score}, 78, 'keyless auto mode rescues low ListenBrainz score (32) with Deezer (78)');
-    ok($autoRescue->{source} =~ /Deezer/ && $autoRescue->{source} =~ /ListenBrainz/, 'auto mode lists combined keyless sources');
+    is($autoRescue->{source}, 'Deezer', 'auto mode labels winning source only (no misleading blend)');
     local $main::PREFS{lastfmApiKey} = 'test_api_key_placeholder';
 
     {
         no warnings 'redefine';
         my $dzNow = 5000.0;
         my $dzCount = 0;
-        my $dzOkCb;
+        my ($dzOkCb, $dzErrCb);
         local *MockDzRes::content = sub { return $_[0]->{_content}; };
+        local *MockDzHttpErr::code = sub { return $_[0]->{_code}; };
         local *Time::HiRes::time = sub { $dzNow };
         local *Slim::Networking::SimpleAsyncHTTP::new = sub {
             my ($class, $okCb, $errCb) = @_;
-            $dzOkCb = $okCb;
+            $dzOkCb  = $okCb;
+            $dzErrCb = $errCb;
             return bless {}, $class;
         };
         local *Slim::Networking::SimpleAsyncHTTP::get = sub {
@@ -616,8 +635,10 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
 
         my $dzQ1 = MockTrack->new(id => 905, url => 'file:///music/Hit/DzQ1.flac', title => 'Hit One', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
         my $dzQ2 = MockTrack->new(id => 906, url => 'file:///music/Hit/DzQ2.flac', title => 'Hit Two', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        my $dzQ3 = MockTrack->new(id => 907, url => 'file:///music/Hit/DzQ3.flac', title => 'Hit Three', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
         Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ1);
         Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ2);
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ3);
         Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
         is($dzCount, 1, 'Deezer queue dispatches 1 request at a time');
         Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
@@ -630,9 +651,55 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         $dzOkCb->(bless { _content => '{"data":[]}' }, 'MockDzRes');
         my $dzNeg = $popCache->get('deezer_pop_act dz::hit two');
         is($dzNeg->{score}, 0, 'Deezer callback negative-caches missing tracks as score 0');
+
+        # N9: Deezer HTTP 429 error object triggers backoff window
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 3, 'Deezer queue dispatches 3rd item');
+        $dzErrCb->(bless({ _code => 429 }, 'MockDzHttpErr'), 'Too Many Requests');
+        $dzNow += 2;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 3, 'Deezer HTTP 429 error code triggers 10s backoff window');
     }
 
-    # Hits only + minRating=0 + unratedMode=allow filters obscure track, keeps hit, and still blocks low local rating
+    # N6: shutdownPlugin clears pending queues and kills timers
+    {
+        my $killed = 0;
+        no warnings 'redefine';
+        local *Slim::Utils::Timers::killTimers = sub { $killed++; return 1 };
+        Plugins::OmniFlow::Plugin::shutdownPlugin();
+        ok($killed >= 2, 'shutdownPlugin kills both MusicBrainz and Deezer queue timers');
+    }
+
+    # P0 regression (v1.2.1): LB warm + Deezer cold + source=auto must fail-open while Deezer is still pending
+    local $main::PREFS{lastfmApiKey} = '';
+    my $obscKey = Plugins::OmniFlow::Plugin::_buildSongVersionKey($obscureTrack->artistName, $obscureTrack->title);
+    delete $popCache->{store}{"deezer_pop_${obscKey}"};
+    my $warmLbColdDzState = {
+        client => $lvClient,
+        profile => {
+            mixSource => 'musicip', minRating => 40, unratedMode => 'allow',
+            trackRepeatDays => 0, dedupeSongVersions => 0, minDurationSec => 0, maxDurationSec => 0,
+            artistCooldown => 0, albumCooldown => 0, trackCooldown => 0,
+            tasteSource => 'off', tasteWeight => 0,
+            popularityMode => 'only', popularityStrictness => 'strict', popularitySource => 'auto',
+            libraryViewMode => 'all', libraryViewId => '',
+        },
+        libraryId => '', seeds => [$hitTrack], wanted => 5, unratedSlots => 0,
+        selected => [], fallbackUnrated => [], seenUrls => {},
+        skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+    };
+    Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+        $warmLbColdDzState, $obscureTrack,
+        [{ lmsPath => '/music/Hit/Obscure.flac', url => $obscureTrack->url, track => $obscureTrack }],
+        'MusicIP'
+    );
+    is($warmLbColdDzState->{skipStats}{notPopular}, 0, 'P0: Hits only fails open when LB is warm but Deezer lookup is still pending');
+    is(scalar(@{$warmLbColdDzState->{selected}}), 1, 'P0: keeps uncached track during Deezer warmup');
+    Plugins::OmniFlow::Plugin::shutdownPlugin();
+    local $main::PREFS{lastfmApiKey} = 'test_api_key_placeholder';
+
+    # Now negative-cache Deezer miss -> pending=0 -> only mode filters obscure track and keeps hit
+    $popCache->set("deezer_pop_${obscKey}", { score => 0, rank => 0 });
     my $popState = {
         client => $lvClient,
         profile => {
@@ -668,7 +735,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is($popState->{skipStats}{notPopular}, 1, 'Hits only counts obscure track under skipStats.notPopular');
     is($popState->{skipStats}{ratingLow}, 1, 'Hits only still blocks low local rating (20 < 40)');
 
-    # Year & decade filter (v1.2.0): range bounds, swapped bounds, and unknownYearMode allow/exclude
+    # Year & decade filter (v1.2.1): range bounds, swapped bounds, and unknownYearMode allow/exclude
     my $yr70s = MockTrack->new(id => 911, url => 'file:///music/Yr/70s.flac', title => 'Classic 78', artist => 'Artist A', album => 'A', genre => 'Rock', secs => 220, year => 1978);
     my $yr80s = MockTrack->new(id => 912, url => 'file:///music/Yr/80s.flac', title => 'Neon 84', artist => 'Artist B', album => 'B', genre => 'Pop', secs => 220, year => 1984);
     my $yr90s = MockTrack->new(id => 913, url => 'file:///music/Yr/90s.flac', title => 'Grunge 93', artist => 'Artist C', album => 'C', genre => 'Rock', secs => 220, year => 1993);
@@ -768,6 +835,24 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     my $rNeg = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($mbNeg, { yearSource => 'tag_then_musicbrainz' });
     is($rNeg->{year}, 0, 'negative-cached MusicBrainz lookup returns year=0');
     is($rNeg->{pending}, 0, 'negative-cached MusicBrainz lookup clears pending=0');
+
+    # Wide Unicode cache-key regression: DbCache.pm dies on wide chars > 0xFF unless ASCII-encoded
+    my $wideArtist = 'Anton' . chr(0x00ED) . 'n Dvo' . chr(0x0159) . chr(0x00E1) . 'k';
+    my $wideTitle  = 'Ain' . chr(0x2019) . 't No Sunshine ' . chr(0x2014) . ' ' . chr(0x68B6);
+    my $wideTrack  = MockTrack->new(id => 925, url => 'file:///music/Wide/01.flac', title => $wideTitle, artist => $wideArtist, album => 'Live', genre => 'Classical', secs => 240, year => 2020);
+    $main::MOCK_PERSISTENT{$wideTrack->url} = { rating => 80 };
+    $main::TRACKS{$wideTrack->url} = $wideTrack;
+    my $safeWideKey = Plugins::OmniFlow::Plugin::_safeCacheKey("deezer_pop_${wideArtist}::${wideTitle}");
+    ok(!utf8::is_utf8($safeWideKey) && $safeWideKey !~ /[^\x00-\x7F]/, '_safeCacheKey converts wide Unicode strings to pure ASCII octets');
+    Plugins::OmniFlow::Plugin::_cacheSet("deezer_pop_" . Plugins::OmniFlow::Plugin::_buildSongVersionKey($wideArtist, $wideTitle), { score => 82, rank => 820000 }, 86400);
+    my $widePopOk = eval {
+        my $pRes = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($wideTrack, { popularitySource => 'deezer', popularityMode => 'only' });
+        is($pRes->{score}, 82, 'wide Unicode track retrieves Deezer popularity cache without DbCache error');
+        my $yRes = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($wideTrack, { yearSource => 'musicbrainz_first' }, 1);
+        is($yRes->{year}, 2020, 'wide Unicode track resolves MusicBrainz cache lookup without DbCache error');
+        1;
+    };
+    ok($widePopOk, 'wide Unicode track/artist metadata never throws DbCache Wide character error');
 
     # MusicBrainz exponential backoff helper & sequential 503 retry handling
     is(Plugins::OmniFlow::Plugin::_computeMusicBrainzBackoff(0),  5,  'backoff starts at 5s');

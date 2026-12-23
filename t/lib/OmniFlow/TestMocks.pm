@@ -182,7 +182,8 @@ sub reset_state {
 
 {
     package MockWebResponse;
-    sub new          { return bless { code => 200, headers => {} }, $_[0]; }
+    sub new          { my ($c, %a) = @_; return bless { code => 200, headers => {}, request => $a{request} }, $c; }
+    sub request      { return $_[0]->{request}; }
     sub code         { my ($s, $c) = @_; $s->{code} = $c if defined $c; return $s->{code}; }
     sub content_type { my ($s, $c) = @_; $s->{content_type} = $c if defined $c; return $s->{content_type}; }
     sub header       { my ($s, $k, $v) = @_; $s->{headers}{$k} = $v if defined $v; return $s->{headers}{$k}; }
@@ -348,7 +349,7 @@ BEGIN {
     # Provide lightweight shims only on minimal Perl builds lacking core XS modules
     if (!eval { require Encode; 1 }) {
         $INC{'Encode.pm'} = __FILE__;
-        eval 'package Encode; use constant FB_CROAK => 1; sub decode { $_[1] } sub encode { $_[1] } 1;';
+        eval 'package Encode; use constant FB_CROAK => 1; sub decode { $_[1] } sub encode { $_[1] } sub encode_utf8 { my $s = $_[0]; utf8::encode($s) if defined $s; return $s; } 1;';
     }
     if (!eval { require Scalar::Util; 1 }) {
         $INC{'Scalar/Util.pm'} = __FILE__;
@@ -480,8 +481,16 @@ BEGIN {
         $STORES{$ns} ||= {};
         return bless { store => $STORES{$ns} }, $class;
     }
-    sub get { return $_[0]->{store}{$_[1]}; }
-    sub set { $_[0]->{store}{$_[1]} = $_[2]; }
+    sub get {
+        die "Wide character in subroutine entry at /lms/Slim/Utils/DbCache.pm line 157.\n"
+            if defined $_[1] && $_[1] =~ /[^\x00-\xFF]/;
+        return $_[0]->{store}{$_[1]};
+    }
+    sub set {
+        die "Wide character in subroutine entry at /lms/Slim/Utils/DbCache.pm line 157.\n"
+            if defined $_[1] && $_[1] =~ /[^\x00-\xFF]/;
+        $_[0]->{store}{$_[1]} = $_[2];
+    }
 
     package Slim::Utils::Log;
     my $logger = MockLogger->new;

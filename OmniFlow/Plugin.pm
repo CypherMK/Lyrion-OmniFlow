@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.0';
+our $VERSION = '1.2.1';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -169,6 +169,26 @@ sub initPlugin {
 
     _refreshTasteCacheForAllProfiles();
     _refreshPopularityCacheForAllProfiles();
+}
+
+sub shutdownPlugin {
+    eval { Slim::Utils::Timers::killTimers(undef, \&_processMusicBrainzYearQueue) };
+    eval { Slim::Utils::Timers::killTimers(undef, \&_processDeezerPopQueue) };
+    @musicbrainzYearQueue    = ();
+    %musicbrainzYearInFlight  = ();
+    $musicbrainzTimerActive   = 0;
+    $musicbrainzRequestActive = 0;
+    $musicbrainzBackoffUntil  = 0;
+    @deezerPopQueue           = ();
+    %deezerPopInFlight        = ();
+    $deezerPopTimerActive     = 0;
+    $deezerPopRequestActive   = 0;
+    $deezerPopBackoffUntil    = 0;
+    for my $job (values %profileTestJobs) {
+        next unless ref $job eq 'HASH' && $job->{watchdogSub};
+        eval { Slim::Utils::Timers::killTimers($job, $job->{watchdogSub}) };
+        undef $job->{watchdogSub};
+    }
 }
 
 sub onSettingsSaved {
@@ -1505,7 +1525,7 @@ sub _encodeSongPath {
     if ($useLatin1) {
         my $latin1Bytes = eval { Encode::encode('iso-8859-1', $chars) };
         return uri_escape($latin1Bytes) if defined $latin1Bytes;
-        return uri_escape($chars);
+        return uri_escape_utf8($chars);
     }
 
     # Always emit single-encoded UTF-8 (never %C3%83%C2%A2)
@@ -1601,7 +1621,7 @@ sub _evaluateCandidateTracks {
     my $popChecked   = 0;
     my $popHits      = 0;
     my $popPending   = 0;
-    if ($popActive) {
+    if ($popActive && !$state->{dryRun}) {
         _refreshPopularityCacheIfNeeded($profile);
     }
 
@@ -1684,7 +1704,7 @@ sub _evaluateCandidateTracks {
             my $minYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMaxYear : $rawMinYear;
             my $maxYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMinYear : $rawMaxYear;
             my $unkYearMode = $profile->{unknownYearMode} || 'allow';
-            my $yrInfo = _resolveEffectiveTrackYear($track, $profile);
+            my $yrInfo = _resolveEffectiveTrackYear($track, $profile, $state->{dryRun});
             my $trYear = int($yrInfo->{year} || 0);
             if ($trYear <= 0) {
                 # While MusicBrainz lookup is still pending on a cold cache, fail open so the mix doesn't deadlock
@@ -1755,15 +1775,17 @@ sub _evaluateCandidateTracks {
             $popChecked++;
             if ($popInfo->{pending}) {
                 $popPending++;
-                # Queue bounded async Last.fm / Deezer lookups for uncached tracks without blocking DSTM
-                if ($popQueued < 6 && $popInfo->{needLastFm}) {
-                    $popQueued += _queueLastFmArtistPopularityFetch($track->artistName || '');
+                # Queue bounded async Last.fm / Deezer lookups for uncached tracks without blocking DSTM (skip outbound traffic during dry-run previews)
+                if (!$state->{dryRun}) {
+                    if ($popQueued < 6 && $popInfo->{needLastFm}) {
+                        $popQueued += _queueLastFmArtistPopularityFetch($track->artistName || '');
+                    }
+                    if ($popQueued < 12 && $popInfo->{needDeezer}) {
+                        $popQueued += _queueDeezerTrackPopularityFetch($track);
+                    }
                 }
-                if ($popQueued < 12 && $popInfo->{needDeezer}) {
-                    $popQueued += _queueDeezerTrackPopularityFetch($track);
-                }
-                if ($popMode eq 'only' && !$popInfo->{hasAnyData}) {
-                    # Fail-open on cold cache so the very first mix does not stall at 0 tracks
+                if ($popMode eq 'only' && $popInfo->{score} < $popThreshold) {
+                    # Fail-open while any enabled source is still warming so mixes never stall at 0 tracks
                     $log->debug('Popularity cache warming (allowing temporarily): ' . ($track->title || ''));
                 }
             }
@@ -1771,7 +1793,7 @@ sub _evaluateCandidateTracks {
                 $popHits++;
             }
 
-            if ($popMode eq 'only' && $popInfo->{hasAnyData} && $popInfo->{score} < $popThreshold) {
+            if ($popMode eq 'only' && $popInfo->{hasAnyData} && !$popInfo->{pending} && $popInfo->{score} < $popThreshold) {
                 $st->{notPopular} = ($st->{notPopular} || 0) + 1;
                 $log->debug(sprintf(
                     'Skip (not popular: %d < %d, src=%s): %s - %s',
@@ -1803,7 +1825,7 @@ sub _evaluateCandidateTracks {
     }
 
     if ($popActive) {
-        $log->info(sprintf(
+        my $popSummaryMsg = sprintf(
             'Popularity summary: mode=%s, source=%s, threshold=%d, hits=%d/%d, skipped=%d, pending=%d, queued=%d',
             $popMode,
             ($profile->{popularitySource} || 'auto'),
@@ -1813,18 +1835,13 @@ sub _evaluateCandidateTracks {
             ($st->{notPopular} || 0),
             $popPending,
             $popQueued
-        ));
-    }
-
-    # Record acoustic rank for unrated fallback candidates (never low-rated tracks)
-    my $unratedCount = scalar @eligibleUnrated;
-    my @unratedWithRank;
-    for my $i (0 .. ($unratedCount - 1)) {
-        my $acoustic = $unratedCount > 1 ? (100 - int(($i / $unratedCount) * 60)) : 100;
-        push @unratedWithRank, {
-            track    => $eligibleUnrated[$i],
-            acoustic => $acoustic,
-        };
+        );
+        if ($popMode eq 'only' && ($st->{notPopular} || 0) > 0) {
+            $log->info($popSummaryMsg);
+        }
+        else {
+            $log->debug($popSummaryMsg);
+        }
     }
 
     # Optional hybrid re-ranking blending source acoustic rank with cached taste profile
@@ -1866,6 +1883,17 @@ sub _evaluateCandidateTracks {
     }
     $state->{tasteChecked} += $attemptTasteChecked;
     $state->{tasteHits}    += $attemptTasteHits;
+
+    # Record rank for unrated fallback candidates after hybrid re-ranking (never low-rated tracks)
+    my $unratedCount = scalar @eligibleUnrated;
+    my @unratedWithRank;
+    for my $i (0 .. ($unratedCount - 1)) {
+        my $acoustic = $unratedCount > 1 ? (100 - int(($i / $unratedCount) * 60)) : 100;
+        push @unratedWithRank, {
+            track    => $eligibleUnrated[$i],
+            acoustic => $acoustic,
+        };
+    }
 
     # Build cooldown snapshot once per response instead of once per candidate
     my $cooldownSnap = _buildCooldownSnapshot(
@@ -2108,6 +2136,30 @@ sub _refreshTasteCacheForAllProfiles {
     }
 }
 
+sub _safeCacheKey {
+    my ($key) = @_;
+    return '' unless defined $key && length $key;
+    my $bytes = "$key";
+    utf8::encode($bytes) if utf8::is_utf8($bytes);
+    $bytes =~ s/([^A-Za-z0-9_.: -])/sprintf('%%%02X', ord($1))/ge;
+    utf8::downgrade($bytes, 1);
+    return $bytes;
+}
+
+sub _cacheGet {
+    my ($key) = @_;
+    my $safeKey = _safeCacheKey($key);
+    return undef unless length $safeKey;
+    return $cache->get($safeKey);
+}
+
+sub _cacheSet {
+    my ($key, $val, $ttl) = @_;
+    my $safeKey = _safeCacheKey($key);
+    return unless length $safeKey;
+    return $cache->set($safeKey, $val, $ttl);
+}
+
 sub _getTasteCacheCount {
     my ($profile) = @_;
     my $source = $profile ? ($profile->{tasteSource} || 'off') : ($prefs->get('tasteSource') || 'off');
@@ -2119,7 +2171,7 @@ sub _getTasteCacheCount {
         my $lbUser = $prefs->get('listenbrainzUsername') || '';
         $lbUser =~ s/^\s+|\s+$//g;
         if (length $lbUser) {
-            my $map = $cache->get("lb_artists_${lbUser}_${range}_500");
+            my $map = _cacheGet("lb_artists_${lbUser}_${range}_500");
             $count += scalar(keys %$map) if ref $map eq 'HASH';
         }
     }
@@ -2127,7 +2179,7 @@ sub _getTasteCacheCount {
         my $lfmUser = $prefs->get('lastfmUsername') || '';
         $lfmUser =~ s/^\s+|\s+$//g;
         if (length $lfmUser) {
-            my $map = $cache->get("lfm_artists_${lfmUser}_${range}_250");
+            my $map = _cacheGet("lfm_artists_${lfmUser}_${range}_250");
             $count += scalar(keys %$map) if ref $map eq 'HASH';
         }
     }
@@ -2151,7 +2203,7 @@ sub _refreshTasteCacheIfNeeded {
         if (length $lbUser) {
             my $ck = "lb_artists_${lbUser}_${range}_500";
             my $inFlight = $tasteFetchInFlight{$ck} || 0;
-            if (!defined $cache->get($ck) && ($now - $inFlight) > 60) {
+            if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
                 $tasteFetchInFlight{$ck} = $now;
                 my $lbRange = $range eq 'month' ? 'this_month' : ($range eq 'all_time' ? 'all_time' : 'this_year');
                 my $url = sprintf(
@@ -2179,7 +2231,7 @@ sub _refreshTasteCacheIfNeeded {
                             my $keyName = _normalizeArtistKey($a->{artist_name});
                             $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
                         }
-                        $cache->set($ck, \%scores, $ttlSec);
+                        _cacheSet($ck, \%scores, $ttlSec);
                         $log->info(sprintf('Cached %d ListenBrainz artists for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
                     },
                     sub {
@@ -2202,7 +2254,7 @@ sub _refreshTasteCacheIfNeeded {
         if (length $lfmUser && length $lfmKey) {
             my $ck = "lfm_artists_${lfmUser}_${range}_250";
             my $inFlight = $tasteFetchInFlight{$ck} || 0;
-            if (!defined $cache->get($ck) && ($now - $inFlight) > 60) {
+            if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
                 $tasteFetchInFlight{$ck} = $now;
                 my $period = $range eq 'month' ? '1month' : ($range eq 'all_time' ? 'overall' : '12month');
                 my $url = sprintf(
@@ -2231,7 +2283,7 @@ sub _refreshTasteCacheIfNeeded {
                             my $keyName = _normalizeArtistKey($a->{name});
                             $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
                         }
-                        $cache->set($ck, \%scores, $ttlSec);
+                        _cacheSet($ck, \%scores, $ttlSec);
                         $log->info(sprintf('Cached %d Last.fm artists for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
                     },
                     sub {
@@ -2264,7 +2316,7 @@ sub _getArtistTasteScore {
         my $lbUser = $prefs->get('listenbrainzUsername') || '';
         $lbUser =~ s/^\s+|\s+$//g;
         if (length $lbUser) {
-            my $map = $cache->get("lb_artists_${lbUser}_${range}_500");
+            my $map = _cacheGet("lb_artists_${lbUser}_${range}_500");
             if (ref $map eq 'HASH') {
                 $lbScore = $map->{$keyName} || $map->{$rawKey} || 0;
             }
@@ -2275,7 +2327,7 @@ sub _getArtistTasteScore {
         my $lfmUser = $prefs->get('lastfmUsername') || '';
         $lfmUser =~ s/^\s+|\s+$//g;
         if (length $lfmUser) {
-            my $map = $cache->get("lfm_artists_${lfmUser}_${range}_250");
+            my $map = _cacheGet("lfm_artists_${lfmUser}_${range}_250");
             if (ref $map eq 'HASH') {
                 $lfmScore = $map->{$keyName} || $map->{$rawKey} || 0;
             }
@@ -2317,16 +2369,16 @@ sub _refreshPopularityCacheForAllProfiles {
     my $profiles = _getProfiles();
     for my $p (@$profiles) {
         next if ($p->{popularityMode} || 'off') eq 'off';
-        _refreshPopularityCacheIfNeeded($p);
-        last; # ListenBrainz global cache is shared across profiles
+        last if _refreshPopularityCacheIfNeeded($p); # ListenBrainz global cache is shared across profiles
     }
 }
 
 sub _refreshPopularityCacheIfNeeded {
     my ($profile) = @_;
     my $eff = _effectivePopularitySource($profile);
-    return unless $eff eq 'auto' || $eff eq 'listenbrainz' || $eff eq 'both';
+    return 0 unless $eff eq 'auto' || $eff eq 'listenbrainz' || $eff eq 'both';
     _refreshListenBrainzGlobalCache();
+    return 1;
 }
 
 sub _refreshListenBrainzGlobalCache {
@@ -2335,7 +2387,7 @@ sub _refreshListenBrainzGlobalCache {
 
     # 1. Sitewide top recordings (keyless public endpoint)
     my $recKey = 'lb_global_recordings_1000';
-    if (!defined $cache->get($recKey) && ($now - ($popularityFetchInFlight{$recKey} || 0)) > 120) {
+    if (!defined _cacheGet($recKey) && ($now - ($popularityFetchInFlight{$recKey} || 0)) > 120) {
         $popularityFetchInFlight{$recKey} = $now;
         my $url = 'https://api.listenbrainz.org/1/stats/sitewide/recordings?count=1000&range=all_time';
         my $http = Slim::Networking::SimpleAsyncHTTP->new(
@@ -2357,7 +2409,7 @@ sub _refreshListenBrainzGlobalCache {
                     $score = 35 if $score < 35;
                     $scores{$key} = $score if !defined $scores{$key} || $score > $scores{$key};
                 }
-                $cache->set($recKey, \%scores, $ttlSec);
+                _cacheSet($recKey, \%scores, $ttlSec);
                 $log->info(sprintf('Cached %d ListenBrainz global hit recordings (ttl=%dd)', scalar(keys %scores), int($ttlSec / 86400)));
             },
             sub {
@@ -2372,7 +2424,7 @@ sub _refreshListenBrainzGlobalCache {
 
     # 2. Sitewide top artists (fallback signal for well-known artists)
     my $artKey = 'lb_global_artists_1000';
-    if (!defined $cache->get($artKey) && ($now - ($popularityFetchInFlight{$artKey} || 0)) > 120) {
+    if (!defined _cacheGet($artKey) && ($now - ($popularityFetchInFlight{$artKey} || 0)) > 120) {
         $popularityFetchInFlight{$artKey} = $now;
         my $url = 'https://api.listenbrainz.org/1/stats/sitewide/artists?count=1000&range=all_time';
         my $http = Slim::Networking::SimpleAsyncHTTP->new(
@@ -2392,7 +2444,7 @@ sub _refreshListenBrainzGlobalCache {
                     $score = 35 if $score < 35;
                     $scores{$norm} = $score if !defined $scores{$norm} || $score > $scores{$norm};
                 }
-                $cache->set($artKey, \%scores, $ttlSec);
+                _cacheSet($artKey, \%scores, $ttlSec);
                 $log->info(sprintf('Cached %d ListenBrainz global hit artists (ttl=%dd)', scalar(keys %scores), int($ttlSec / 86400)));
             },
             sub {
@@ -2417,7 +2469,7 @@ sub _queueLastFmArtistPopularityFetch {
     return 0 unless length $normArtist;
     my $ck = "lfm_toptracks_${normArtist}";
     my $now = time();
-    return 0 if defined $cache->get($ck);
+    return 0 if defined _cacheGet($ck);
     return 0 if ($now - ($popularityFetchInFlight{$ck} || 0)) <= 120;
 
     $popularityFetchInFlight{$ck} = $now;
@@ -2448,7 +2500,7 @@ sub _queueLastFmArtistPopularityFetch {
                 }
             }
             # Cache even empty results to avoid repeatedly hitting Last.fm for obscure artists
-            $cache->set($ck, \%scores, $ttlSec);
+            _cacheSet($ck, \%scores, $ttlSec);
             $log->debug(sprintf('Cached %d Last.fm top tracks for "%s"', scalar(keys %scores), $artistName));
         },
         sub {
@@ -2533,7 +2585,7 @@ sub _queueDeezerTrackPopularityFetch {
     return 0 unless length $songKey;
 
     my $ck = "deezer_pop_${songKey}";
-    return 0 if defined $cache->get($ck);
+    return 0 if defined _cacheGet($ck);
     return 0 if $deezerPopInFlight{$ck};
     return 0 if scalar(@deezerPopQueue) >= 60;
 
@@ -2605,7 +2657,7 @@ sub _processDeezerPopQueue {
                 }
                 delete $deezerPopInFlight{$ck};
                 my $parsed = _extractDeezerTrackScore($data, $item->{normArtist}, $item->{normTitle});
-                $cache->set($ck, $parsed, $ttlSec);
+                _cacheSet($ck, $parsed, $ttlSec);
                 $log->debug(sprintf('Cached Deezer popularity score=%d (rank=%d) for %s', $parsed->{score}, $parsed->{rank}, $item->{label}));
                 _finishDeezerPopRequest($DEEZER_MIN_INTERVAL_SEC);
             },
@@ -2614,7 +2666,9 @@ sub _processDeezerPopQueue {
                 delete $deezerPopInFlight{$ck};
                 my ($httpErr, $error) = @_;
                 my $errText = defined $error ? "$error" : 'unknown error';
-                if ($errText =~ /\b(?:429|503)\b/) {
+                my $errCode = (blessed($httpErr) && $httpErr->can('code')) ? eval { $httpErr->code } : undef;
+                my $isRateLimited = (defined $errCode && $errCode =~ /^(?:429|503)$/) || ($errText =~ /\b(?:429|503)\b/);
+                if ($isRateLimited) {
                     $deezerPopBackoffUntil = Time::HiRes::time() + $DEEZER_BACKOFF_SEC;
                     $log->debug("Deezer rate-limited ($errText) for $item->{label}; backing off ${DEEZER_BACKOFF_SEC}s.");
                     _finishDeezerPopRequest($DEEZER_BACKOFF_SEC);
@@ -2655,7 +2709,7 @@ sub _getTrackPopularityScore {
     my $dzScore  = 0;
     my $needDz   = 0;
     if ($wantDz && length $songKey) {
-        my $dzEntry = $cache->get("deezer_pop_${songKey}");
+        my $dzEntry = _cacheGet("deezer_pop_${songKey}");
         if (ref $dzEntry eq 'HASH' && defined $dzEntry->{score}) {
             $dzCached = 1;
             $dzScore  = int($dzEntry->{score});
@@ -2673,7 +2727,7 @@ sub _getTrackPopularityScore {
     my $lfmScore  = 0;
     my $needLfm   = 0;
     if ($wantLfm && length $normArtist) {
-        my $map = $cache->get("lfm_toptracks_${normArtist}");
+        my $map = _cacheGet("lfm_toptracks_${normArtist}");
         if (ref $map eq 'HASH') {
             $lfmCached = 1;
             $lfmScore = (length $normTitle && defined $map->{$normTitle}) ? $map->{$normTitle} : 0;
@@ -2686,8 +2740,8 @@ sub _getTrackPopularityScore {
     my $lbCached = 0;
     my $lbScore  = 0;
     if ($wantLb) {
-        my $recMap = $cache->get('lb_global_recordings_1000');
-        my $artMap = $cache->get('lb_global_artists_1000');
+        my $recMap = _cacheGet('lb_global_recordings_1000');
+        my $artMap = _cacheGet('lb_global_artists_1000');
         if (ref $recMap eq 'HASH' || ref $artMap eq 'HASH') {
             $lbCached = 1;
             if (ref $recMap eq 'HASH' && length $songKey && defined $recMap->{$songKey}) {
@@ -2739,7 +2793,7 @@ sub _getTrackPopularityScore {
         if (@cands) {
             @cands = sort { $b->{score} <=> $a->{score} } @cands;
             $finalScore = $cands[0]{score};
-            $label = join(' + ', map { $_->{label} } @cands);
+            $label = $cands[0]{label};
         }
     }
 
@@ -2883,7 +2937,7 @@ sub _queueMusicBrainzYearFetch {
     my ($track) = @_;
     my $cacheKey = _getMusicBrainzYearCacheKey($track);
     return 0 unless length $cacheKey;
-    return 0 if defined $cache->get($cacheKey);
+    return 0 if defined _cacheGet($cacheKey);
     return 0 if $musicbrainzYearInFlight{$cacheKey};
     return 0 if scalar(@musicbrainzYearQueue) >= 40;
 
@@ -2956,7 +3010,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.2.1 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -2970,7 +3024,7 @@ sub _processMusicBrainzYearQueue {
                 my $res = shift;
                 my $data = eval { from_json($res->content) };
                 my $yr = _extractEarliestYearFromMusicBrainz($data);
-                $cache->set($cacheKey, { year => $yr }, $ttlSec);
+                _cacheSet($cacheKey, { year => $yr }, $ttlSec);
                 if ($yr > 0) {
                     $log->debug(sprintf('Cached MusicBrainz original year %d for %s', $yr, $item->{label}));
                 }
@@ -2980,7 +3034,8 @@ sub _processMusicBrainzYearQueue {
                 return if $handled++;
                 my ($httpErr, $error) = @_;
                 my $errText = defined $error ? "$error" : 'unknown error';
-                my $isRateLimited = ($errText =~ /\b(?:503|429)\b/);
+                my $errCode = (blessed($httpErr) && $httpErr->can('code')) ? eval { $httpErr->code } : undef;
+                my $isRateLimited = (defined $errCode && $errCode =~ /^(?:503|429)$/) || ($errText =~ /\b(?:503|429)\b/);
                 if ($isRateLimited) {
                     $musicbrainzConsecutive503++;
                     if ($musicbrainzConsecutive503 >= $MB_LONG_PAUSE_AFTER) {
@@ -3028,7 +3083,7 @@ sub _processMusicBrainzYearQueue {
 }
 
 sub _resolveEffectiveTrackYear {
-    my ($track, $profile) = @_;
+    my ($track, $profile, $dryRun) = @_;
     return { year => 0, source => '', pending => 0 } unless $track;
     my $src = ($profile && $profile->{yearSource}) ? $profile->{yearSource} : 'tag_then_musicbrainz';
     my $tagYear = ($track->can('year') && defined $track->year) ? int($track->year || 0) : 0;
@@ -3038,7 +3093,7 @@ sub _resolveEffectiveTrackYear {
     }
 
     my $cacheKey = _getMusicBrainzYearCacheKey($track);
-    my $cached = length($cacheKey) ? $cache->get($cacheKey) : undef;
+    my $cached = length($cacheKey) ? _cacheGet($cacheKey) : undef;
 
     if ($src eq 'musicbrainz_first') {
         if (ref $cached eq 'HASH') {
@@ -3048,7 +3103,7 @@ sub _resolveEffectiveTrackYear {
             }
             return { year => $tagYear, source => ($tagYear > 0 ? 'tag' : ''), pending => 0 };
         }
-        _queueMusicBrainzYearFetch($track);
+        _queueMusicBrainzYearFetch($track) unless $dryRun;
         return { year => $tagYear, source => ($tagYear > 0 ? 'tag' : ''), pending => 1 };
     }
 
@@ -3060,7 +3115,7 @@ sub _resolveEffectiveTrackYear {
         my $mbYear = int($cached->{year} || 0);
         return { year => $mbYear, source => ($mbYear > 0 ? 'musicbrainz' : ''), pending => 0 };
     }
-    _queueMusicBrainzYearFetch($track);
+    _queueMusicBrainzYearFetch($track) unless $dryRun;
     return { year => 0, source => '', pending => 1 };
 }
 
@@ -4302,12 +4357,8 @@ sub playProfileTestRun {
     if (length $playerId) {
         $targetClient = eval { Slim::Player::Client::getClient($playerId) };
     }
-    if (!$targetClient && $opts->{client} && blessed($opts->{client})) {
+    elsif (!exists $opts->{player} && $opts->{client} && blessed($opts->{client})) {
         $targetClient = $opts->{client};
-    }
-    if (!$targetClient) {
-        my @all = eval { Slim::Player::Client::clients() };
-        $targetClient = $all[0] if @all && blessed($all[0]);
     }
     return { status => 'error', error => 'no_player' } unless $targetClient && $targetClient->can('execute');
 
@@ -4343,9 +4394,14 @@ sub playProfileTestRun {
 }
 
 sub _isNonPostHttpRequest {
-    my ($httpClient) = @_;
-    return 0 unless $httpClient && blessed($httpClient) && $httpClient->can('request');
-    my $req = eval { $httpClient->request };
+    my ($httpClient, $response) = @_;
+    my $req;
+    if ($response && blessed($response) && $response->can('request')) {
+        $req = eval { $response->request };
+    }
+    if (!$req && $httpClient && blessed($httpClient) && $httpClient->can('request')) {
+        $req = eval { $httpClient->request };
+    }
     return 0 unless $req && blessed($req) && $req->can('method');
     my $m = uc($req->method || '');
     return ($m && $m ne 'POST') ? 1 : 0;
@@ -4382,7 +4438,7 @@ sub _sendJsonResponse {
 
 sub _handleWebTestStart {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient)) {
+    if (_isNonPostHttpRequest($httpClient, $response)) {
         return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
     }
     my $payload;
@@ -4403,14 +4459,15 @@ sub _handleWebTestStart {
         }
         $profile ||= _buildLegacyProfile();
 
+        my $startClient = (!exists $params->{player}) ? $client : undef;
         my $jobId = startProfileTestRun({
             profile      => $profile,
             artist       => $params->{artist} || '',
             title        => $params->{title} || '',
-            player       => $params->{player} || '',
+            player       => defined $params->{player} ? $params->{player} : '',
             targetCount  => 50,
             timeLimitSec => 30,
-            client       => $client,
+            client       => $startClient,
         });
         $payload = getProfileTestStatus($jobId);
         return 1;
@@ -4431,14 +4488,13 @@ sub _handleWebTestStatus {
 
 sub _handleWebTestPlay {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient)) {
+    if (_isNonPostHttpRequest($httpClient, $response)) {
         return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
     }
     my $payload = eval {
         playProfileTestRun({
             jobId  => $params->{jobId} || '',
-            player => $params->{player} || '',
-            client => $client,
+            player => defined $params->{player} ? $params->{player} : '',
         });
     };
     if (!$payload) {
