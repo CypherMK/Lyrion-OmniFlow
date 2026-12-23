@@ -89,3 +89,9 @@ Click **Apply** to save.
 
 * **0 tracks added / falls back to another mix:** Your filters (e.g., strict hits + narrow decade + high min rating) are too tight for the seed track, or external caches are still warming up in the background. Relax one rule or run **Test Profile** to see the exact skip counts.
 * **After an update:** Always restart LMS and hard-refresh the browser page (**Ctrl+Shift+R**).
+
+
+## Development & AI Transparency
+
+This plugin is developed with AI-assisted engineering for architectural consistency, robust Perl state-machine design, comprehensive unit testing, and documentation. All network protocols (HTTP XML/Direct and Telnet), volume sync routines, and safety guards are verified against real Marantz and Denon AVR hardware.
+Pull requests and feedback in the [Lyrion community forum](https://forums.lyrion.org/forum/user-forums/3rd-party-software/1835219-announce-marantzhttp) are always welcome!
