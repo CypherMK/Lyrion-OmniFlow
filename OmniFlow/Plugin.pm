@@ -3484,7 +3484,10 @@ sub _buildCooldownSnapshot {
         # newly queued OmniFlow tracks out of the artist/album/track cooldown window.
         my @plEntries;
         my %plUrls;
-        for my $rawItem (@$playlist) {
+        my %plSeen;
+        # Walk backwards so duplicate queue URLs keep only their latest position and
+        # never consume multiple slots inside the cooldown window.
+        for my $rawItem (reverse @$playlist) {
             my $item = _resolveTrackObject($rawItem);
             next unless $item && $item->can('url');
             my $u = $item->url;
@@ -3493,8 +3496,9 @@ sub _buildCooldownSnapshot {
             my $sk = _buildSongVersionKey($artist, $title);
             $songKeys{$sk} = 1 if $sk;
             next unless $u;
+            next if $plSeen{$u}++;
             $plUrls{$u} = 1;
-            push @plEntries, {
+            unshift @plEntries, {
                 url     => $u,
                 artist  => lc($artist),
                 album   => lc($item->albumname || ''),

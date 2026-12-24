@@ -694,6 +694,9 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         $dzNow += 2;
         Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
         is($dzCount, 3, 'Deezer HTTP 429 backoff blocks queued 4th item during window');
+        $dzNow += 11;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 4, 'Deezer HTTP 429 queue dispatches 4th item after backoff expires');
     }
 
     # N6: shutdownPlugin clears pending queues and kills timers
@@ -1440,11 +1443,12 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 $main::TRACKS_BY_URL{$old->url} = $old;
                 push @oldQueue, $old;
             }
+            my $trimmedHist = MockTrack->new(id => 9200, url => 'file:///music/Old/trimmed_hist.flac', title => 'Trimmed History', artist => 'History Act', album => 'History Album');
             my $bruce1 = MockTrack->new(id => 9201, url => 'file:///music/Bruce/soul_driver.flac', title => 'Soul Driver', artist => 'Bruce Springsteen', album => 'Human Touch');
             my $wilson = MockTrack->new(id => 9202, url => 'file:///music/Now18/hold_on.flac', title => 'Hold On', artist => 'Wilson Phillips', album => 'Now 18');
             my $bruce2 = MockTrack->new(id => 9203, url => 'file:///music/Bruce/the_river.flac', title => 'The River', artist => 'Bruce Springsteen', album => 'The River');
             my $bruceSameAlb = MockTrack->new(id => 9204, url => 'file:///music/Bruce/human_touch.flac', title => 'Human Touch', artist => 'Other Singer', album => 'Human Touch');
-            $main::TRACKS_BY_URL{$_->url} = $_ for ($bruce1, $wilson, $bruce2, $bruceSameAlb);
+            $main::TRACKS_BY_URL{$_->url} = $_ for ($trimmedHist, $bruce1, $wilson, $bruce2, $bruceSameAlb);
 
             my $finCdState = {
                 client          => $cdClient,
@@ -1454,8 +1458,8 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 seeds           => [$oldQueue[-1]],
                 attempt         => 1,
                 maxRetries      => 1,
-                wanted          => 2,
-                selected        => [$bruce1, $wilson],
+                wanted          => 3,
+                selected        => [$trimmedHist, $bruce1, $wilson],
                 fallbackUnrated => [],
                 skipStats       => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
             };
@@ -1463,6 +1467,11 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
 
             local @main::PLAYLIST_ITEMS = (@oldQueue, $bruce1, $wilson);
             my $snapOrder = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($cdClient, [], [$wilson]);
+            is(
+                $snapOrder->{combined}->[0]{url},
+                $trimmedHist->url,
+                'Cooldown snapshot guard: trimmed history entry stays ahead of live playlist'
+            );
             is(
                 Plugins::OmniFlow::Plugin::_violatesCooldown($cdClient, $bruce2, [], { artistCooldown => 6, albumCooldown => 0, trackCooldown => 0, dedupeSongVersions => 0 }, $snapOrder),
                 1,
@@ -1478,6 +1487,22 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 1,
                 'Cooldown blocks repeat track even after pre-existing long playlist tracks'
             );
+
+            # P2 regression: duplicate playlist URLs must count once (latest position wins)
+            my $dupClient = MockClient->new('cd-dup-client');
+            local @main::PLAYLIST_ITEMS = ($bruce1, $wilson, $wilson);
+            my $snapDup = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($dupClient, [], []);
+            is(scalar(@{$snapDup->{combined}}), 2, 'Duplicate playlist URL deduplicated to 2 cooldown entries');
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($dupClient, $bruce1, [], { artistCooldown => 0, albumCooldown => 0, trackCooldown => 2, dedupeSongVersions => 0 }, $snapDup),
+                1,
+                'Duplicate queue entry must not push earlier track out of cooldown window'
+            );
+
+            local @main::PLAYLIST_ITEMS = ($wilson, $bruce1, $wilson);
+            my $snapDupLatest = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($dupClient, [], []);
+            is(scalar(@{$snapDupLatest->{combined}}), 2, 'Non-adjacent duplicate playlist URL deduplicated to 2 entries');
+            is($snapDupLatest->{combined}->[-1]{url}, $wilson->url, 'Duplicate playlist URL retains its latest queue position');
         }
     }
 }
