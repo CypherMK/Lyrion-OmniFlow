@@ -637,6 +637,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         no warnings 'redefine';
         my $dzNow = 5000.0;
         my $dzCount = 0;
+        my $dzLastTimerDelay = 0;
         my ($dzOkCb, $dzErrCb);
         local *MockDzRes::content = sub { return $_[0]->{_content}; };
         local *MockDzHttpErr::code = sub { return $_[0]->{_code}; };
@@ -651,7 +652,11 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             $dzCount++;
             return 1;
         };
-        local *Slim::Utils::Timers::setTimer = sub { return 1 };
+        local *Slim::Utils::Timers::setTimer = sub {
+            my ($obj, $when, $cb) = @_;
+            $dzLastTimerDelay = $when - $dzNow;
+            return 1;
+        };
         local *Plugins::OmniFlow::Plugin::from_json = sub {
             my ($raw) = @_;
             return JSON::PP::decode_json($raw) if eval { require JSON::PP; 1 };
@@ -679,13 +684,16 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my $dzNeg = $popCache->get('deezer_pop_act dz::hit two');
         is($dzNeg->{score}, 0, 'Deezer callback negative-caches missing tracks as score 0');
 
-        # N9: Deezer HTTP 429 error object triggers backoff window
+        # N9: Deezer HTTP 429 response (3rd callback arg) triggers 10s backoff window
+        my $dzQ4 = MockTrack->new(id => 908, url => 'file:///music/Hit/DzQ4.flac', title => 'Hit Four', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ4);
         Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
         is($dzCount, 3, 'Deezer queue dispatches 3rd item');
-        $dzErrCb->(bless({ _code => 429 }, 'MockDzHttpErr'), 'Too Many Requests');
+        $dzErrCb->(bless({ _code => undef }, 'MockDzHttpErr'), 'Too Many Requests', bless({ _code => 429 }, 'MockDzHttpErr'));
+        ok($dzLastTimerDelay >= 9.9 && $dzLastTimerDelay <= 10.1, "Deezer HTTP 429 response->code schedules 10s backoff (got=$dzLastTimerDelay)");
         $dzNow += 2;
         Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
-        is($dzCount, 3, 'Deezer HTTP 429 error code triggers 10s backoff window');
+        is($dzCount, 3, 'Deezer HTTP 429 backoff blocks queued 4th item during window');
     }
 
     # N6: shutdownPlugin clears pending queues and kills timers
@@ -1077,8 +1085,13 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
         is($mbSeqCount, 1, 'queue refuses to overlap while HTTP request is active');
 
-        # Simulate 503 response -> triggers 5s backoff and re-queues item
-        $mbLastErrCb->(undef, '503 Service Temporarily Unavailable');
+        # Simulate 503 response (3rd callback arg) -> triggers 5s backoff and re-queues item
+        {
+            no warnings 'once';
+            local *MockMbErrHttp::code = sub { return undef; };
+            local *MockMbErrRes::code  = sub { return $_[0]->{_code}; };
+            $mbLastErrCb->(bless({}, 'MockMbErrHttp'), '503 Service Temporarily Unavailable', bless({ _code => 503 }, 'MockMbErrRes'));
+        }
         ok($mbLastTimerDelay >= 4.9 && $mbLastTimerDelay <= 5.1, "503 triggers 5s backoff (got=$mbLastTimerDelay)");
 
         # Attempting to run before backoff expires must NOT dispatch
@@ -1175,7 +1188,12 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbP);
             $fakeNow += 310;
             Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
-            $mbLastErrCb->(undef, '503 Service Temporarily Unavailable');
+            {
+                no warnings 'once';
+                local *MockMbErrHttp::code = sub { return undef; };
+                local *MockMbErrRes::code  = sub { return $_[0]->{_code}; };
+                $mbLastErrCb->(bless({}, 'MockMbErrHttp'), '503 Service Temporarily Unavailable', bless({ _code => 503 }, 'MockMbErrRes'));
+            }
         }
         ok($pauseDelay >= 299 && $pauseDelay <= 301, "5 consecutive 503s trigger 300s pause (got=$pauseDelay)");
     }
@@ -1290,6 +1308,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         is($mcRes->{replacedCount}, 1, 'merge_profiles reports replacedCount=1 for existing profile');
         is($mcRes->{profileCount}, 2, 'merge_profiles reports profileCount=2 total');
 
+        local @main::LOG_MESSAGES = ();
         my $sanitizedProfs = Plugins::OmniFlow::Plugin::_getProfiles();
         my ($defProf) = grep { $_->{id} eq 'default' } @$sanitizedProfs;
         ok(defined $defProf && !exists $defProf->{evilExtraKey}, '_sanitizeProfile drops unknown keys outside _buildLegacyProfile whitelist');
@@ -1297,6 +1316,14 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         is($defProf->{maxRetries}, 1, '_sanitizeProfile clamps maxRetries=-5 up to 1 (unified UI/server bound)');
         is($defProf->{unratedRatioCount}, 75, '_sanitizeProfile keeps unratedRatioCount=75 (unified UI/server bound 1..100)');
         is($defProf->{tracksToAdd}, 20, '_sanitizeProfile clamps tracksToAdd=99 down to 20 (unified UI/server bound)');
+        local @main::LOG_MESSAGES = ();
+        Plugins::OmniFlow::Plugin::_sanitizeProfile({ id => 'clamp-log-test', mixSize => 999999 }, 'clamp-log-test');
+        my @clampLogs = grep { $_->[0] eq 'INFO' && $_->[1] =~ /Clamped profile 'clamp-log-test' field mixSize from 999999 to 200/ } @main::LOG_MESSAGES;
+        is(scalar(@clampLogs), 1, '_sanitizeProfile logs info notice once when clamping out-of-range value');
+        local @main::LOG_MESSAGES = ();
+        Plugins::OmniFlow::Plugin::_sanitizeProfile({ id => 'clamp-log-test', mixSize => 999999 }, 'clamp-log-test');
+        my @clampLogsDup = grep { $_->[0] eq 'INFO' && $_->[1] =~ /Clamped profile 'clamp-log-test' field mixSize from 999999 to 200/ } @main::LOG_MESSAGES;
+        is(scalar(@clampLogsDup), 0, '_sanitizeProfile deduplicates repeated clamp info notices');
 
         # Round-trip EVERY key defined in _buildLegacyProfile() AND shipped default profilesJson through export -> import
         my $legacyBase = Plugins::OmniFlow::Plugin::_buildLegacyProfile();

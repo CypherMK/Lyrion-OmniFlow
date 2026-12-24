@@ -132,3 +132,18 @@ jobs:
                   sys.exit(1)
               print(f"Verified {rel}: TT balanced ({opens}={ends}), 0 control bytes.")
           EOF
+
+      - name: Validate GitHub Actions workflow YAML
+        run: |
+          python3 - <<'EOF'
+          import glob, sys, yaml
+
+          files = sorted(glob.glob('.github/workflows/*.yml'))
+          if not files:
+              print("ERROR: No workflow YAML files found", file=sys.stderr)
+              sys.exit(1)
+          for path in files:
+              with open(path, 'r', encoding='utf-8') as f:
+                  yaml.safe_load(f)
+              print(f"YAML OK: {path}")
+          EOF

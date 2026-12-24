@@ -50,20 +50,97 @@ jobs:
       - name: Run Perl unit tests
         run: prove -v t/
 
-      - name: Check HTML templates for stray control characters
+      - name: Verify strings.txt completeness (6 languages) and no unused keys
         run: |
-          if grep -rnP '\x08' OmniFlow/HTML/; then
-            echo "ERROR: Found raw backspace (0x08) byte in HTML template" >&2
-            exit 1
-          fi
+          python3 - <<'EOF'
+          import pathlib, re, sys
+
+          required = {'EN', 'NL', 'DE', 'FR', 'ES', 'IT'}
+          keys = {}
+          current = None
+          with open('OmniFlow/strings.txt', 'r', encoding='utf-8') as f:
+              for raw in f:
+                  line = raw.rstrip('\r\n')
+                  if not line.strip() or line.startswith('#'):
+                      continue
+                  if not line[0].isspace():
+                      current = line.strip()
+                      keys.setdefault(current, set())
+                  elif current:
+                      m = re.match(r'^\t(EN|NL|DE|FR|ES|IT)\t', line)
+                      if m:
+                          keys[current].add(m.group(1))
+
+          missing = [(k, sorted(required - langs)) for k, langs in keys.items() if langs != required]
+          if not keys or missing:
+              print(f"ERROR: Incomplete strings.txt translations: {missing}", file=sys.stderr)
+              sys.exit(1)
+
+          corpus_parts = []
+          for p in [
+              pathlib.Path('OmniFlow/Plugin.pm'),
+              pathlib.Path('OmniFlow/Settings.pm'),
+              pathlib.Path('OmniFlow/GeneralSettings.pm'),
+              pathlib.Path('OmniFlow/install.xml'),
+              *sorted(pathlib.Path('OmniFlow/HTML').rglob('*.html')),
+          ]:
+              if p.is_file():
+                  corpus_parts.append(p.read_text(encoding='utf-8'))
+          corpus = '\n'.join(corpus_parts)
+          unused = [k for k in keys if k not in corpus]
+          if unused:
+              print(f"ERROR: Unused strings.txt keys: {unused}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Verified {len(keys)} strings.txt keys across 6 languages (0 missing, 0 unused).")
+          EOF
+
+      - name: Verify HTML templates (no 0x08 control bytes and balanced TT blocks)
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re, sys
+
+          base = pathlib.Path('OmniFlow')
+          for rel in [
+              'HTML/EN/plugins/OmniFlow/settings/basic.html',
+              'HTML/EN/plugins/OmniFlow/settings/general.html',
+          ]:
+              p = base / rel
+              if not p.is_file():
+                  continue
+              raw = p.read_bytes()
+              if b'\x08' in raw:
+                  print(f"ERROR: raw 0x08 backspace byte found in {rel}", file=sys.stderr)
+                  sys.exit(1)
+              txt = raw.decode('utf-8')
+              opens = len(re.findall(r'\[%-?\s*(?:IF|UNLESS|FOREACH|WHILE|WRAPPER|SWITCH|BLOCK)\b', txt))
+              ends = len(re.findall(r'\[%-?\s*END\b', txt))
+              if opens != ends:
+                  print(f"ERROR: TT block mismatch in {rel}: opens={opens}, ends={ends}", file=sys.stderr)
+                  sys.exit(1)
+              print(f"Verified {rel}: TT balanced ({opens}={ends}), 0 control bytes.")
+          EOF
 
       - name: Package OmniFlow zip & compute SHA-1
         id: pkg
         run: |
           VERSION="${{ steps.ver.outputs.version }}"
           ZIP_NAME="OmniFlow.v${VERSION}.zip"
-          if [ -f LICENSE ]; then cp -f LICENSE OmniFlow/LICENSE; fi
+          LICENSE_COPIED=0
+          LICENSE_EXISTED=0
+          [ -f OmniFlow/LICENSE ] && LICENSE_EXISTED=1
+          if [ -f LICENSE ] && ! cmp -s LICENSE OmniFlow/LICENSE; then
+            cp -f LICENSE OmniFlow/LICENSE
+            LICENSE_COPIED=1
+          fi
           zip -r "${ZIP_NAME}" OmniFlow -x "OmniFlow/.*" "*/.DS_Store"
+          if [ "${LICENSE_COPIED}" = "1" ]; then
+            if [ "${LICENSE_EXISTED}" = "1" ]; then
+              git checkout -- OmniFlow/LICENSE 2>/dev/null || true
+            else
+              rm -f OmniFlow/LICENSE
+            fi
+          fi
           SHA1=$(sha1sum "${ZIP_NAME}" | awk '{print $1}')
           echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
           echo "sha1=${SHA1}" >> "$GITHUB_OUTPUT"
@@ -134,25 +211,25 @@ jobs:
                   )
           else:
               content = f"""<?xml version="1.0" encoding="utf-8"?>
-<extensions>
-  <details>
-    <title lang="EN">OmniFlow Repository</title>
-  </details>
-  <plugins>
-    <plugin name="OmniFlow" version="{version}" minTarget="8.2.0" maxTarget="*">
-      <title lang="EN">OmniFlow</title>
-      <title lang="NL">OmniFlow</title>
-      <desc lang="EN">Don't Stop The Music provider using MusicIP or Bliss Mixer mix logic with a configurable minimum track rating filter, exclusions, cooldowns, and duration bounds.</desc>
-      <desc lang="NL">Don't Stop The Music-provider op basis van MusicIP- of Bliss Mixer-logica met instelbaar ratingfilter, uitsluitlijst, cooldowns en trackduurfilter.</desc>
-      <category>playlists</category>
-      <creator>CypherMK</creator>
-      <link>https://github.com/${{ github.repository }}</link>
-      <url>{download_url}</url>
-      <sha>{sha1}</sha>
-    </plugin>
-  </plugins>
-</extensions>
-"""
+          <extensions>
+            <details>
+              <title lang="EN">OmniFlow Repository</title>
+            </details>
+            <plugins>
+              <plugin name="OmniFlow" version="{version}" minTarget="8.2.0" maxTarget="*">
+                <title lang="EN">OmniFlow</title>
+                <title lang="NL">OmniFlow</title>
+                <desc lang="EN">Don't Stop The Music provider using MusicIP or Bliss Mixer mix logic with a configurable minimum track rating filter, exclusions, cooldowns, and duration bounds.</desc>
+                <desc lang="NL">Don't Stop The Music-provider op basis van MusicIP- of Bliss Mixer-logica met instelbaar ratingfilter, uitsluitlijst, cooldowns en trackduurfilter.</desc>
+                <category>playlists</category>
+                <creator>CypherMK</creator>
+                <link>https://github.com/${{ github.repository }}</link>
+                <url>{download_url}</url>
+                <sha>{sha1}</sha>
+              </plugin>
+            </plugins>
+          </extensions>
+          """
 
           with open('repo.xml', 'w', encoding='utf-8') as f:
               f.write(content)
