@@ -1085,12 +1085,12 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
         is($mbSeqCount, 1, 'queue refuses to overlap while HTTP request is active');
 
-        # Simulate 503 response (3rd callback arg) -> triggers 5s backoff and re-queues item
+        # Simulate 503 response purely via 3rd callback arg (digitless error text) -> triggers 5s backoff and re-queues item
         {
             no warnings 'once';
             local *MockMbErrHttp::code = sub { return undef; };
             local *MockMbErrRes::code  = sub { return $_[0]->{_code}; };
-            $mbLastErrCb->(bless({}, 'MockMbErrHttp'), '503 Service Temporarily Unavailable', bless({ _code => 503 }, 'MockMbErrRes'));
+            $mbLastErrCb->(bless({}, 'MockMbErrHttp'), 'Temporary upstream error', bless({ _code => 503 }, 'MockMbErrRes'));
         }
         ok($mbLastTimerDelay >= 4.9 && $mbLastTimerDelay <= 5.1, "503 triggers 5s backoff (got=$mbLastTimerDelay)");
 
@@ -1192,7 +1192,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 no warnings 'once';
                 local *MockMbErrHttp::code = sub { return undef; };
                 local *MockMbErrRes::code  = sub { return $_[0]->{_code}; };
-                $mbLastErrCb->(bless({}, 'MockMbErrHttp'), '503 Service Temporarily Unavailable', bless({ _code => 503 }, 'MockMbErrRes'));
+                $mbLastErrCb->(bless({}, 'MockMbErrHttp'), 'Temporary upstream error', bless({ _code => 503 }, 'MockMbErrRes'));
             }
         }
         ok($pauseDelay >= 299 && $pauseDelay <= 301, "5 consecutive 503s trigger 300s pause (got=$pauseDelay)");
@@ -1422,6 +1422,62 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             my $errBody = Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, {}, undef, MockHttpConn->new('POST'), $errRes);
             is($errRes->code, 500, '_handleWebBackupExport returns HTTP 500 on internal error');
             ok($$errBody =~ /internal_error/, '_handleWebBackupExport returns internal_error payload on 500');
+        }
+
+        # Cooldown snapshot ordering regression: pre-existing playlist tracks must NOT
+        # push newly queued OmniFlow tracks out of artist/album/track cooldown windows.
+        {
+            my $cdClient = MockClient->new('cd-order-client');
+            my @oldQueue;
+            for my $idx (1 .. 8) {
+                my $old = MockTrack->new(
+                    id     => 9100 + $idx,
+                    url    => "file:///music/Old/track_$idx.flac",
+                    title  => "Old Track $idx",
+                    artist => "Old Artist $idx",
+                    album  => "Old Album $idx",
+                );
+                $main::TRACKS_BY_URL{$old->url} = $old;
+                push @oldQueue, $old;
+            }
+            my $bruce1 = MockTrack->new(id => 9201, url => 'file:///music/Bruce/soul_driver.flac', title => 'Soul Driver', artist => 'Bruce Springsteen', album => 'Human Touch');
+            my $wilson = MockTrack->new(id => 9202, url => 'file:///music/Now18/hold_on.flac', title => 'Hold On', artist => 'Wilson Phillips', album => 'Now 18');
+            my $bruce2 = MockTrack->new(id => 9203, url => 'file:///music/Bruce/the_river.flac', title => 'The River', artist => 'Bruce Springsteen', album => 'The River');
+            my $bruceSameAlb = MockTrack->new(id => 9204, url => 'file:///music/Bruce/human_touch.flac', title => 'Human Touch', artist => 'Other Singer', album => 'Human Touch');
+            $main::TRACKS_BY_URL{$_->url} = $_ for ($bruce1, $wilson, $bruce2, $bruceSameAlb);
+
+            my $finCdState = {
+                client          => $cdClient,
+                cb              => sub {},
+                finalized       => 0,
+                profile         => { mixSource => 'musicip', unratedMode => 'exclude', fallbackBehavior => 'retry_next_seed', minRating => 60 },
+                seeds           => [$oldQueue[-1]],
+                attempt         => 1,
+                maxRetries      => 1,
+                wanted          => 2,
+                selected        => [$bruce1, $wilson],
+                fallbackUnrated => [],
+                skipStats       => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+            };
+            Plugins::OmniFlow::Plugin::_finalizeSelection($finCdState);
+
+            local @main::PLAYLIST_ITEMS = (@oldQueue, $bruce1, $wilson);
+            my $snapOrder = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($cdClient, [], [$wilson]);
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($cdClient, $bruce2, [], { artistCooldown => 6, albumCooldown => 0, trackCooldown => 0, dedupeSongVersions => 0 }, $snapOrder),
+                1,
+                'Cooldown blocks repeat artist even after pre-existing long playlist tracks'
+            );
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($cdClient, $bruceSameAlb, [], { artistCooldown => 0, albumCooldown => 4, trackCooldown => 0, dedupeSongVersions => 0 }, $snapOrder),
+                1,
+                'Cooldown blocks repeat album even after pre-existing long playlist tracks'
+            );
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($cdClient, $bruce1, [], { artistCooldown => 0, albumCooldown => 0, trackCooldown => 2, dedupeSongVersions => 0 }, $snapOrder),
+                1,
+                'Cooldown blocks repeat track even after pre-existing long playlist tracks'
+            );
         }
     }
 }

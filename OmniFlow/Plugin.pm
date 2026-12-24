@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.5';
+our $VERSION = '1.2.6';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -3163,7 +3163,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.5 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.2.6 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -3475,13 +3475,15 @@ sub _buildCooldownSnapshot {
     elsif ($client && $client->can('id')) {
         my $cid = $client->id;
         my $history = $clientHistory{$cid} || [];
-        for my $h (@$history) {
-            next unless $h && $h->{url};
-            $seen{$h->{url}} = 1;
-            $songKeys{$h->{songKey}} = 1 if $h->{songKey};
-            push @combined, $h;
-        }
         my $playlist = Slim::Player::Playlist::playList($client) || [];
+
+        # Keep true chronological order (oldest -> newest):
+        # 1) History entries that already left the live queue
+        # 2) The live LMS playlist in playback order
+        # This prevents pre-existing tracks at the top of a long queue from pushing
+        # newly queued OmniFlow tracks out of the artist/album/track cooldown window.
+        my @plEntries;
+        my %plUrls;
         for my $rawItem (@$playlist) {
             my $item = _resolveTrackObject($rawItem);
             next unless $item && $item->can('url');
@@ -3490,14 +3492,27 @@ sub _buildCooldownSnapshot {
             my $title  = $item->can('title') ? ($item->title || '') : '';
             my $sk = _buildSongVersionKey($artist, $title);
             $songKeys{$sk} = 1 if $sk;
-            next if !$u || $seen{$u};
-            $seen{$u} = 1;
-            push @combined, {
+            next unless $u;
+            $plUrls{$u} = 1;
+            push @plEntries, {
                 url     => $u,
                 artist  => lc($artist),
                 album   => lc($item->albumname || ''),
                 songKey => $sk,
             };
+        }
+
+        for my $h (@$history) {
+            next unless $h && $h->{url};
+            $seen{$h->{url}} = 1;
+            $songKeys{$h->{songKey}} = 1 if $h->{songKey};
+            next if $plUrls{$h->{url}};
+            push @combined, $h;
+        }
+
+        for my $e (@plEntries) {
+            $seen{$e->{url}} = 1;
+            push @combined, $e;
         }
     }
     if ($seedTracks) {
