@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<extension>
+  <name>PLUGIN_OMNIFLOW</name>
+  <module>Plugins::OmniFlow::Plugin</module>
+  <version>1.2.5</version>
+  <description>PLUGIN_OMNIFLOW_DESC</description>
+  <creator>CypherMK</creator>
+  <defaultState>enabled</defaultState>
+  <type>2</type>
+  <targetApplication>
+    <id>Lyrion Music Server</id>
+    <minVersion>8.2.0</minVersion>
+    <maxVersion>*</maxVersion>
+  </targetApplication>
+  <optionsURL>plugins/OmniFlow/settings/basic.html</optionsURL>
+</extension>

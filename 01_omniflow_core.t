@@ -1,0 +1,1403 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use File::Basename qw(dirname);
+use Cwd qw(abs_path);
+use lib abs_path(dirname(__FILE__) . '/lib');
+use OmniFlow::TestMocks;
+
+my $base_token = 'PLUGIN_OMNIFLOW_DSTM';
+my $tests = 0;
+my $failures = 0;
+
+sub ok {
+    my ($cond, $name) = @_;
+    $tests++;
+    if ($cond) {
+        print "ok $tests - $name\n";
+    }
+    else {
+        $failures++;
+        print "not ok $tests - $name\n";
+    }
+}
+
+sub is {
+    my ($got, $exp, $name) = @_;
+    $got = '' unless defined $got;
+    $exp = '' unless defined $exp;
+    ok($got eq $exp, "$name (got='$got', expected='$exp')");
+}
+
+# 1. Profile ID sanitization & rejectType normalization
+is(Plugins::OmniFlow::Plugin::_sanitizeProfileId('  Night Flow! '), 'night_flow', 'sanitizeProfileId trims and slugs');
+is(Plugins::OmniFlow::Plugin::_normalizeRejectType('tracks'), 'tracks', 'normalizeRejectType accepts tracks');
+is(Plugins::OmniFlow::Plugin::_normalizeRejectType('min'), 'min', 'normalizeRejectType accepts min');
+is(Plugins::OmniFlow::Plugin::_normalizeRejectType('mbytes'), 'mbytes', 'normalizeRejectType accepts mbytes');
+is(Plugins::OmniFlow::Plugin::_normalizeRejectType('artist'), 'tracks', 'normalizeRejectType maps legacy artist to tracks');
+is(Plugins::OmniFlow::Plugin::_normalizeRejectType('unknown'), 'tracks', 'normalizeRejectType defaults invalid values to tracks');
+
+# 2. Local URL guard & path translation
+ok(Plugins::OmniFlow::Plugin::_isLocalFileUrl('file:///music/Jazz/track.flac'), 'isLocalFileUrl accepts file://');
+ok(!Plugins::OmniFlow::Plugin::_isLocalFileUrl('spotify:track:12345'), 'isLocalFileUrl rejects spotify: URI');
+ok(!Plugins::OmniFlow::Plugin::_isLocalFileUrl('https://stream.example/radio.mp3'), 'isLocalFileUrl rejects https:// stream');
+is(Plugins::OmniFlow::Plugin::_translatePath('/music/Jazz/a.flac', '/music', '/mnt/music'), '/mnt/music/Jazz/a.flac', 'translatePath rewrites root prefix');
+
+# 3. Seed resolution from getMixableProperties id hashes & remote stream filtering
+my $local = MockTrack->new(id => 42, url => 'file:///music/Jazz/01.flac', title => 'Local', artist => 'Artist');
+my $remote = MockTrack->new(id => 99, url => 'spotify:track:abc', title => 'Remote', artist => 'Stream');
+$main::TRACKS_BY_ID{42} = $local;
+$main::TRACKS_BY_URL{$local->url} = $local;
+$main::TRACKS_BY_URL{$remote->url} = $remote;
+
+my $resolved_from_id = Plugins::OmniFlow::Plugin::_resolveTrackObject({ id => 42, title => 'Local' });
+ok($resolved_from_id && $resolved_from_id->url eq $local->url, 'resolveTrackObject resolves id-only hash');
+
+my $client = MockClient->new('aa:bb:cc:dd:ee:01');
+$main::CURRENT_TRACK = $remote;
+@main::PLAYLIST_ITEMS = ($remote);
+@main::MIXABLE_PROPS = ({ id => 42, artist => 'Artist', title => 'Local' });
+my $seeds = Plugins::OmniFlow::Plugin::_collectSeedTracks($client);
+is(scalar(@$seeds), 1, 'collectSeedTracks skips remote seed and falls back to getMixableProperties id');
+is($seeds->[0]->url, $local->url, 'collectSeedTracks returns resolved local track');
+
+# 4. debugLogging updates BOTH logger->level() AND setLogLevelForCategory(),
+#    while init with debugLogging=0 preserves an active --debug override
+$main::PREFS{debugLogging} = 1;
+Plugins::OmniFlow::Plugin::_applyLogLevel();
+is($main::LAST_LOG_LEVEL, 'DEBUG', 'applyLogLevel enables DEBUG when debugLogging is on');
+is($main::LAST_CATEGORY_NAME, 'plugin.omniflow', 'applyLogLevel updates plugin log category');
+is($main::LAST_CATEGORY_LOG_LEVEL, 'DEBUG', 'applyLogLevel persists DEBUG in category config');
+$main::PREFS{debugLogging} = 0;
+Plugins::OmniFlow::Plugin::_applyLogLevel();
+is($main::LAST_LOG_LEVEL, 'INFO', 'applyLogLevel resets to INFO when debugLogging transitions 1 -> 0');
+is($main::LAST_CATEGORY_LOG_LEVEL, 'INFO', 'applyLogLevel persists INFO in category config');
+$main::LAST_LOG_LEVEL = 'DEBUG';
+$main::LAST_CATEGORY_LOG_LEVEL = 'DEBUG';
+Plugins::OmniFlow::Plugin::_applyLogLevel(1);
+is($main::LAST_LOG_LEVEL, 'DEBUG', 'applyLogLevel(init) preserves CLI --debug override when debugLogging is off');
+is($main::LAST_CATEGORY_LOG_LEVEL, 'DEBUG', 'applyLogLevel(init) does not overwrite category config when debugLogging is off');
+
+# 5. Reconcile client pointing to deleted profile
+@main::CLIENTS = ($client);
+$main::CLIENT_PREFS{'aa:bb:cc:dd:ee:01'}{provider} = 'PLUGIN_OMNIFLOW_PROFILE_DELETED';
+Plugins::OmniFlow::Plugin::_reconcileClientProfiles();
+is($main::CLIENT_PREFS{'aa:bb:cc:dd:ee:01'}{provider}, $base_token, 'reconcileClientProfiles resets deleted profile token');
+
+# 6. dontStopTheMusic & _runGuarded always call cb once with [] on exception
+my $cb_calls = 0;
+my $cb_urls;
+{
+    no warnings 'redefine';
+    local *Plugins::OmniFlow::Plugin::_getEffectiveProfile = sub { die "boom" };
+    Plugins::OmniFlow::Plugin::dontStopTheMusic($client, sub {
+        my ($c, $urls) = @_;
+        $cb_calls++;
+        $cb_urls = $urls;
+    });
+}
+is($cb_calls, 1, 'dontStopTheMusic invokes callback exactly once on exception');
+ok(ref $cb_urls eq 'ARRAY' && @$cb_urls == 0, 'dontStopTheMusic returns empty list on exception');
+
+my $async_cb_calls = 0;
+my $async_cb_urls;
+my $async_state = {
+    client    => $client,
+    finalized => 0,
+    cb        => sub {
+        my ($c, $urls) = @_;
+        $async_cb_calls++;
+        $async_cb_urls = $urls;
+    },
+};
+Plugins::OmniFlow::Plugin::_runGuarded($async_state, 'test async', sub { die "async boom" });
+is($async_cb_calls, 1, 'runGuarded invokes callback once on async exception');
+is($async_state->{finalized}, 1, 'runGuarded marks state finalized');
+ok(ref $async_cb_urls eq 'ARRAY' && @$async_cb_urls == 0, 'runGuarded sends empty list on async exception');
+
+# 7. _buildMusicIpMixUrl formats parameters and normalizes legacy rejectType
+$main::PREFS{musicipHost} = '10.0.0.5';
+$main::PREFS{musicipPort} = 10002;
+$main::PREFS{lmsPathPrefix} = '/music';
+$main::PREFS{musicipPathPrefix} = '/mnt/music';
+my $mip_url = Plugins::OmniFlow::Plugin::_buildMusicIpMixUrl(
+    $local, 4, 75, 10, 0,
+    { style => 120, mixGenre => 1, rejectType => 'artist' }
+);
+ok(scalar($mip_url =~ m{^http://10\.0\.0\.5:10002/api/mix\?}), 'buildMusicIpMixUrl targets configured host/port');
+ok(scalar($mip_url =~ /size=75&style=120&variety=4&mixgenre=1&rejectsize=10&rejecttype=tracks&content=text/), 'buildMusicIpMixUrl encodes normalized parameters');
+
+# 8. _getProfiles fallback on invalid JSON (and full parsing when JSON::PP exists)
+$main::PREFS{profilesJson} = '{bad json';
+my $fallback_profiles = Plugins::OmniFlow::Plugin::_getProfiles();
+is(scalar(@$fallback_profiles), 1, 'getProfiles falls back to legacy profile on invalid JSON');
+is($fallback_profiles->[0]{mixSource}, 'musicip', 'legacy fallback defaults mixSource to musicip');
+if (eval { require JSON::PP; 1 }) {
+    $main::PREFS{profilesJson} = '[{"id":"Focus!","name":"Focus"},{"id":"focus","name":"Dup"},{"id":"chill","name":"Chill","mixSource":"bliss"}]';
+    my $parsed_profiles = Plugins::OmniFlow::Plugin::_getProfiles();
+    is(scalar(@$parsed_profiles), 2, 'getProfiles deduplicates sanitized profile IDs');
+    is($parsed_profiles->[0]{id}, 'focus', 'getProfiles sanitizes profile ID');
+    is($parsed_profiles->[1]{mixSource}, 'bliss', 'getProfiles preserves per-profile mixSource');
+}
+
+# 9. _batchFetchLibraryViewTrackIds with mocked dbh filters accurately
+$main::USE_MOCK_DBH = 1;
+$main::MOCK_LIBRARY_TRACKS{'lib_jazz'} = { 101 => 1, 103 => 1 };
+my $view_set = Plugins::OmniFlow::Plugin::_batchFetchLibraryViewTrackIds('lib_jazz', [101, 102, 103]);
+ok($view_set->{101} && !$view_set->{102} && $view_set->{103}, 'batchFetchLibraryViewTrackIds returns only tracks in view');
+
+# 10. _evaluateCandidateTracks enforces rating, unrated, exclusions, duration, and repeatDays
+$main::USE_MOCK_DBH = 1;
+my $now = time();
+my $t_good  = MockTrack->new(id => 201, url => 'file:///music/Jazz/good.flac',  title => 'Good Tune', artist => 'Miles Davis', album => 'Kind', secs => 240, genre => 'Jazz');
+my $t_low   = MockTrack->new(id => 202, url => 'file:///music/Jazz/low.flac',   title => 'Low Tune',  artist => 'Other',       album => 'Low',  secs => 240, genre => 'Jazz');
+my $t_unr   = MockTrack->new(id => 203, url => 'file:///music/Jazz/unr.flac',   title => 'Unrated',   artist => 'Other',       album => 'Unr',  secs => 240, genre => 'Jazz');
+my $t_short = MockTrack->new(id => 204, url => 'file:///music/Jazz/short.flac', title => 'Intro',     artist => 'Other',       album => 'Sh',   secs => 45,  genre => 'Jazz');
+my $t_genre = MockTrack->new(id => 205, url => 'file:///music/Xmas/x.flac',     title => 'Snow',      artist => 'Other',       album => 'X',    secs => 240, genre => 'Holiday');
+my $t_comp  = MockTrack->new(id => 206, url => 'file:///music/Comp/c.flac',     title => 'Hit',       artist => 'Various',     album => 'Best', secs => 240, genre => 'Jazz', compilation => 1);
+my $t_rec   = MockTrack->new(id => 207, url => 'file:///music/Jazz/rec.flac',   title => 'Recent',    artist => 'Fresh',       album => 'R',    secs => 240, genre => 'Jazz');
+%main::MOCK_PERSISTENT = (
+    $t_good->url  => { rating => 80, lastPlayed => $now - (30 * 86400) },
+    $t_low->url   => { rating => 40, lastPlayed => $now - (30 * 86400) },
+    $t_unr->url   => { rating => 0,  lastPlayed => 0 },
+    $t_short->url => { rating => 90, lastPlayed => 0 },
+    $t_genre->url => { rating => 90, lastPlayed => 0 },
+    $t_comp->url  => { rating => 90, lastPlayed => 0 },
+    $t_rec->url   => { rating => 90, lastPlayed => $now - 3600 },
+);
+my $eval_cb_urls;
+my $eval_state = {
+    client          => $client,
+    cb              => sub { $eval_cb_urls = $_[1]; },
+    finalized       => 0,
+    libraryId       => '',
+    wanted          => 5,
+    unratedSlots    => 0,
+    attempt         => 1,
+    maxRetries      => 1,
+    seeds           => [$local],
+    selected        => [],
+    fallbackUnrated => [],
+    seenUrls        => {},
+    triedSeeds      => {},
+    tasteHits       => 0,
+    tasteChecked    => 0,
+    tasteCached     => 0,
+    elapsedMs       => 0,
+    profile         => {
+        mixSource             => 'musicip',
+        minRating             => 60,
+        unratedMode           => 'exclude',
+        trackRepeatDays       => 7,
+        excludedGenres        => 'Holiday',
+        excludedArtists       => '',
+        excludedPathPatterns  => '',
+        excludedTitleKeywords => '',
+        excludeCompilations   => 1,
+        minDurationSec        => 90,
+        maxDurationSec        => 600,
+        fallbackBehavior      => 'stop_strict',
+    },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+};
+my @cands = map { { track => $_, lmsPath => $_->url, url => $_->url } } ($t_good, $t_low, $t_unr, $t_short, $t_genre, $t_comp, $t_rec);
+Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($eval_state, $local, \@cands, 'MusicIP');
+is(scalar(@{$eval_cb_urls || []}), 1, 'evaluateCandidateTracks accepts only track passing all filters');
+is($eval_cb_urls->[0], $t_good->url, 'evaluateCandidateTracks keeps expected high-rated track');
+is($eval_state->{skipStats}{ratingLow}, 1, 'skipStats tracks low-rated rejection');
+is($eval_state->{skipStats}{unrated}, 1, 'skipStats tracks unrated rejection');
+is($eval_state->{skipStats}{duration}, 1, 'skipStats tracks duration rejection');
+is($eval_state->{skipStats}{repeatDays}, 1, 'skipStats tracks repeatDays rejection');
+ok($eval_state->{skipStats}{excluded} >= 2, 'skipStats tracks genre and compilation exclusions');
+
+# 11. _normalizeSongTitle and _buildSongVersionKey collapse versions while preserving parts and covers
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (2017 Remaster)'), 'heroes', 'strips remaster suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes - Live at Wembley'), 'heroes', 'strips live dash suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (Acoustic) [Bonus Track]'), 'heroes', 'strips multiple version tags');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes - Radio Edit'), 'heroes', 'strips radio edit suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (feat. Someone)'), 'heroes', 'strips feat suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle("(Don't Fear) The Reaper"), 'don t fear the reaper', 'preserves leading non-version parens');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Shine On You Crazy Diamond (Part I)'), 'shine on you crazy diamond part i', 'preserves Part I marker');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Shine On You Crazy Diamond (Part II)'), 'shine on you crazy diamond part ii', 'preserves Part II marker');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Stay With Me'), 'song stay with me', 'preserves real subtitle containing with');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Take Me Home'), 'song take me home', 'preserves real subtitle containing take');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Original Sin'), 'song original sin', 'preserves real subtitle containing original');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Radio Ga Ga'), 'song radio ga ga', 'preserves real subtitle containing radio');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Cut the Rope'), 'song cut the rope', 'preserves real subtitle containing cut');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song (Stay With Me)'), 'song stay with me', 'preserves paren subtitle containing with');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Song - Single Life'), 'song single life', 'preserves real subtitle containing single');
+ok(
+    Plugins::OmniFlow::Plugin::_buildSongVersionKey('David Bowie', 'Heroes (Remastered 2017)')
+    eq Plugins::OmniFlow::Plugin::_buildSongVersionKey('David Bowie', 'Heroes - Live'),
+    'same artist + different versions share one songVersionKey'
+);
+ok(
+    Plugins::OmniFlow::Plugin::_buildSongVersionKey('David Bowie', 'Heroes')
+    ne Plugins::OmniFlow::Plugin::_buildSongVersionKey('Peter Gabriel', 'Heroes'),
+    'covers by different artists stay distinct'
+);
+
+# 12. dedupeSongVersions blocks duplicate versions in playlist AND within repeatDays window
+$main::USE_MOCK_DBH = 1;
+my $t_ver_recent = MockTrack->new(id => 301, url => 'file:///music/Alt/yesterday_orig.flac', title => 'Yesterday', artist => 'The Beatles', album => 'Help', secs => 125, genre => 'Rock');
+my $t_ver_dup    = MockTrack->new(id => 302, url => 'file:///music/Alt/yesterday_live.flac', title => 'Yesterday - Live at Tokyo', artist => 'Beatles', album => 'Live', secs => 140, genre => 'Rock');
+my $t_ver_seed   = MockTrack->new(id => 303, url => 'file:///music/Alt/blackbird_orig.flac', title => 'Blackbird', artist => 'The Beatles', album => 'White', secs => 140, genre => 'Rock');
+my $t_ver_pldup  = MockTrack->new(id => 304, url => 'file:///music/Alt/blackbird_demo.flac', title => 'Blackbird (Demo)', artist => 'The Beatles', album => 'Anthology', secs => 140, genre => 'Rock');
+my $t_ver_keep   = MockTrack->new(id => 305, url => 'file:///music/Alt/something.flac',      title => 'Something (2009 Remaster)', artist => 'The Beatles', album => 'Abbey', secs => 180, genre => 'Rock');
+$main::TRACKS_BY_URL{$_->url} = $_ for ($t_ver_recent, $t_ver_dup, $t_ver_seed, $t_ver_pldup, $t_ver_keep);
+%main::MOCK_PERSISTENT = (
+    $t_ver_recent->url => { rating => 90, lastPlayed => $now - (2 * 86400) },
+    $t_ver_dup->url    => { rating => 90, lastPlayed => 0 },
+    $t_ver_seed->url   => { rating => 90, lastPlayed => 0 },
+    $t_ver_pldup->url  => { rating => 90, lastPlayed => 0 },
+    $t_ver_keep->url   => { rating => 90, lastPlayed => $now - (30 * 86400) },
+);
+my $dedupe_cb_urls;
+my $dedupe_state = {
+    client          => $client,
+    cb              => sub { $dedupe_cb_urls = $_[1]; },
+    finalized       => 0,
+    libraryId       => '',
+    wanted          => 5,
+    unratedSlots    => 0,
+    attempt         => 1,
+    maxRetries      => 1,
+    seeds           => [$t_ver_seed],
+    selected        => [],
+    fallbackUnrated => [],
+    seenUrls        => {},
+    triedSeeds      => {},
+    tasteHits       => 0,
+    tasteChecked    => 0,
+    tasteCached     => 0,
+    elapsedMs       => 0,
+    profile         => {
+        mixSource             => 'musicip',
+        minRating             => 60,
+        unratedMode           => 'exclude',
+        trackRepeatDays       => 7,
+        dedupeSongVersions    => 1,
+        trackCooldown         => 0,
+        artistCooldown        => 0,
+        albumCooldown         => 0,
+        excludedGenres        => '',
+        excludedArtists       => '',
+        excludedPathPatterns  => '',
+        excludedTitleKeywords => '',
+        excludeCompilations   => 0,
+        minDurationSec        => 0,
+        maxDurationSec        => 0,
+        fallbackBehavior      => 'stop_strict',
+    },
+    skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+};
+my @dedupe_cands = map { { track => $_, lmsPath => $_->url, url => $_->url } } ($t_ver_dup, $t_ver_pldup, $t_ver_keep);
+Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($dedupe_state, $t_ver_seed, \@dedupe_cands, 'MusicIP');
+is(scalar(@{$dedupe_cb_urls || []}), 1, 'dedupeSongVersions keeps only non-duplicate song');
+is($dedupe_cb_urls->[0], $t_ver_keep->url, 'dedupeSongVersions accepts unique song version');
+is($dedupe_state->{skipStats}{songVersion}, 2, 'dedupeSongVersions tracks both recent and playlist version skips under songVersion');
+is($dedupe_state->{skipStats}{repeatDays}, 0, 'dedupeSongVersions does not inflate repeatDays counter');
+is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate cooldown counter');
+
+# 13. Test Profile dry-run builder (custom seed + frequent fallback + 50/30s cap + summary)
+{
+    local %main::MOCK_PERSISTENT = %main::MOCK_PERSISTENT;
+    my @dr_pool;
+    for my $i (1 .. 6) {
+        my $t = MockTrack->new(
+            id     => 400 + $i,
+            url    => "file:///music/Test/track_$i.flac",
+            title  => "DryTrack $i",
+            artist => "DryArtist $i",
+            album  => "DryAlbum $i",
+            secs   => 200,
+            genre  => 'Rock',
+        );
+        $main::TRACKS_BY_URL{$t->url} = $t;
+        $main::MOCK_PERSISTENT{$t->url} = { rating => 85, lastPlayed => 0, playCount => (100 - $i) };
+        push @dr_pool, $t;
+    }
+    my $dr_low = MockTrack->new(
+        id => 499, url => 'file:///music/Test/low.flac', title => 'DryLow', artist => 'DryLowArtist', album => 'Low', secs => 200, genre => 'Rock'
+    );
+    $main::TRACKS_BY_URL{$dr_low->url} = $dr_low;
+    $main::MOCK_PERSISTENT{$dr_low->url} = { rating => 20, lastPlayed => 0, playCount => 1 };
+
+    # Mock MusicIP returning pool + low-rated track once per seed
+    my $dr_calls = 0;
+    no warnings 'redefine';
+    local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+        my ($self, $url, %args) = @_;
+        $dr_calls++;
+        my $body = join("\n", map { my $p = $_->url; $p =~ s{^file://}{}; $p } ($dr_low, @dr_pool)) . "\n";
+        $self->{mock_content} = $body;
+        if ($self->{cb}) {
+            $self->{cb}->($self);
+        }
+    };
+    local *Slim::Networking::SimpleAsyncHTTP::content = sub {
+        my $self = shift;
+        return defined $self->{mock_content} ? $self->{mock_content} : '';
+    };
+    use warnings 'redefine';
+
+    my $dr_prof = {
+        id => 'test_prof', name => 'Test Prof', mixSource => 'musicip',
+        minRating => 60, unratedMode => 'exclude', trackRepeatDays => 0,
+        dedupeSongVersions => 0, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0,
+        excludedGenres => '', excludedArtists => '', excludedPathPatterns => '', excludedTitleKeywords => '',
+        excludeCompilations => 0, minDurationSec => 0, maxDurationSec => 0,
+        mixSize => 50, tracksToAdd => 2, style => 140, variety => 3, mixGenre => 0,
+        rejectSize => 0, rejectType => 'tracks', maxRetries => 1, fallbackBehavior => 'retry_next_seed',
+        tasteSource => 'off', tasteWeight => 0, tasteRange => 'year', libraryViewMode => 'all', libraryViewId => '',
+    };
+
+    my $jobId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile           => $dr_prof,
+        artist            => 'DryArtist 1',
+        title             => 'DryTrack 1',
+        targetCount       => 50,
+        timeLimitSec      => 30,
+        deterministicSeed => 1,
+    });
+    my $st = Plugins::OmniFlow::Plugin::getProfileTestStatus($jobId);
+    is($st->{status}, 'done', 'dry-run test profile job finishes cleanly');
+    is($st->{timeLimitSec}, 30, 'dry-run defaults/accepts 30s time limit');
+    is($st->{maxRounds}, 100, 'dry-run defaults maxRounds to 100');
+    is($st->{seedOrigin}, 'custom', 'dry-run honors explicit artist/title seed');
+    is($st->{seedTitle}, 'DryTrack 1', 'dry-run uses matched seed track');
+    ok($st->{foundCount} >= 1, 'dry-run collects eligible tracks');
+    ok(($st->{skipSummary}{ratingLow} || 0) >= 1, 'dry-run records ratingLow skips in summary');
+
+    # Empty seed picks most frequently played track automatically
+    my $autoId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile           => $dr_prof,
+        targetCount       => 50,
+        deterministicSeed => 1,
+    });
+    my $autoSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($autoId);
+    is($autoSt->{status}, 'done', 'dry-run with empty seed finishes cleanly');
+    is($autoSt->{timeLimitSec}, 30, 'dry-run defaults to 30s when timeLimitSec omitted');
+    is($autoSt->{seedOrigin}, 'frequent', 'dry-run with empty seed picks frequent track');
+    is($autoSt->{seedTitle}, 'DryTrack 1', 'dry-run picks highest playCount track deterministically');
+
+    # Empty seed returns no_seed_match when query matches nothing
+    my $missId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile      => $dr_prof,
+        artist       => 'NoSuchArtistXYZ',
+        title        => 'NoSuchTrackXYZ',
+        targetCount  => 50,
+        timeLimitSec => 30,
+    });
+    my $missSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($missId);
+    is($missSt->{status}, 'error', 'dry-run reports error when explicit seed is missing');
+    is($missSt->{error}, 'no_seed_match', 'dry-run error code is no_seed_match');
+
+    # Ratio mode (1 unrated per 10 tracks) must NOT let unrated tracks fill all slots ahead of rated tracks
+    my @ratio_pool;
+    for my $i (1 .. 20) {
+        my $t = MockTrack->new(
+            id     => 500 + $i,
+            url    => "file:///music/Ratio/rated_$i.flac",
+            title  => "RatioRated $i",
+            artist => "RatioRatedArtist $i",
+            album  => "RatioRatedAlbum $i",
+            secs   => 200,
+            genre  => 'Rock',
+        );
+        $main::TRACKS_BY_URL{$t->url} = $t;
+        $main::MOCK_PERSISTENT{$t->url} = { rating => 80, lastPlayed => 0, playCount => 50 };
+        push @ratio_pool, $t;
+    }
+    my @ratio_unrated;
+    for my $i (1 .. 15) {
+        my $u = MockTrack->new(
+            id     => 600 + $i,
+            url    => "file:///music/Ratio/unrated_$i.flac",
+            title  => "RatioUnrated $i",
+            artist => "RatioUnratedArtist $i",
+            album  => "RatioUnratedAlbum $i",
+            secs   => 200,
+            genre  => 'Rock',
+        );
+        $main::TRACKS_BY_URL{$u->url} = $u;
+        $main::MOCK_PERSISTENT{$u->url} = { rating => 0, lastPlayed => 0, playCount => 5 };
+        push @ratio_unrated, $u;
+    }
+
+    no warnings 'redefine';
+    local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+        my ($self, $url, %args) = @_;
+        my $body = join("\n", map { my $p = $_->url; $p =~ s{^file://}{}; $p } (@ratio_unrated, @ratio_pool)) . "\n";
+        $self->{mock_content} = $body;
+        $self->{cb}->($self) if $self->{cb};
+    };
+    use warnings 'redefine';
+
+    my $ratio_prof = {
+        %$dr_prof,
+        unratedMode          => 'ratio',
+        unratedRatioCount    => 1,
+        unratedRatioInterval => 10,
+    };
+    my $ratioId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile           => $ratio_prof,
+        artist            => 'RatioRatedArtist 1',
+        title             => 'RatioRated 1',
+        targetCount       => 20,
+        timeLimitSec      => 30,
+        deterministicSeed => 1,
+    });
+    my $ratioSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($ratioId);
+    my $unratedFound = scalar grep { $_->{unrated} } @{$ratioSt->{tracks} || []};
+    my $ratedFound   = scalar grep { !$_->{unrated} } @{$ratioSt->{tracks} || []};
+    is($ratioSt->{status}, 'done', 'dry-run with ratio mode completes');
+    ok($ratedFound >= 15, "dry-run ratio mode preserves rated tracks first (got rated=$ratedFound, unrated=$unratedFound)");
+    ok($unratedFound <= 2, "dry-run ratio mode caps unrated tracks to 1-per-10 ratio (got $unratedFound)");
+
+    # 14. v1.1.7 Library View modes ('fixed' & 'follow_player'), profileId fallback, POST-only/405/CSRF, Play Now, and watchdog cleanup
+    my $lvClient = MockClient->new('cc:dd:ee:ff:00:11', 'Living Room');
+    local @main::CLIENTS = ($lvClient);
+    local %main::MOCK_CLIENT_LIBS = ('cc:dd:ee:ff:00:11' => 'lib_rock');
+    local $main::MOCK_LIBRARY_TRACKS{'lib_fixed'} = { 501 => 1, 502 => 1 };
+    local $main::MOCK_LIBRARY_TRACKS{'lib_rock'}  = { 501 => 1 };
+
+    my $fixedLvJob = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile => { %$dr_prof, libraryViewMode => 'fixed', libraryViewId => 'lib_fixed' },
+        artist  => 'RatioRatedArtist 1',
+        title   => 'RatioRated 1',
+    });
+    my $fixedLvSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($fixedLvJob);
+    is($fixedLvSt->{status}, 'done', 'dry-run fixed Library View runs without undefined sub error');
+    ok($fixedLvSt->{foundCount} >= 1, 'dry-run fixed Library View finds matching view tracks');
+
+    my $followLvJob = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile => { %$dr_prof, libraryViewMode => 'follow_player' },
+        client  => $lvClient,
+        artist  => 'RatioRatedArtist 1',
+        title   => 'RatioRated 1',
+    });
+    my $followLvSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($followLvJob);
+    is($followLvSt->{status}, 'done', 'dry-run follow_player Library View runs without undefined sub error');
+
+    # _handleWebTestStart: GET rejected with 405, invalid profileJson falls back cleanly via _getProfiles()
+    my $getRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebTestStart($lvClient, {}, undef, MockHttpConn->new('GET'), $getRes);
+    is($getRes->code, 405, '_handleWebTestStart rejects non-POST GET with HTTP 405');
+
+    local $main::PREFS{profilesJson} = '[{"id":"test_prof","name":"Test Prof","mixSource":"musicip","minRating":60,"unratedMode":"exclude","libraryViewMode":"all"}]';
+    my $fbJson = Plugins::OmniFlow::Plugin::_handleWebTestStart(
+        $lvClient,
+        { profileJson => '{invalid', profileId => 'test_prof', artist => 'RatioRatedArtist 1', title => 'RatioRated 1' },
+        undef,
+        MockHttpConn->new('POST'),
+        MockWebResponse->new
+    );
+    ok(ref $fbJson eq 'SCALAR' && $$fbJson =~ /"status":"done"/, '_handleWebTestStart falls back cleanly via _getProfiles when profileJson is invalid');
+
+    # LIKE wildcard escaping in _findSeedTrackByQuery (% and _ treated as literals)
+    ok(!Plugins::OmniFlow::Plugin::_findSeedTrackByQuery('%', '%'), 'LIKE wildcard queries do not match non-literal titles');
+
+    # playProfileTestRun: queues playlist clear/play/add on target player and handles missing player/job
+    @main::EXECUTED_COMMANDS = ();
+    my ($fbJobId) = (ref $fbJson eq 'SCALAR' && $$fbJson =~ /"id":"([^"]+)"/) ? ($1) : ($followLvJob);
+    my $playRes = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $fbJobId, player => $lvClient->id });
+    is($playRes->{status}, 'ok', 'playProfileTestRun queues playlist successfully');
+    is($playRes->{playerName}, 'Living Room', 'playProfileTestRun reports player display name');
+    ok(@main::EXECUTED_COMMANDS >= 2 && $main::EXECUTED_COMMANDS[0]{cmd}[1] eq 'clear' && $main::EXECUTED_COMMANDS[1]{cmd}[1] eq 'play', 'playProfileTestRun sends playlist clear + play');
+
+    my $missPlay = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => 'nonexistent_job_999' });
+    is($missPlay->{status}, 'not_found', 'playProfileTestRun returns not_found for unknown job');
+
+    # N5-v1.1.7: playProfileTestRun refuses running/failed jobs without touching any player
+    {
+        no warnings 'redefine';
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub { return 1; };
+        my $runningId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+            profile => $dr_prof,
+            artist  => 'RatioRatedArtist 1',
+            title   => 'RatioRated 1',
+        });
+        @main::EXECUTED_COMMANDS = ();
+        my $rRun = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $runningId, player => $lvClient->id });
+        is($rRun->{status}, 'error', 'playProfileTestRun rejects running job');
+        is($rRun->{error}, 'not_ready', 'playProfileTestRun returns not_ready for running job');
+        is(scalar(@main::EXECUTED_COMMANDS), 0, 'playProfileTestRun running guard executes zero player commands');
+        Plugins::OmniFlow::Plugin::shutdownPlugin();
+    }
+    my $failedId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile => $dr_prof,
+        artist  => 'NoSuchArtistXYZ',
+        title   => 'NoSuchTrackXYZ',
+    });
+    @main::EXECUTED_COMMANDS = ();
+    my $rErr = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $failedId, player => $lvClient->id });
+    is($rErr->{status}, 'error', 'playProfileTestRun rejects failed job');
+    is($rErr->{error}, 'job_failed', 'playProfileTestRun returns job_failed for error job');
+    is(scalar(@main::EXECUTED_COMMANDS), 0, 'playProfileTestRun error guard executes zero player commands');
+
+    # N2-v1.1.7: invalid/empty player in _handleWebTestPlay returns no_player without wiping clients()[0]
+    @main::EXECUTED_COMMANDS = ();
+    my $noPlayerJson = Plugins::OmniFlow::Plugin::_handleWebTestPlay(
+        $lvClient,
+        { jobId => $fbJobId, player => '' },
+        undef,
+        MockHttpConn->new('POST'),
+        MockWebResponse->new
+    );
+    ok(ref $noPlayerJson eq 'SCALAR' && $$noPlayerJson =~ /"error":"no_player"/, '_handleWebTestPlay returns no_player when player param is empty');
+    is(scalar(@main::EXECUTED_COMMANDS), 0, '_handleWebTestPlay does not touch unrelated player when player param is empty');
+
+    # N1-v1.1.7: _isNonPostHttpRequest detects GET on $response->request even when $httpClient has no request() method
+    my $respReqGet = MockWebResponse->new(request => MockHttpReq->new('GET'));
+    Plugins::OmniFlow::Plugin::_handleWebTestPlay($lvClient, { jobId => $fbJobId, player => $lvClient->id }, undef, bless({}, 'MockBareSocket'), $respReqGet);
+    is($respReqGet->code, 405, '_handleWebTestPlay rejects GET via $response->request when socket has no request()');
+
+    my $playGetRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebTestPlay($lvClient, { jobId => $fbJobId }, undef, MockHttpConn->new('GET'), $playGetRes);
+    is($playGetRes->code, 405, '_handleWebTestPlay rejects non-POST GET with HTTP 405');
+
+    # Slim::Web::Pages + CSRF protection wiring in WEBUI initPlugin
+    {
+        local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
+        local @main::PROTECTED_URIS = ();
+        local %main::REGISTERED_PAGES = ();
+        Plugins::OmniFlow::Plugin->initPlugin();
+        ok(scalar(@main::PROTECTED_URIS) >= 3, 'initPlugin registers CSRF protection on all 3 test JSON endpoints');
+        ok(scalar(keys %main::REGISTERED_PAGES) >= 3, 'initPlugin registers test JSON endpoints via Slim::Web::Pages');
+    }
+
+    # Global Hits / Popularity filter (v1.2.0): thresholds, Last.fm + ListenBrainz cache, prefer/only, cold-cache fail-open
+    is(Plugins::OmniFlow::Plugin::_getPopularityThreshold('relaxed'), 35, 'popularity threshold relaxed=35');
+    is(Plugins::OmniFlow::Plugin::_getPopularityThreshold('normal'), 60, 'popularity threshold normal=60');
+    is(Plugins::OmniFlow::Plugin::_getPopularityThreshold('strict'), 80, 'popularity threshold strict=80');
+
+    my $popCache = Slim::Utils::Cache->new('omniflow');
+    my $hitTrack = MockTrack->new(id => 901, url => 'file:///music/Hit/Lovely.flac', title => 'Lovely Day', artist => 'Bill Withers', album => 'Menagerie', genre => 'Soul', secs => 254);
+    my $lowHitTrack = MockTrack->new(id => 902, url => 'file:///music/Hit/LovelyLow.flac', title => 'Lovely Day (Alt)', artist => 'Bill Withers', album => 'Menagerie', genre => 'Soul', secs => 254);
+    my $obscureTrack = MockTrack->new(id => 903, url => 'file:///music/Hit/Obscure.flac', title => 'Lobby Jam (Demo)', artist => 'Studio Quintet', album => 'Tape', genre => 'Jazz', secs => 210);
+    $main::MOCK_PERSISTENT{$lowHitTrack->url} = { rating => 20 };
+    $main::TRACKS{$hitTrack->url} = $hitTrack;
+    $main::TRACKS{$lowHitTrack->url} = $lowHitTrack;
+    $main::TRACKS{$obscureTrack->url} = $obscureTrack;
+
+    # Cold cache: fail-open so first mix never deadlocks at 0 tracks
+    local $main::PREFS{lastfmApiKey} = '';
+    delete $popCache->{store}{lb_global_recordings_1000};
+    delete $popCache->{store}{lb_global_artists_1000};
+    my $coldRes = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($obscureTrack, { popularitySource => 'auto' });
+    is($coldRes->{hasAnyData}, 0, 'cold popularity cache reports hasAnyData=0');
+    is($coldRes->{pending}, 1, 'cold popularity cache reports pending=1');
+
+    # Seed ListenBrainz keyless sitewide cache + Last.fm artist top tracks cache
+    $popCache->set('lb_global_recordings_1000', { 'bill withers::lovely day' => 95 });
+    $popCache->set('lb_global_artists_1000', { 'bill withers' => 92 });
+    local $main::PREFS{lastfmApiKey} = 'test_api_key_placeholder';
+    $popCache->set('lfm_toptracks_bill withers', { 'lovely day' => 98 });
+    $popCache->set('lfm_toptracks_studio quintet', {});
+
+    my $popHitInfo = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($hitTrack, { popularitySource => 'both' });
+    ok($popHitInfo->{score} >= 90 && $popHitInfo->{source} eq 'Last.fm + ListenBrainz', 'combined Last.fm + ListenBrainz score ranks global hit highly');
+
+    my $popObscInfo = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($obscureTrack, { popularitySource => 'both' });
+    is($popObscInfo->{score}, 0, 'cached obscure track scores 0');
+
+    # Deezer Public API (keyless) rank normalization, extraction, auto rescue, and sequential queue
+    is(Plugins::OmniFlow::Plugin::_normalizeDeezerRank(910000), 91, 'normalizeDeezerRank maps 910000 -> 91');
+    is(Plugins::OmniFlow::Plugin::_normalizeDeezerRank(1500000), 100, 'normalizeDeezerRank clamps above 100');
+    is(Plugins::OmniFlow::Plugin::_normalizeDeezerRank(-5), 0, 'normalizeDeezerRank rejects negative rank');
+
+    my $dzParsed = Plugins::OmniFlow::Plugin::_extractDeezerTrackScore({
+        data => [
+            { title => 'Lovefool', rank => 420000, artist => { name => 'Cover Band' } },
+            { title => 'Lovefool', rank => 650000, artist => { name => 'The Cardigans' } },
+            { title => 'Lovefool (Radio Edit)', rank => 780000, artist => { name => 'The Cardigans' } },
+        ],
+    }, 'cardigans', 'lovefool');
+    is($dzParsed->{score}, 78, 'extractDeezerTrackScore matches artist/title and keeps highest rank across editions');
+
+    my $dzMiss = Plugins::OmniFlow::Plugin::_extractDeezerTrackScore({
+        data => [{ title => 'Unrelated Song', rank => 900000, artist => { name => 'Other Artist' } }],
+    }, 'cardigans', 'lovefool');
+    is($dzMiss->{score}, 0, 'extractDeezerTrackScore returns 0 when no artist/title matches');
+
+    my $rescueTrack = MockTrack->new(id => 904, url => 'file:///music/Hit/Lovefool.flac', title => 'Lovefool', artist => 'The Cardigans', album => 'First Band on the Moon', genre => 'Pop', secs => 199);
+    local $main::PREFS{lastfmApiKey} = '';
+    $popCache->set('lb_global_recordings_1000', { 'bill withers::lovely day' => 95, 'cardigans::lovefool' => 32 });
+    $popCache->set('deezer_pop_cardigans::lovefool', { score => 78, rank => 780000 });
+    my $dzOnly = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($rescueTrack, { popularitySource => 'deezer' });
+    is($dzOnly->{score}, 78, 'deezer source returns cached Deezer score');
+    is($dzOnly->{source}, 'Deezer', 'deezer source labels Deezer');
+    my $autoRescue = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($rescueTrack, { popularitySource => 'auto' });
+    is($autoRescue->{score}, 78, 'keyless auto mode rescues low ListenBrainz score (32) with Deezer (78)');
+    is($autoRescue->{source}, 'Deezer', 'auto mode labels winning source only (no misleading blend)');
+    local $main::PREFS{lastfmApiKey} = 'test_api_key_placeholder';
+
+    {
+        no warnings 'redefine';
+        my $dzNow = 5000.0;
+        my $dzCount = 0;
+        my ($dzOkCb, $dzErrCb);
+        local *MockDzRes::content = sub { return $_[0]->{_content}; };
+        local *MockDzHttpErr::code = sub { return $_[0]->{_code}; };
+        local *Time::HiRes::time = sub { $dzNow };
+        local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+            my ($class, $okCb, $errCb) = @_;
+            $dzOkCb  = $okCb;
+            $dzErrCb = $errCb;
+            return bless {}, $class;
+        };
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            $dzCount++;
+            return 1;
+        };
+        local *Slim::Utils::Timers::setTimer = sub { return 1 };
+        local *Plugins::OmniFlow::Plugin::from_json = sub {
+            my ($raw) = @_;
+            return JSON::PP::decode_json($raw) if eval { require JSON::PP; 1 };
+            return { data => [{ title => 'Hit One', rank => 720000, artist => { name => 'Act Dz' } }] }
+                if defined $raw && $raw =~ /"Hit One"/;
+            return { data => [] };
+        };
+
+        my $dzQ1 = MockTrack->new(id => 905, url => 'file:///music/Hit/DzQ1.flac', title => 'Hit One', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        my $dzQ2 = MockTrack->new(id => 906, url => 'file:///music/Hit/DzQ2.flac', title => 'Hit Two', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        my $dzQ3 = MockTrack->new(id => 907, url => 'file:///music/Hit/DzQ3.flac', title => 'Hit Three', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ1);
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ2);
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ3);
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 1, 'Deezer queue dispatches 1 request at a time');
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 1, 'Deezer queue does not overlap active HTTP requests');
+        $dzOkCb->(bless { _content => '{"data":[{"title":"Hit One","rank":720000,"artist":{"name":"Act Dz"}}]}' }, 'MockDzRes');
+        my $dzCached = $popCache->get('deezer_pop_act dz::hit one');
+        is($dzCached->{score}, 72, 'Deezer callback caches normalized track score');
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 2, 'Deezer queue advances to next item after completion');
+        $dzOkCb->(bless { _content => '{"data":[]}' }, 'MockDzRes');
+        my $dzNeg = $popCache->get('deezer_pop_act dz::hit two');
+        is($dzNeg->{score}, 0, 'Deezer callback negative-caches missing tracks as score 0');
+
+        # N9: Deezer HTTP 429 error object triggers backoff window
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 3, 'Deezer queue dispatches 3rd item');
+        $dzErrCb->(bless({ _code => 429 }, 'MockDzHttpErr'), 'Too Many Requests');
+        $dzNow += 2;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 3, 'Deezer HTTP 429 error code triggers 10s backoff window');
+    }
+
+    # N6: shutdownPlugin clears pending queues and kills timers
+    {
+        my $killed = 0;
+        no warnings 'redefine';
+        local *Slim::Utils::Timers::killTimers = sub { $killed++; return 1 };
+        Plugins::OmniFlow::Plugin::shutdownPlugin();
+        ok($killed >= 2, 'shutdownPlugin kills both MusicBrainz and Deezer queue timers');
+    }
+
+    # P0 regression (v1.2.1): LB warm + Deezer cold + source=auto must fail-open while Deezer is still pending
+    local $main::PREFS{lastfmApiKey} = '';
+    my $obscKey = Plugins::OmniFlow::Plugin::_buildSongVersionKey($obscureTrack->artistName, $obscureTrack->title);
+    delete $popCache->{store}{"deezer_pop_${obscKey}"};
+    my $warmLbColdDzState = {
+        client => $lvClient,
+        profile => {
+            mixSource => 'musicip', minRating => 40, unratedMode => 'allow',
+            trackRepeatDays => 0, dedupeSongVersions => 0, minDurationSec => 0, maxDurationSec => 0,
+            artistCooldown => 0, albumCooldown => 0, trackCooldown => 0,
+            tasteSource => 'off', tasteWeight => 0,
+            popularityMode => 'only', popularityStrictness => 'strict', popularitySource => 'auto',
+            libraryViewMode => 'all', libraryViewId => '',
+        },
+        libraryId => '', seeds => [$hitTrack], attempt => 0, maxRetries => 0, wanted => 5, unratedSlots => 0,
+        selected => [], fallbackUnrated => [], seenUrls => {},
+        skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+    };
+    Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+        $warmLbColdDzState, $obscureTrack,
+        [{ lmsPath => '/music/Hit/Obscure.flac', url => $obscureTrack->url, track => $obscureTrack }],
+        'MusicIP'
+    );
+    is($warmLbColdDzState->{skipStats}{notPopular}, 0, 'P0: Hits only fails open when LB is warm but Deezer lookup is still pending');
+    is(scalar(@{$warmLbColdDzState->{selected}}), 1, 'P0: keeps uncached track during Deezer warmup');
+    Plugins::OmniFlow::Plugin::shutdownPlugin();
+    local $main::PREFS{lastfmApiKey} = 'test_api_key_placeholder';
+
+    # v1.2.2 regression: Last.fm api_key must be sent via POST body (never URL) & redacted in logs, plus _runGuarded on taste callbacks
+    {
+        local $main::PREFS{tasteSource} = 'lastfm';
+        local $main::PREFS{lastfmUsername} = 'lfm_test_user';
+        local $main::PREFS{lastfmApiKey} = 'SUPER_SECRET_LFM_KEY_123';
+        local $main::LAST_HTTP_GET_URL = undef;
+        local $main::LAST_HTTP_POST = undef;
+        local $main::NEXT_HTTP_BODY = '{"topartists":{"artist":[{"name":"Miles Davis","playcount":"42"}]}}';
+        delete $popCache->{store}{'lfm_artists_lfm_test_user_year_250'};
+
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'lastfm', tasteRange => 'year' });
+        ok(!defined $main::LAST_HTTP_GET_URL, 'Last.fm taste refresh does not send HTTP GET with api_key in URL');
+        ok(defined $main::LAST_HTTP_POST && $main::LAST_HTTP_POST->{url} eq 'https://ws.audioscrobbler.com/2.0/', 'Last.fm taste refresh POSTs to clean 2.0 endpoint');
+        ok(defined $main::LAST_HTTP_POST && ($main::LAST_HTTP_POST->{body} || '') =~ /api_key=SUPER_SECRET_LFM_KEY_123/, 'Last.fm taste refresh sends api_key inside POST form body');
+
+        delete $popCache->{store}{'lfm_toptracks_bill withers'};
+        local $main::LAST_HTTP_POST = undef;
+        local $main::NEXT_HTTP_BODY = '{"toptracks":{"track":[{"name":"Lovely Day"}]}}';
+        Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Bill Withers');
+        ok(defined $main::LAST_HTTP_POST && ($main::LAST_HTTP_POST->{body} || '') =~ /method=artist\.gettoptracks.*api_key=SUPER_SECRET_LFM_KEY_123/, 'Last.fm artist.gettoptracks sends api_key inside POST form body');
+
+        # _redactSecrets strips api_key from logged error messages & _runGuarded catches taste callback crash
+        is(Plugins::OmniFlow::Plugin::_redactSecrets('HTTP failed https://ws.audioscrobbler.com/2.0/?api_key=SECRET99&format=json'), 'HTTP failed https://ws.audioscrobbler.com/2.0/?api_key=[REDACTED]&format=json', '_redactSecrets redacts api_key from error text');
+        delete $popCache->{store}{'lfm_artists_lfm_test_user_year_250'};
+        local $main::NEXT_HTTP_BODY = 'bad';
+        my $crashCaught = eval {
+            no warnings 'redefine';
+            local *Plugins::OmniFlow::Plugin::from_json = sub { die "taste boom api_key=SECRET_BOOM_42" };
+            Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'lastfm', tasteRange => 'year' });
+            1;
+        };
+        ok($crashCaught, '_refreshTasteCacheIfNeeded wraps callbacks in _runGuarded so JSON/callback errors do not escape');
+        Plugins::OmniFlow::Plugin::shutdownPlugin();
+    }
+
+    # v1.2.2 regression (B2): _runGuarded clears registered state timers on exception
+    {
+        @main::TIMERS = ();
+        my $timerSub = sub {};
+        my $errState = {
+            client => $lvClient,
+            cb => sub {},
+            finalized => 0,
+        };
+        Plugins::OmniFlow::Plugin::_registerStateTimer($errState, $errState, $timerSub);
+        Slim::Utils::Timers::setTimer($errState, time() + 10, $timerSub);
+        is(scalar(@main::TIMERS), 1, 'B2 precondition: active state timer registered');
+        Plugins::OmniFlow::Plugin::_runGuarded($errState, 'B2 timer cleanup test', sub { die "boom" });
+        is(scalar(@main::TIMERS), 0, 'B2: _runGuarded clears active state timers on exception');
+    }
+
+    # v1.2.2 regression (N3): fallbackUnrated keeps pure acoustic rank (no double-taste) and honors prefer popularity
+    {
+        my $popUnr1 = MockTrack->new(id => 951, url => 'file:///music/FB/U1.flac', title => 'Hit Unrated', artist => 'Bill Withers', album => 'A', genre => 'Soul', secs => 200);
+        my $popUnr2 = MockTrack->new(id => 952, url => 'file:///music/FB/U2.flac', title => 'Deep Unrated', artist => 'Studio Quintet', album => 'B', genre => 'Soul', secs => 200);
+        $main::TRACKS_BY_URL{$popUnr1->url} = $popUnr1;
+        $main::TRACKS_BY_URL{$popUnr2->url} = $popUnr2;
+        $main::MOCK_PERSISTENT{$popUnr1->url} = { rating => 0 };
+        $main::MOCK_PERSISTENT{$popUnr2->url} = { rating => 0 };
+        $popCache->set('lb_global_recordings_1000', { 'bill withers::lovely day' => 95, 'bill withers::hit unrated' => 95 });
+        $popCache->set('lb_artists_test_lb_year_500', { 'studio quintet' => 100 });
+        local $main::PREFS{listenbrainzUsername} = 'test_lb';
+
+        my $fbOut = [];
+        my $fbState = {
+            client => $lvClient,
+            cb => sub { $fbOut = $_[1] || []; },
+            finalized => 0,
+            profile => {
+                mixSource => 'musicip', minRating => 60, unratedMode => 'ratio',
+                unratedRatioCount => 1, unratedRatioInterval => 10,
+                fallbackBehavior => 'retry_next_seed',
+                tasteSource => 'listenbrainz', tasteWeight => 80, tasteRange => 'year',
+                popularityMode => 'prefer', popularitySource => 'listenbrainz',
+                trackRepeatDays => 0, dedupeSongVersions => 0, minDurationSec => 0, maxDurationSec => 0,
+                artistCooldown => 0, albumCooldown => 0, trackCooldown => 0,
+                libraryViewMode => 'all', libraryViewId => '',
+            },
+            libraryId => '', seeds => [$hitTrack], attempt => 1, maxRetries => 1,
+            wanted => 1, unratedSlots => 0, selected => [], fallbackUnrated => [], seenUrls => {},
+            skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+        };
+        # U1 starts rank #0 (pure acoustic=100, pop=95), U2 starts rank #1 (pure acoustic=70, taste=100)
+        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+            $fbState, $hitTrack,
+            [
+                { lmsPath => '/music/FB/U1.flac', url => $popUnr1->url, track => $popUnr1 },
+                { lmsPath => '/music/FB/U2.flac', url => $popUnr2->url, track => $popUnr2 },
+            ],
+            'MusicIP'
+        );
+        my ($u1Entry) = grep { $_->{track}->url eq $popUnr1->url } @{$fbState->{fallbackUnrated}};
+        ok($u1Entry && $u1Entry->{acoustic} == 100 && $u1Entry->{pop} == 95, 'N3: fallbackUnrated preserves pure acoustic=100 and pop=95 regardless of hybrid sort');
+        is(scalar(@$fbOut), 1, 'N3: fallbackUnrated selects one unrated track instead of dropping to Nummermix');
+    }
+
+    # v1.2.2 regression (N5 / N3-rest): dryRun per-batch unratedSlots does NOT accumulate debt across empty-unrated rounds
+    {
+        no warnings 'redefine';
+        my @debtExtraRated;
+        for my $ei (19 .. 22) {
+            my $et = MockTrack->new(
+                id => 550 + $ei, url => "file:///music/Ratio/rated_$ei.flac",
+                title => "RatioRated $ei", artist => "RatioRatedArtist $ei",
+                album => "RatioRatedAlbum $ei", secs => 200, genre => 'Rock',
+            );
+            $main::TRACKS_BY_URL{$et->url} = $et;
+            $main::MOCK_PERSISTENT{$et->url} = { rating => 80, lastPlayed => 0, playCount => 50 };
+            push @debtExtraRated, $et;
+        }
+        my $roundIdx = 0;
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            my ($self) = @_;
+            $roundIdx++;
+            # Round 1 returns 10 non-seed rated tracks (baseCount becomes 10 on Round 2).
+            # Round 2 returns 10 unrated + 12 non-seed rated tracks; per-batch parity allows only 1 unrated slot (not 2!).
+            my @list = $roundIdx == 1
+                ? (@ratio_pool[1..10])
+                : (@ratio_unrated[0..9], @ratio_pool[11..17], @debtExtraRated);
+            $self->{mock_content} = join("\n", map { my $p = $_->url; $p =~ s{^file://}{}; $p } @list) . "\n";
+            $self->{cb}->($self) if $self->{cb};
+        };
+        my $debtJob = Plugins::OmniFlow::Plugin::startProfileTestRun({
+            profile => {
+                %$dr_prof,
+                tracksToAdd          => 10,
+                unratedMode          => 'ratio',
+                unratedRatioCount    => 1,
+                unratedRatioInterval => 10,
+            },
+            artist            => 'RatioRatedArtist 1',
+            title             => 'RatioRated 1',
+            targetCount       => 20,
+            deterministicSeed => 1,
+        });
+        my $debtSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($debtJob);
+        my $debtUnrated = scalar grep { $_->{unrated} } @{$debtSt->{tracks} || []};
+        is($debtUnrated, 1, "N5: dryRun matches per-batch modulo (1 unrated in round 2 instead of accumulating debt, got=$debtUnrated)");
+    }
+
+    # Now negative-cache Deezer miss -> pending=0 -> only mode filters obscure track and keeps hit
+    $popCache->set("deezer_pop_${obscKey}", { score => 0, rank => 0 });
+    my $popState = {
+        client => $lvClient,
+        profile => {
+            mixSource => 'musicip', minRating => 20, unratedMode => 'allow',
+            trackRepeatDays => 0, dedupeSongVersions => 0, minDurationSec => 0, maxDurationSec => 0,
+            artistCooldown => 0, albumCooldown => 0, trackCooldown => 0,
+            tasteSource => 'off', tasteWeight => 0,
+            popularityMode => 'only', popularityStrictness => 'strict', popularitySource => 'auto',
+            libraryViewMode => 'all', libraryViewId => '',
+        },
+        libraryId => '',
+        seeds => [$hitTrack],
+        attempt => 0,
+        maxRetries => 0,
+        wanted => 5,
+        unratedSlots => 0,
+        selected => [],
+        fallbackUnrated => [],
+        seenUrls => {},
+        skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+    };
+    $popState->{profile}{minRating} = 40;
+    Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+        $popState,
+        $obscureTrack,
+        [
+            { lmsPath => '/music/Hit/Lovely.flac', url => $hitTrack->url, track => $hitTrack },
+            { lmsPath => '/music/Hit/LovelyLow.flac', url => $lowHitTrack->url, track => $lowHitTrack },
+            { lmsPath => '/music/Hit/Obscure.flac', url => $obscureTrack->url, track => $obscureTrack },
+        ],
+        'MusicIP'
+    );
+    is(scalar(@{$popState->{selected}}), 1, 'Hits only keeps the global hit track');
+    is($popState->{selected}[0]->url, $hitTrack->url, 'Hits only selected Lovely Day');
+    is($popState->{skipStats}{notPopular}, 1, 'Hits only counts obscure track under skipStats.notPopular');
+    is($popState->{skipStats}{ratingLow}, 1, 'Hits only still blocks low local rating (20 < 40)');
+
+    # Year & decade filter (v1.2.1): range bounds, swapped bounds, and unknownYearMode allow/exclude
+    my $yr70s = MockTrack->new(id => 911, url => 'file:///music/Yr/70s.flac', title => 'Classic 78', artist => 'Artist A', album => 'A', genre => 'Rock', secs => 220, year => 1978);
+    my $yr80s = MockTrack->new(id => 912, url => 'file:///music/Yr/80s.flac', title => 'Neon 84', artist => 'Artist B', album => 'B', genre => 'Pop', secs => 220, year => 1984);
+    my $yr90s = MockTrack->new(id => 913, url => 'file:///music/Yr/90s.flac', title => 'Grunge 93', artist => 'Artist C', album => 'C', genre => 'Rock', secs => 220, year => 1993);
+    my $yrUnk = MockTrack->new(id => 914, url => 'file:///music/Yr/Unk.flac', title => 'Unknown Yr', artist => 'Artist D', album => 'D', genre => 'Pop', secs => 220, year => 0);
+    $main::MOCK_PERSISTENT{$yr70s->url} = { rating => 80 };
+    $main::MOCK_PERSISTENT{$yr80s->url} = { rating => 80 };
+    $main::MOCK_PERSISTENT{$yr90s->url} = { rating => 80 };
+    $main::MOCK_PERSISTENT{$yrUnk->url} = { rating => 80 };
+    $main::TRACKS{$_->url} = $_ for ($yr70s, $yr80s, $yr90s, $yrUnk);
+
+    my $yrStateExcl = {
+        client => $lvClient,
+        profile => {
+            mixSource => 'musicip', minRating => 60, unratedMode => 'exclude',
+            trackRepeatDays => 0, dedupeSongVersions => 0, minDurationSec => 0, maxDurationSec => 0,
+            minYear => 1989, maxYear => 1980, unknownYearMode => 'exclude', yearSource => 'tag',
+            artistCooldown => 0, albumCooldown => 0, trackCooldown => 0,
+            tasteSource => 'off', tasteWeight => 0, popularityMode => 'off',
+            libraryViewMode => 'all', libraryViewId => '',
+        },
+        libraryId => '', seeds => [$yr80s], attempt => 0, maxRetries => 0, wanted => 5, unratedSlots => 0,
+        selected => [], fallbackUnrated => [], seenUrls => {},
+        skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+    };
+    Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+        $yrStateExcl, $yr80s,
+        [ map { { lmsPath => '/music/Yr/' . $_->id . '.flac', url => $_->url, track => $_ } } ($yr70s, $yr80s, $yr90s, $yrUnk) ],
+        'MusicIP'
+    );
+    is(scalar(@{$yrStateExcl->{selected}}), 1, '80s year filter with swapped bounds + unknownYear=exclude keeps only 1984 track');
+    is($yrStateExcl->{selected}[0]->url, $yr80s->url, '80s year filter selected Neon 84');
+    is($yrStateExcl->{skipStats}{year}, 3, '80s year filter counts 1978, 1993, and missing year under skipStats.year');
+
+    my $yrStateAllow = {
+        client => $lvClient,
+        profile => {
+            mixSource => 'musicip', minRating => 60, unratedMode => 'exclude',
+            trackRepeatDays => 0, dedupeSongVersions => 0, minDurationSec => 0, maxDurationSec => 0,
+            minYear => 1980, maxYear => 1989, unknownYearMode => 'allow', yearSource => 'tag',
+            artistCooldown => 0, albumCooldown => 0, trackCooldown => 0,
+            tasteSource => 'off', tasteWeight => 0, popularityMode => 'off',
+            libraryViewMode => 'all', libraryViewId => '',
+        },
+        libraryId => '', seeds => [$yr80s], attempt => 0, maxRetries => 0, wanted => 5, unratedSlots => 0,
+        selected => [], fallbackUnrated => [], seenUrls => {},
+        skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+    };
+    Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+        $yrStateAllow, $yr80s,
+        [ map { { lmsPath => '/music/Yr/' . $_->id . '.flac', url => $_->url, track => $_ } } ($yr70s, $yr80s, $yr90s, $yrUnk) ],
+        'MusicIP'
+    );
+    is(scalar(@{$yrStateAllow->{selected}}), 2, '80s year filter with unknownYear=allow keeps 1984 and missing-year track');
+    is($yrStateAllow->{skipStats}{year}, 2, '80s year filter with unknownYear=allow skips only 1978 and 1993');
+
+    # MusicBrainz year extraction & yearSource resolution (v1.2.0)
+    is(
+        Plugins::OmniFlow::Plugin::_extractEarliestYearFromMusicBrainz({ 'first-release-date' => '1969-05-12' }),
+        1969,
+        'extracts first-release-date year from MusicBrainz recording'
+    );
+    is(
+        Plugins::OmniFlow::Plugin::_extractEarliestYearFromMusicBrainz({
+            recordings => [
+                { 'first-release-date' => '2018-01-01', releases => [{ date => '1984-06-15' }] },
+                { 'first-release-date' => '1982-09-03' },
+            ],
+        }),
+        1982,
+        'extracts earliest year across MusicBrainz search recordings and releases'
+    );
+
+    my $mbRemaster = MockTrack->new(id => 921, url => 'file:///music/Yr/Remaster.flac', title => 'Neon Remaster', artist => 'Synth Band', album => 'Deluxe', genre => 'Pop', secs => 210, year => 2019);
+    my $mbMissing  = MockTrack->new(id => 922, url => 'file:///music/Yr/NoTag.flac', title => 'Lost Track', artist => 'Mystery Act', album => 'Single', genre => 'Pop', secs => 200, year => 0);
+    my $mbRemKey   = Plugins::OmniFlow::Plugin::_getMusicBrainzYearCacheKey($mbRemaster);
+    my $mbMisKey   = Plugins::OmniFlow::Plugin::_getMusicBrainzYearCacheKey($mbMissing);
+    $popCache->set($mbRemKey, { year => 1984 });
+
+    my $rTag = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($mbRemaster, { yearSource => 'tag' });
+    is($rTag->{year}, 2019, 'yearSource=tag uses local LMS tag (2019)');
+    my $rMbFirst = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($mbRemaster, { yearSource => 'musicbrainz_first' });
+    is($rMbFirst->{year}, 1984, 'yearSource=musicbrainz_first overrides remaster tag with cached 1984');
+    is($rMbFirst->{source}, 'musicbrainz', 'yearSource=musicbrainz_first reports musicbrainz source');
+
+    $popCache->set($mbMisKey, { year => 1986 });
+    my $rFallback = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($mbMissing, { yearSource => 'tag_then_musicbrainz' });
+    is($rFallback->{year}, 1986, 'yearSource=tag_then_musicbrainz fills missing tag from MusicBrainz cache');
+
+    my $mbCold = MockTrack->new(id => 923, url => 'file:///music/Yr/Cold.flac', title => 'Cold Track', artist => 'Fresh Act', album => 'LP', genre => 'Pop', secs => 200, year => 0);
+    my $rCold = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($mbCold, { yearSource => 'tag_then_musicbrainz' });
+    is($rCold->{pending}, 1, 'cold missing-tag MusicBrainz lookup sets pending=1 (fail-open)');
+
+    # Negative cache ({ year => 0 }) clears pending=0 so unknownYearMode=exclude applies
+    my $mbNeg = MockTrack->new(id => 924, url => 'file:///music/Yr/Neg.flac', title => 'Neg Track', artist => 'No Match Act', album => 'Demo', genre => 'Pop', secs => 200, year => 0);
+    my $mbNegKey = Plugins::OmniFlow::Plugin::_getMusicBrainzYearCacheKey($mbNeg);
+    $popCache->set($mbNegKey, { year => 0 });
+    my $rNeg = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($mbNeg, { yearSource => 'tag_then_musicbrainz' });
+    is($rNeg->{year}, 0, 'negative-cached MusicBrainz lookup returns year=0');
+    is($rNeg->{pending}, 0, 'negative-cached MusicBrainz lookup clears pending=0');
+
+    # Wide Unicode cache-key regression: DbCache.pm dies on wide chars > 0xFF unless ASCII-encoded
+    my $wideArtist = 'Anton' . chr(0x00ED) . 'n Dvo' . chr(0x0159) . chr(0x00E1) . 'k';
+    my $wideTitle  = 'Ain' . chr(0x2019) . 't No Sunshine ' . chr(0x2014) . ' ' . chr(0x68B6);
+    my $wideTrack  = MockTrack->new(id => 925, url => 'file:///music/Wide/01.flac', title => $wideTitle, artist => $wideArtist, album => 'Live', genre => 'Classical', secs => 240, year => 2020);
+    $main::MOCK_PERSISTENT{$wideTrack->url} = { rating => 80 };
+    $main::TRACKS{$wideTrack->url} = $wideTrack;
+    my $safeWideKey = Plugins::OmniFlow::Plugin::_safeCacheKey("deezer_pop_${wideArtist}::${wideTitle}");
+    ok(!utf8::is_utf8($safeWideKey) && $safeWideKey !~ /[^\x00-\x7F]/, '_safeCacheKey converts wide Unicode strings to pure ASCII octets');
+    Plugins::OmniFlow::Plugin::_cacheSet("deezer_pop_" . Plugins::OmniFlow::Plugin::_buildSongVersionKey($wideArtist, $wideTitle), { score => 82, rank => 820000 }, 86400);
+    my $widePopOk = eval {
+        my $pRes = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($wideTrack, { popularitySource => 'deezer', popularityMode => 'only' });
+        is($pRes->{score}, 82, 'wide Unicode track retrieves Deezer popularity cache without DbCache error');
+        my $yRes = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($wideTrack, { yearSource => 'musicbrainz_first' }, 1);
+        is($yRes->{year}, 2020, 'wide Unicode track resolves MusicBrainz cache lookup without DbCache error');
+        1;
+    };
+    ok($widePopOk, 'wide Unicode track/artist metadata never throws DbCache Wide character error');
+
+    # MusicBrainz exponential backoff helper & sequential 503 retry handling
+    is(Plugins::OmniFlow::Plugin::_computeMusicBrainzBackoff(0),  5,  'backoff starts at 5s');
+    is(Plugins::OmniFlow::Plugin::_computeMusicBrainzBackoff(5),  10, 'backoff doubles 5s -> 10s');
+    is(Plugins::OmniFlow::Plugin::_computeMusicBrainzBackoff(10), 20, 'backoff doubles 10s -> 20s');
+    is(Plugins::OmniFlow::Plugin::_computeMusicBrainzBackoff(40), 60, 'backoff caps at 60s');
+    is(Plugins::OmniFlow::Plugin::_computeMusicBrainzBackoff(60), 60, 'backoff stays capped at 60s');
+
+    # Simulate strict sequential queue: second request must not fire while first is in flight
+    my $fakeNow = 10_000;
+    my $mbSeqCount = 0;
+    my $mbLastErrCb;
+    my $mbLastOkCb;
+    my $mbLastTimerDelay = 0;
+    my $fakeRes = bless { _content => '{"first-release-date":"1985-04-01"}' }, 'MockMbRes';
+    sub MockMbRes::content { return $_[0]->{_content}; }
+    {
+        no warnings 'redefine';
+        local *Time::HiRes::time = sub { return $fakeNow; };
+        local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+            my ($class, $okCb, $errCb) = @_;
+            $mbLastOkCb  = $okCb;
+            $mbLastErrCb = $errCb;
+            return bless {}, $class;
+        };
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            $mbSeqCount++;
+            return 1;
+        };
+        local *Slim::Utils::Timers::setTimer = sub {
+            my ($obj, $when, $cb) = @_;
+            $mbLastTimerDelay = $when - $fakeNow;
+            return 1;
+        };
+
+        # Drain any item queued by earlier cold-cache test (e.g. mbCold)
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        while ($mbSeqCount > 0) {
+            $mbSeqCount = 0;
+            $mbLastOkCb->($fakeRes);
+            $fakeNow += 2;
+            Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        }
+
+        my $mbQ1 = MockTrack->new(id => 931, url => 'file:///music/Yr/Q1.flac', title => 'Queue One', artist => 'Act A', album => 'A', genre => 'Pop', secs => 200, year => 0);
+        my $mbQ2 = MockTrack->new(id => 932, url => 'file:///music/Yr/Q2.flac', title => 'Queue Two', artist => 'Act B', album => 'B', genre => 'Pop', secs => 200, year => 0);
+        Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbQ1);
+        Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbQ2);
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        is($mbSeqCount, 1, 'queue dispatches exactly 1 HTTP request');
+
+        # Calling process again while request is active must NOT overlap
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        is($mbSeqCount, 1, 'queue refuses to overlap while HTTP request is active');
+
+        # Simulate 503 response -> triggers 5s backoff and re-queues item
+        $mbLastErrCb->(undef, '503 Service Temporarily Unavailable');
+        ok($mbLastTimerDelay >= 4.9 && $mbLastTimerDelay <= 5.1, "503 triggers 5s backoff (got=$mbLastTimerDelay)");
+
+        # Attempting to run before backoff expires must NOT dispatch
+        $fakeNow += 2;
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        is($mbSeqCount, 1, 'queue respects active 503 backoff window');
+
+        # Advancing past 5s backoff dispatches next item
+        $fakeNow += 4;
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        is($mbSeqCount, 2, 'queue dispatches next item after backoff expires');
+
+        # HTTP 200 success resets backoff to normal 3.5s spacing
+        $mbLastOkCb->($fakeRes);
+        ok($mbLastTimerDelay >= 3.4 && $mbLastTimerDelay <= 3.6, "success resets spacing to 3.5s (got=$mbLastTimerDelay)");
+
+        # Prefer original studio release-group over later compilations/remasters & skip low-score hits
+        is(
+            Plugins::OmniFlow::Plugin::_extractEarliestYearFromMusicBrainz({
+                recordings => [
+                    {
+                        score => 95,
+                        'first-release-date' => '1995-01-01',
+                        releases => [
+                            { date => '1995-01-01', 'release-group' => { 'primary-type' => 'Album', 'secondary-types' => ['Compilation'] } },
+                        ],
+                    },
+                    {
+                        score => 100,
+                        'first-release-date' => '1989-09-25',
+                        releases => [
+                            { date => '1989-09-25', 'release-group' => { 'primary-type' => 'Album', 'secondary-types' => [] } },
+                        ],
+                    },
+                    {
+                        score => 40,
+                        'first-release-date' => '1965-01-01',
+                        releases => [
+                            { date => '1965-01-01', 'release-group' => { 'primary-type' => 'Album', 'secondary-types' => [] } },
+                        ],
+                    },
+                ],
+            }),
+            1989,
+            'prefers original studio album year (1989) over compilation (1995) and low-score match (1965)'
+        );
+        # Fallback to compilation year if no original studio release exists
+        is(
+            Plugins::OmniFlow::Plugin::_extractEarliestYearFromMusicBrainz({
+                recordings => [
+                    {
+                        score => 90,
+                        'first-release-date' => '1994-05-01',
+                        releases => [
+                            { date => '1994-05-01', 'release-group' => { 'primary-type' => 'Album', 'secondary-types' => ['Compilation'] } },
+                        ],
+                    },
+                ],
+            }),
+            1994,
+            'falls back to compilation year when no original studio release exists'
+        );
+        # Verify cleaned query strips remix suffix and uses limit=10
+        my $mbRemix = MockTrack->new(id => 933, url => 'file:///music/Yr/Remix.flac', title => 'All Right Now (Bob Clearmountain remix)', artist => 'Free', album => 'Single', genre => 'Rock', secs => 220, year => 0);
+        my $capturedMbUrl = '';
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            my ($self, $url) = @_;
+            $capturedMbUrl = $url || '';
+            $mbSeqCount++;
+            return 1;
+        };
+        $fakeNow += 10;
+        Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbRemix);
+        for (1..4) {
+            Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+            last if $capturedMbUrl =~ /All(?:%20|\+)Right/i;
+            $mbLastOkCb->($fakeRes);
+            $fakeNow += 5;
+        }
+        ok($capturedMbUrl =~ /limit=10/, 'MusicBrainz search uses limit=10');
+        ok($capturedMbUrl !~ /Clearmountain/i, 'MusicBrainz search strips remix suffix for cleaner matching');
+
+        # Verify 5 consecutive 503 responses trigger the 300s (5-minute) circuit-breaker pause
+        $mbLastOkCb->($fakeRes);
+        my $pauseDelay = 0;
+        local *Slim::Utils::Timers::setTimer = sub {
+            my ($obj, $when, $cb) = @_;
+            $pauseDelay = $when - $fakeNow;
+            return 1;
+        };
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub { return 1; };
+        for my $i (1..5) {
+            my $mbP = MockTrack->new(id => 940 + $i, url => "file:///music/Yr/P$i.flac", title => "Pause $i", artist => "Act $i", album => "A", genre => "Pop", secs => 200, year => 0);
+            Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbP);
+            $fakeNow += 310;
+            Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+            $mbLastErrCb->(undef, '503 Service Temporarily Unavailable');
+        }
+        ok($pauseDelay >= 299 && $pauseDelay <= 301, "5 consecutive 503s trigger 300s pause (got=$pauseDelay)");
+    }
+
+    # Backup & Restore (v1.2.3): exportBackupData, importBackupData (merge/replace/full), secret safety, HTTP POST & CSRF
+    {
+        local $main::PREFS{musicipHost} = '192.168.1.5';
+        local $main::PREFS{musicipPort} = 10002;
+        local $main::PREFS{blissHost} = '127.0.0.1';
+        local $main::PREFS{blissPort} = 12000;
+        local $main::PREFS{httpTimeoutSec} = 10;
+        local $main::PREFS{ratingSource} = 'lms_persistent';
+        local $main::PREFS{musicipPathPrefix} = 'M:\\Audio';
+        local $main::PREFS{lmsPathPrefix} = '/music';
+        local $main::PREFS{tasteCacheHours} = 24;
+        local $main::PREFS{popularityCacheDays} = 30;
+        local $main::PREFS{yearCacheDays} = 90;
+        local $main::PREFS{listenbrainzUsername} = 'cypher_lb';
+        local $main::PREFS{lastfmUsername} = 'cypher_lfm';
+        local $main::PREFS{lastfmApiKey} = 'keep-secret-key';
+        local $main::PREFS{debugLogging} = 1;
+        local $main::PREFS{defaultProfileId} = 'default';
+        local $main::PREFS{profilesJson} = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60}]';
+
+        my $safeExp = Plugins::OmniFlow::Plugin::exportBackupData();
+        is($safeExp->{schema}, 'omniflow-backup-v1', 'exportBackupData uses omniflow-backup-v1 schema');
+        ok(!exists $safeExp->{general}{lastfmApiKey}, 'exportBackupData omits lastfmApiKey by default');
+        is($safeExp->{general}{musicipPathPrefix}, 'M:\\Audio', 'exportBackupData preserves Windows path prefix');
+        is(scalar(@{$safeExp->{profiles} || []}), 1, 'exportBackupData exports active profiles');
+
+        my $secExp = Plugins::OmniFlow::Plugin::exportBackupData({ includeSecrets => 1 });
+        is($secExp->{general}{lastfmApiKey}, 'keep-secret-key', 'exportBackupData includes lastfmApiKey when includeSecrets=1');
+
+        my $badJson = Plugins::OmniFlow::Plugin::importBackupData({ json => '{not json', mode => 'full' });
+        is($badJson->{error}, 'invalid_json', 'importBackupData rejects malformed JSON');
+
+        my $badSchema = Plugins::OmniFlow::Plugin::importBackupData({ json => '{"schema":"other-app-v1","profiles":[{"name":"X"}]}', mode => 'full' });
+        is($badSchema->{error}, 'unsupported_schema', 'importBackupData rejects non-OmniFlow schemas');
+
+        my $emptyProfs = Plugins::OmniFlow::Plugin::importBackupData({ json => '{"schema":"omniflow-backup-v1","profiles":[]}', mode => 'full' });
+        is($emptyProfs->{error}, 'no_profiles', 'importBackupData rejects empty profiles');
+
+        my $payloadJson = '{"schema":"omniflow-backup-v1","defaultProfileId":"chill","general":{"musicipHost":"10.0.0.88","musicipPort":99999,"ratingSource":"trackstat","debugLogging":0},"profiles":[{"id":"chill","name":"Chill Night","mixSource":"bliss","minRating":80}]}';
+
+        my $mergeRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $payloadJson, mode => 'merge_profiles' });
+        is($mergeRes->{status}, 'ok', 'importBackupData merge_profiles succeeds');
+        is($mergeRes->{profileCount}, 2, 'merge_profiles keeps existing profile and adds new one');
+        is($mergeRes->{generalRestored}, 0, 'merge_profiles leaves general settings untouched');
+        is($main::PREFS{musicipHost}, '192.168.1.5', 'merge_profiles preserves current musicipHost');
+
+        my $replaceRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $payloadJson, mode => 'replace_profiles' });
+        is($replaceRes->{status}, 'ok', 'importBackupData replace_profiles succeeds');
+        is($replaceRes->{profileCount}, 1, 'replace_profiles replaces profiles array');
+        is($main::PREFS{defaultProfileId}, 'chill', 'replace_profiles updates defaultProfileId');
+        is($main::PREFS{musicipHost}, '192.168.1.5', 'replace_profiles preserves current musicipHost');
+
+        local @main::REGISTERED_HANDLERS = ();
+        my $fullRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $payloadJson, mode => 'full' });
+        is($fullRes->{status}, 'ok', 'importBackupData full restore succeeds');
+        is($fullRes->{generalRestored}, 1, 'full restore marks generalRestored=1');
+        is($main::PREFS{musicipHost}, '10.0.0.88', 'full restore updates musicipHost');
+        is($main::PREFS{musicipPort}, 65535, 'full restore clamps musicipPort to 65535');
+        is($main::PREFS{ratingSource}, 'trackstat', 'full restore updates ratingSource');
+        is($main::PREFS{debugLogging}, 0, 'full restore updates debugLogging');
+        is($main::PREFS{lastfmApiKey}, 'keep-secret-key', 'full restore without key preserves existing lastfmApiKey');
+        ok(scalar(grep { $_ eq 'PLUGIN_OMNIFLOW_PROFILE_CHILL' } @main::REGISTERED_HANDLERS) > 0, 'importBackupData re-registers restored DSTM profile handlers');
+
+        # HTTP POST + CSRF guard checks for backup endpoints
+        my $expGetRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, {}, undef, MockHttpConn->new('GET'), $expGetRes);
+        is($expGetRes->code, 405, '_handleWebBackupExport rejects GET with HTTP 405');
+
+        my $expPostRes = MockWebResponse->new;
+        my $expBody = Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, {}, undef, MockHttpConn->new('POST'), $expPostRes);
+        is($expPostRes->code, 200, '_handleWebBackupExport accepts POST with HTTP 200');
+        ok($$expBody =~ /omniflow-backup-v1/, '_handleWebBackupExport returns omniflow-backup-v1 JSON');
+
+        my $impGetRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupImport(undef, { backupJson => $payloadJson }, undef, MockHttpConn->new('GET'), $impGetRes);
+        is($impGetRes->code, 405, '_handleWebBackupImport rejects GET with HTTP 405');
+
+        my $impBadRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupImport(undef, { backupJson => '{bad' }, undef, MockHttpConn->new('POST'), $impBadRes);
+        is($impBadRes->code, 400, '_handleWebBackupImport rejects invalid JSON with HTTP 400');
+
+        my $impOkRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupImport(undef, { backupJson => $payloadJson, mode => 'full' }, undef, MockHttpConn->new('POST'), $impOkRes);
+        is($impOkRes->code, 200, '_handleWebBackupImport accepts valid backup POST with HTTP 200');
+
+        local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
+        local @main::PROTECTED_URIS = ();
+        local %main::REGISTERED_PAGES = ();
+        Plugins::OmniFlow::Plugin->initPlugin();
+        ok(scalar(grep { $_ =~ m{backup/export\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on backup/export.json');
+        ok(scalar(grep { $_ =~ m{backup/import\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on backup/import.json');
+
+        # v1.2.4 hardening checks: strict includeSecrets, merge added/replaced counts, whitelist + round-trip + clamps, HTTP 500 on export error
+        for my $falsy ('false', 'no', '0', '') {
+            my $noSec = Plugins::OmniFlow::Plugin::exportBackupData({ includeSecrets => $falsy });
+            ok(!exists $noSec->{general}{lastfmApiKey}, "exportBackupData omits lastfmApiKey for includeSecrets='$falsy'");
+        }
+        my $incFalseRes = MockWebResponse->new;
+        my $incFalseBody = Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, { includeSecrets => 'false' }, undef, MockHttpConn->new('POST'), $incFalseRes);
+        is($incFalseRes->code, 200, '_handleWebBackupExport accepts includeSecrets=false with HTTP 200');
+        ok($$incFalseBody !~ /keep-secret-key/, '_handleWebBackupExport omits lastfmApiKey when includeSecrets=false');
+
+        local $main::PREFS{profilesJson} = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60}]';
+        my $mergeCountsJson = '{"schema":"omniflow-backup-v1","profiles":[{"id":"default","name":"Default Updated","mixSource":"musicip","minRating":70,"mixSize":999999,"maxRetries":-5,"unratedRatioCount":75,"tracksToAdd":99,"evilExtraKey":"should_drop"},{"id":"night","name":"Night Flow","mixSource":"bliss","minRating":80}]}';
+        my $mcRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $mergeCountsJson, mode => 'merge_profiles' });
+        is($mcRes->{status}, 'ok', 'merge_profiles with mixed existing+new IDs succeeds');
+        is($mcRes->{addedCount}, 1, 'merge_profiles reports addedCount=1 for new profile');
+        is($mcRes->{replacedCount}, 1, 'merge_profiles reports replacedCount=1 for existing profile');
+        is($mcRes->{profileCount}, 2, 'merge_profiles reports profileCount=2 total');
+
+        my $sanitizedProfs = Plugins::OmniFlow::Plugin::_getProfiles();
+        my ($defProf) = grep { $_->{id} eq 'default' } @$sanitizedProfs;
+        ok(defined $defProf && !exists $defProf->{evilExtraKey}, '_sanitizeProfile drops unknown keys outside _buildLegacyProfile whitelist');
+        is($defProf->{mixSize}, 200, '_sanitizeProfile clamps mixSize=999999 down to 200 (unified UI/server bound)');
+        is($defProf->{maxRetries}, 1, '_sanitizeProfile clamps maxRetries=-5 up to 1 (unified UI/server bound)');
+        is($defProf->{unratedRatioCount}, 75, '_sanitizeProfile keeps unratedRatioCount=75 (unified UI/server bound 1..100)');
+        is($defProf->{tracksToAdd}, 20, '_sanitizeProfile clamps tracksToAdd=99 down to 20 (unified UI/server bound)');
+
+        # Round-trip EVERY key defined in _buildLegacyProfile() AND shipped default profilesJson through export -> import
+        my $legacyBase = Plugins::OmniFlow::Plugin::_buildLegacyProfile();
+        my @legacyKeys = sort keys %$legacyBase;
+        my $rtExp = Plugins::OmniFlow::Plugin::exportBackupData();
+        my $rtJson = Plugins::OmniFlow::Plugin::to_json($rtExp);
+        my $rtImp = Plugins::OmniFlow::Plugin::importBackupData({ json => $rtJson, mode => 'replace_profiles' });
+        is($rtImp->{status}, 'ok', 'round-trip export->import succeeds');
+        my $rtAfter = Plugins::OmniFlow::Plugin::_getProfiles()->[0];
+        my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
+        is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
+
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]';
+        my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
+        my %shippedKeySet;
+        for my $sp (@$shippedRaw) {
+            next unless ref $sp eq 'HASH';
+            $shippedKeySet{$_} = 1 for keys %$sp;
+        }
+        my @shippedMissing = sort grep { !exists $legacyBase->{$_} } keys %shippedKeySet;
+        is(scalar(@shippedMissing), 0, 'shipped profilesJson contains zero unknown keys dropped by whitelist (unknown: ' . join(',', @shippedMissing) . ')');
+
+        # N4-v1.2.2: %activeStates clears on BOTH exception and normal _finalizeSelection
+        Plugins::OmniFlow::Plugin::shutdownPlugin();
+        my $stNorm = { client => $lvClient, profile => $legacyBase, libraryId => '', seeds => [], attempt => 0, maxRetries => 1, wanted => 1, selected => [], fallbackUnrated => [], seenUrls => {}, skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 }, cb => sub {} };
+        my $dummySub = sub {};
+        Plugins::OmniFlow::Plugin::_registerStateTimer($stNorm, $stNorm, $dummySub);
+        is(Plugins::OmniFlow::Plugin::_activeStateCount(), 1, 'N4: _registerStateTimer tracks active state');
+        Plugins::OmniFlow::Plugin::_finalizeSelection($stNorm);
+        is(Plugins::OmniFlow::Plugin::_activeStateCount(), 0, 'N4: _finalizeSelection clears active state');
+
+        my $stErr = { %$stNorm, finalized => 0, _timers => [], cb => sub {} };
+        Plugins::OmniFlow::Plugin::_registerStateTimer($stErr, $stErr, $dummySub);
+        is(Plugins::OmniFlow::Plugin::_activeStateCount(), 1, 'N4: _registerStateTimer tracks state before exception');
+        Plugins::OmniFlow::Plugin::_runGuarded($stErr, 'N4 active state leak test', sub { die 'boom' });
+        is(Plugins::OmniFlow::Plugin::_activeStateCount(), 0, 'N4: _runGuarded clears active state on exception');
+
+        # N6-v1.2.1: verify _safeCacheKey percent-encodes wide Unicode into pure ASCII bytes with no utf8 flag
+        my $encKey = Plugins::OmniFlow::Plugin::_safeCacheKey('deezer_pop_' . chr(0x00ED) . chr(0x0159) . chr(0x2019) . chr(0x68B6));
+        ok(!utf8::is_utf8($encKey) && $encKey !~ /[^\x00-\x7F]/ && $encKey =~ /%[0-9A-F]{2}/, 'N6: _safeCacheKey emits percent-encoded pure ASCII octets');
+
+        # A5: Bliss HTTP 404/405 falls back to LMS BlissMixer plugin, while HTTP 500 does NOT.
+        # Mirrors SimpleAsyncHTTP's real 3-arg error callback: ($httpObj, $statusLine, $httpResponse).
+        {
+            no warnings 'redefine';
+            local $main::PREFS{blissHost} = '127.0.0.1';
+            local $main::PREFS{blissPort} = 12005;
+            my $cliCalls = 0;
+            my $lastErrCb;
+            local *Slim::Utils::PluginManager::isEnabled = sub { return 1; };
+            local *Plugins::OmniFlow::Plugin::_fetchBlissMixerCli = sub { $cliCalls++; return 1; };
+            local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub { return 1; };
+            local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+                my ($class, $okCb, $errCb) = @_;
+                $lastErrCb = $errCb;
+                return bless {}, $class;
+            };
+            local *Slim::Networking::SimpleAsyncHTTP::post = sub { return 1; };
+            my $mkHttp = sub { return bless { _code => undef }, 'MockA5Http'; };
+            my $mkRes  = sub { my ($c) = @_; return bless { _code => $c }, 'MockA5Res'; };
+            no warnings 'once';
+            local *MockA5Http::code = sub { return $_[0]->{_code}; };
+            local *MockA5Res::code  = sub { return $_[0]->{_code}; };
+            my $bSeed = MockTrack->new(id => 995, url => 'file:///music/Bliss/404.flac', title => 'B404', artist => 'Art');
+            my $bState404 = {
+                client => $lvClient, profile => { %$legacyBase, mixSource => 'bliss' }, libraryId => '',
+                seeds => [$bSeed], attempt => 0, maxRetries => 1, wanted => 1, selected => [],
+                fallbackUnrated => [], seenUrls => {}, skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
+                cb => sub {},
+            };
+            Plugins::OmniFlow::Plugin::_fetchBlissMix($bState404);
+            $lastErrCb->($mkHttp->(), '404 Not Found', $mkRes->(404));
+            is($cliCalls, 1, 'A5: Bliss HTTP 404 falls back to LMS BlissMixer plugin (3-arg response->code)');
+
+            my $bState404CodeOnly = { %$bState404, attempt => 0, blissHttpUnreachable => 0 };
+            Plugins::OmniFlow::Plugin::_fetchBlissMix($bState404CodeOnly);
+            $lastErrCb->($mkHttp->(), '', $mkRes->(404));
+            is($cliCalls, 2, 'A5: Bliss HTTP 404 triggers fallback from response->code even with empty status text');
+
+            my $bState405 = { %$bState404, attempt => 0, blissHttpUnreachable => 0 };
+            Plugins::OmniFlow::Plugin::_fetchBlissMix($bState405);
+            $lastErrCb->($mkHttp->(), '405 Method Not Allowed', $mkRes->(405));
+            is($cliCalls, 3, 'A5: Bliss HTTP 405 falls back to LMS BlissMixer plugin');
+
+            my $bState500 = { %$bState404, attempt => 0, blissHttpUnreachable => 0 };
+            Plugins::OmniFlow::Plugin::_fetchBlissMix($bState500);
+            $lastErrCb->($mkHttp->(), '500 Internal Server Error', $mkRes->(500));
+            is($cliCalls, 3, 'A5: Bliss HTTP 500 does NOT fall back to LMS BlissMixer plugin');
+        }
+
+        # _handleWebBackupExport returns HTTP 500 when exportBackupData dies
+        {
+            no warnings 'redefine';
+            local *Plugins::OmniFlow::Plugin::exportBackupData = sub { die 'simulated export failure'; };
+            my $errRes = MockWebResponse->new;
+            my $errBody = Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, {}, undef, MockHttpConn->new('POST'), $errRes);
+            is($errRes->code, 500, '_handleWebBackupExport returns HTTP 500 on internal error');
+            ok($$errBody =~ /internal_error/, '_handleWebBackupExport returns internal_error payload on 500');
+        }
+    }
+}
+
+print "1..$tests\n";
+exit($failures ? 1 : 0);
