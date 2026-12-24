@@ -124,7 +124,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]',
     });
 
     if (main::WEBUI) {
@@ -378,6 +378,8 @@ sub _buildLegacyProfile {
     };
 }
 
+my %loggedProfileClamps;
+
 sub _sanitizeProfile {
     my ($item, $forcedId) = @_;
     my $base = _buildLegacyProfile();
@@ -412,10 +414,22 @@ sub _sanitizeProfile {
     );
     for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown maxRetries tasteWeight)) {
         my $v = $merged{$numKey};
-        $merged{$numKey} = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? int($v) : ($base->{$numKey} || 0);
+        my $hadNumeric = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? 1 : 0;
+        my $rawInt = $hadNumeric ? int($v) : ($base->{$numKey} || 0);
+        $merged{$numKey} = $rawInt;
         if (my $range = $bounds{$numKey}) {
             $merged{$numKey} = $range->[0] if $merged{$numKey} < $range->[0];
             $merged{$numKey} = $range->[1] if $merged{$numKey} > $range->[1];
+            if ($hadNumeric && $merged{$numKey} != $rawInt) {
+                my $clampKey = "$id:$numKey:$rawInt->$merged{$numKey}";
+                if (!$loggedProfileClamps{$clampKey}) {
+                    $loggedProfileClamps{$clampKey} = 1;
+                    $log->info(sprintf(
+                        "Clamped profile '%s' field %s from %d to %d (allowed %d..%d).",
+                        $id, $numKey, $rawInt, $merged{$numKey}, $range->[0], $range->[1]
+                    ));
+                }
+            }
         }
     }
     for my $yrKey (qw(minYear maxYear)) {
@@ -1150,10 +1164,10 @@ sub _fetchBlissMix {
             });
         },
         sub {
-            my ($httpObj, $error) = @_;
+            my ($httpObj, $error, $response) = @_;
             _runGuarded($state, 'Bliss Mixer HTTP error handler', sub {
                 my $errText = defined $error ? "$error" : '';
-                my $errCode = (blessed($httpObj) && $httpObj->can('code')) ? eval { $httpObj->code } : undef;
+                my $errCode = (blessed($response) && $response->can('code')) ? eval { $response->code } : undef;
                 if (!defined $errCode && $errText =~ /\b([45]\d\d)\b/) {
                     $errCode = $1 + 0;
                 }
@@ -2803,9 +2817,9 @@ sub _processDeezerPopQueue {
             sub {
                 return if $handled++;
                 delete $deezerPopInFlight{$ck};
-                my ($httpErr, $error) = @_;
+                my ($httpErr, $error, $response) = @_;
                 my $errText = defined $error ? "$error" : 'unknown error';
-                my $errCode = (blessed($httpErr) && $httpErr->can('code')) ? eval { $httpErr->code } : undef;
+                my $errCode = (blessed($response) && $response->can('code')) ? eval { $response->code } : undef;
                 my $isRateLimited = (defined $errCode && $errCode =~ /^(?:429|503)$/) || ($errText =~ /\b(?:429|503)\b/);
                 if ($isRateLimited) {
                     $deezerPopBackoffUntil = Time::HiRes::time() + $DEEZER_BACKOFF_SEC;
@@ -3171,9 +3185,9 @@ sub _processMusicBrainzYearQueue {
             },
             sub {
                 return if $handled++;
-                my ($httpErr, $error) = @_;
+                my ($httpErr, $error, $response) = @_;
                 my $errText = defined $error ? "$error" : 'unknown error';
-                my $errCode = (blessed($httpErr) && $httpErr->can('code')) ? eval { $httpErr->code } : undef;
+                my $errCode = (blessed($response) && $response->can('code')) ? eval { $response->code } : undef;
                 my $isRateLimited = (defined $errCode && $errCode =~ /^(?:503|429)$/) || ($errText =~ /\b(?:503|429)\b/);
                 if ($isRateLimited) {
                     $musicbrainzConsecutive503++;

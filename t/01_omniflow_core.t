@@ -1309,7 +1309,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"safeFallback":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -1338,7 +1338,8 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my $encKey = Plugins::OmniFlow::Plugin::_safeCacheKey('deezer_pop_' . chr(0x00ED) . chr(0x0159) . chr(0x2019) . chr(0x68B6));
         ok(!utf8::is_utf8($encKey) && $encKey !~ /[^\x00-\x7F]/ && $encKey =~ /%[0-9A-F]{2}/, 'N6: _safeCacheKey emits percent-encoded pure ASCII octets');
 
-        # A5: Bliss HTTP 404/405 falls back to LMS BlissMixer plugin, while HTTP 500 does NOT
+        # A5: Bliss HTTP 404/405 falls back to LMS BlissMixer plugin, while HTTP 500 does NOT.
+        # Mirrors SimpleAsyncHTTP's real 3-arg error callback: ($httpObj, $statusLine, $httpResponse).
         {
             no warnings 'redefine';
             local $main::PREFS{blissHost} = '127.0.0.1';
@@ -1354,6 +1355,11 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 return bless {}, $class;
             };
             local *Slim::Networking::SimpleAsyncHTTP::post = sub { return 1; };
+            my $mkHttp = sub { return bless { _code => undef }, 'MockA5Http'; };
+            my $mkRes  = sub { my ($c) = @_; return bless { _code => $c }, 'MockA5Res'; };
+            no warnings 'once';
+            local *MockA5Http::code = sub { return $_[0]->{_code}; };
+            local *MockA5Res::code  = sub { return $_[0]->{_code}; };
             my $bSeed = MockTrack->new(id => 995, url => 'file:///music/Bliss/404.flac', title => 'B404', artist => 'Art');
             my $bState404 = {
                 client => $lvClient, profile => { %$legacyBase, mixSource => 'bliss' }, libraryId => '',
@@ -1362,18 +1368,23 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 cb => sub {},
             };
             Plugins::OmniFlow::Plugin::_fetchBlissMix($bState404);
-            $lastErrCb->(undef, '404 Not Found');
-            is($cliCalls, 1, 'A5: Bliss HTTP 404 falls back to LMS BlissMixer plugin');
+            $lastErrCb->($mkHttp->(), '404 Not Found', $mkRes->(404));
+            is($cliCalls, 1, 'A5: Bliss HTTP 404 falls back to LMS BlissMixer plugin (3-arg response->code)');
+
+            my $bState404CodeOnly = { %$bState404, attempt => 0, blissHttpUnreachable => 0 };
+            Plugins::OmniFlow::Plugin::_fetchBlissMix($bState404CodeOnly);
+            $lastErrCb->($mkHttp->(), '', $mkRes->(404));
+            is($cliCalls, 2, 'A5: Bliss HTTP 404 triggers fallback from response->code even with empty status text');
 
             my $bState405 = { %$bState404, attempt => 0, blissHttpUnreachable => 0 };
             Plugins::OmniFlow::Plugin::_fetchBlissMix($bState405);
-            $lastErrCb->(undef, '405 Method Not Allowed');
-            is($cliCalls, 2, 'A5: Bliss HTTP 405 falls back to LMS BlissMixer plugin');
+            $lastErrCb->($mkHttp->(), '405 Method Not Allowed', $mkRes->(405));
+            is($cliCalls, 3, 'A5: Bliss HTTP 405 falls back to LMS BlissMixer plugin');
 
             my $bState500 = { %$bState404, attempt => 0, blissHttpUnreachable => 0 };
             Plugins::OmniFlow::Plugin::_fetchBlissMix($bState500);
-            $lastErrCb->(undef, '500 Internal Server Error');
-            is($cliCalls, 2, 'A5: Bliss HTTP 500 does NOT fall back to LMS BlissMixer plugin');
+            $lastErrCb->($mkHttp->(), '500 Internal Server Error', $mkRes->(500));
+            is($cliCalls, 3, 'A5: Bliss HTTP 500 does NOT fall back to LMS BlissMixer plugin');
         }
 
         # _handleWebBackupExport returns HTTP 500 when exportBackupData dies
