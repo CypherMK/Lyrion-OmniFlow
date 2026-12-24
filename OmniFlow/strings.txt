@@ -1621,3 +1621,187 @@ PLUGIN_OMNIFLOW_TEST_EMPTY
 	FR	Aucune piste ne correspond aux filtres de ce profil.
 	ES	Ninguna pista cumplió los filtros del perfil.
 	IT	Nessun brano ha soddisfatto i filtri del profilo.
+
+PLUGIN_OMNIFLOW_SEC_BACKUP
+	EN	Backup & restore
+	NL	Back-up & herstel
+	DE	Sicherung & Wiederherstellung
+	FR	Sauvegarde & restauration
+	ES	Copia de seguridad y restauración
+	IT	Backup e ripristino
+
+PLUGIN_OMNIFLOW_BACKUP_EXPORT_TITLE
+	EN	Export backup
+	NL	Back-up maken
+	DE	Sicherung exportieren
+	FR	Exporter une sauvegarde
+	ES	Exportar copia de seguridad
+	IT	Esporta backup
+
+PLUGIN_OMNIFLOW_BACKUP_EXPORT_DESC
+	EN	Download all mix profiles and general settings in one portable JSON file.
+	NL	Download al je mixprofielen en algemene instellingen in één JSON-bestand.
+	DE	Alle Mixprofile und allgemeinen Einstellungen als JSON-Datei herunterladen.
+	FR	Téléchargez tous vos profils de mix et paramètres généraux en un fichier JSON.
+	ES	Descarga todos tus perfiles de mezcla y ajustes generales en un archivo JSON.
+	IT	Scarica tutti i profili mix e le impostazioni generali in un file JSON.
+
+PLUGIN_OMNIFLOW_BACKUP_INCLUDE_SECRETS
+	EN	Include Last.fm API key (keep unchecked when sharing profiles)
+	NL	Last.fm API-key opnemen (uitlaten als je profielen deelt)
+	DE	Last.fm API-Key aufnehmen (beim Teilen deaktiviert lassen)
+	FR	Inclure la clé API Last.fm (laisser décoché pour partager)
+	ES	Incluir clave API de Last.fm (dejar sin marcar al compartir)
+	IT	Includi chiave API Last.fm (lascia deselezionato se condividi)
+
+PLUGIN_OMNIFLOW_BACKUP_DOWNLOAD
+	EN	Download backup (.json)
+	NL	Download back-up (.json)
+	DE	Backup herunterladen (.json)
+	FR	Télécharger la sauvegarde (.json)
+	ES	Descargar copia (.json)
+	IT	Scarica backup (.json)
+
+PLUGIN_OMNIFLOW_BACKUP_COPY
+	EN	Copy JSON
+	NL	Kopieer JSON
+	DE	JSON kopieren
+	FR	Copier JSON
+	ES	Copiar JSON
+	IT	Copia JSON
+
+PLUGIN_OMNIFLOW_BACKUP_COPIED
+	EN	Copied
+	NL	Gekopieerd
+	DE	Kopiert
+	FR	Copié
+	ES	Copiado
+	IT	Copiato
+
+PLUGIN_OMNIFLOW_BACKUP_EXPORT_OK
+	EN	Exported profiles and general settings
+	NL	Profielen en algemene instellingen geëxporteerd
+	DE	Profile und allgemeine Einstellungen exportiert
+	FR	Profils et paramètres généraux exportés
+	ES	Perfiles y ajustes generales exportados
+	IT	Profili e impostazioni generali esportati
+
+PLUGIN_OMNIFLOW_BACKUP_IMPORT_TITLE
+	EN	Restore backup
+	NL	Back-up herstellen
+	DE	Sicherung wiederherstellen
+	FR	Restaurer une sauvegarde
+	ES	Restaurar copia de seguridad
+	IT	Ripristina backup
+
+PLUGIN_OMNIFLOW_BACKUP_IMPORT_DESC
+	EN	Select a .json backup file or paste JSON below to inspect and restore.
+	NL	Kies een .json-bestand of plak JSON hieronder om te controleren en te herstellen.
+	DE	Wählen Sie eine .json-Datei oder fügen Sie JSON unten ein.
+	FR	Choisissez un fichier .json ou collez le JSON ci-dessous.
+	ES	Elige un archivo .json o pega el JSON abajo.
+	IT	Scegli un file .json o incolla il JSON qui sotto.
+
+PLUGIN_OMNIFLOW_BACKUP_FILE
+	EN	Choose .json file
+	NL	Kies .json-bestand
+	DE	.json-Datei wählen
+	FR	Choisir un fichier .json
+	ES	Elegir archivo .json
+	IT	Scegli file .json
+
+PLUGIN_OMNIFLOW_BACKUP_PASTE
+	EN	Or paste backup JSON
+	NL	Of plak back-up-JSON
+	DE	Oder Backup-JSON einfügen
+	FR	Ou coller le JSON de sauvegarde
+	ES	O pega el JSON de copia
+	IT	Oppure incolla JSON
+
+PLUGIN_OMNIFLOW_BACKUP_MODE
+	EN	Restore mode
+	NL	Herstelmodus
+	DE	Wiederherstellungsmodus
+	FR	Mode de restauration
+	ES	Modo de restauración
+	IT	Modalità ripristino
+
+PLUGIN_OMNIFLOW_BACKUP_MODE_FULL
+	EN	Full restore (profiles + general settings)
+	NL	Volledig herstel (profielen + algemene instellingen)
+	DE	Vollständige Wiederherstellung (Profile + Allgemeine Einstellungen)
+	FR	Restauration complète (profils + paramètres généraux)
+	ES	Restauración completa (perfiles + ajustes generales)
+	IT	Ripristino completo (profili + impostazioni generali)
+
+PLUGIN_OMNIFLOW_BACKUP_MODE_REPLACE
+	EN	Replace profiles only (keep general settings)
+	NL	Alleen profielen vervangen (algemene instellingen behouden)
+	DE	Nur Profile ersetzen (Allgemeine Einstellungen behalten)
+	FR	Remplacer les profils uniquement (garder les paramètres généraux)
+	ES	Reemplazar solo perfiles (mantener ajustes generales)
+	IT	Sostituisci solo i profili (mantieni impostazioni generali)
+
+PLUGIN_OMNIFLOW_BACKUP_MODE_MERGE
+	EN	Merge profiles (add new & update matching)
+	NL	Profielen samenvoegen (nieuwe toevoegen & bestaande bijwerken)
+	DE	Profile zusammenführen (neue hinzufügen & passende aktualisieren)
+	FR	Fusionner les profils (ajouter et mettre à jour)
+	ES	Combinar perfiles (añadir nuevos y actualizar existentes)
+	IT	Unisci profili (aggiungi nuovi e aggiorna esistenti)
+
+PLUGIN_OMNIFLOW_BACKUP_RESTORE
+	EN	Restore backup
+	NL	Back-up herstellen
+	DE	Sicherung wiederherstellen
+	FR	Restaurer la sauvegarde
+	ES	Restaurar copia
+	IT	Ripristina backup
+
+PLUGIN_OMNIFLOW_BACKUP_PREVIEW_PROFILES
+	EN	Profiles
+	NL	Profielen
+	DE	Profile
+	FR	Profils
+	ES	Perfiles
+	IT	Profili
+
+PLUGIN_OMNIFLOW_BACKUP_PREVIEW_GENERAL
+	EN	includes general settings
+	NL	incl. algemene instellingen
+	DE	inkl. Allgemeine Einstellungen
+	FR	avec paramètres généraux
+	ES	incluye ajustes generales
+	IT	con impostazioni generali
+
+PLUGIN_OMNIFLOW_BACKUP_PREVIEW_KEY
+	EN	includes API key
+	NL	incl. API-key
+	DE	inkl. API-Key
+	FR	avec clé API
+	ES	incluye clave API
+	IT	con chiave API
+
+PLUGIN_OMNIFLOW_BACKUP_RESTORE_OK
+	EN	Backup restored
+	NL	Back-up hersteld
+	DE	Backup wiederhergestellt
+	FR	Sauvegarde restaurée
+	ES	Copia restaurada
+	IT	Backup ripristinato
+
+PLUGIN_OMNIFLOW_BACKUP_INVALID_JSON
+	EN	Invalid backup JSON or no valid profiles found.
+	NL	Ongeldige JSON of geen geldige profielen gevonden.
+	DE	Ungültiges Backup-JSON oder keine gültigen Profile gefunden.
+	FR	JSON invalide ou aucun profil valide trouvé.
+	ES	JSON no válido o sin perfiles válidos.
+	IT	JSON non valido o nessun profilo valido trovato.
+
+PLUGIN_OMNIFLOW_BACKUP_ERROR
+	EN	Backup request failed. Check server.log for details.
+	NL	Back-upactie mislukt. Zie server.log voor details.
+	DE	Backup-Vorgang fehlgeschlagen. Details siehe server.log.
+	FR	Échec de l’opération de sauvegarde. Consultez server.log.
+	ES	Error en la copia de seguridad. Revisa server.log.
+	IT	Operazione di backup non riuscita. Controlla server.log.

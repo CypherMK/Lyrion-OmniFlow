@@ -1177,6 +1177,99 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         }
         ok($pauseDelay >= 299 && $pauseDelay <= 301, "5 consecutive 503s trigger 300s pause (got=$pauseDelay)");
     }
+
+    # Backup & Restore (v1.2.3): exportBackupData, importBackupData (merge/replace/full), secret safety, HTTP POST & CSRF
+    {
+        local $main::PREFS{musicipHost} = '192.168.1.5';
+        local $main::PREFS{musicipPort} = 10002;
+        local $main::PREFS{blissHost} = '127.0.0.1';
+        local $main::PREFS{blissPort} = 12000;
+        local $main::PREFS{httpTimeoutSec} = 10;
+        local $main::PREFS{ratingSource} = 'lms_persistent';
+        local $main::PREFS{musicipPathPrefix} = 'M:\\Audio';
+        local $main::PREFS{lmsPathPrefix} = '/music';
+        local $main::PREFS{tasteCacheHours} = 24;
+        local $main::PREFS{popularityCacheDays} = 30;
+        local $main::PREFS{yearCacheDays} = 90;
+        local $main::PREFS{listenbrainzUsername} = 'cypher_lb';
+        local $main::PREFS{lastfmUsername} = 'cypher_lfm';
+        local $main::PREFS{lastfmApiKey} = 'keep-secret-key';
+        local $main::PREFS{debugLogging} = 1;
+        local $main::PREFS{defaultProfileId} = 'default';
+        local $main::PREFS{profilesJson} = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60}]';
+
+        my $safeExp = Plugins::OmniFlow::Plugin::exportBackupData();
+        is($safeExp->{schema}, 'omniflow-backup-v1', 'exportBackupData uses omniflow-backup-v1 schema');
+        ok(!exists $safeExp->{general}{lastfmApiKey}, 'exportBackupData omits lastfmApiKey by default');
+        is($safeExp->{general}{musicipPathPrefix}, 'M:\\Audio', 'exportBackupData preserves Windows path prefix');
+        is(scalar(@{$safeExp->{profiles} || []}), 1, 'exportBackupData exports active profiles');
+
+        my $secExp = Plugins::OmniFlow::Plugin::exportBackupData({ includeSecrets => 1 });
+        is($secExp->{general}{lastfmApiKey}, 'keep-secret-key', 'exportBackupData includes lastfmApiKey when includeSecrets=1');
+
+        my $badJson = Plugins::OmniFlow::Plugin::importBackupData({ json => '{not json', mode => 'full' });
+        is($badJson->{error}, 'invalid_json', 'importBackupData rejects malformed JSON');
+
+        my $badSchema = Plugins::OmniFlow::Plugin::importBackupData({ json => '{"schema":"other-app-v1","profiles":[{"name":"X"}]}', mode => 'full' });
+        is($badSchema->{error}, 'unsupported_schema', 'importBackupData rejects non-OmniFlow schemas');
+
+        my $emptyProfs = Plugins::OmniFlow::Plugin::importBackupData({ json => '{"schema":"omniflow-backup-v1","profiles":[]}', mode => 'full' });
+        is($emptyProfs->{error}, 'no_profiles', 'importBackupData rejects empty profiles');
+
+        my $payloadJson = '{"schema":"omniflow-backup-v1","defaultProfileId":"chill","general":{"musicipHost":"10.0.0.88","musicipPort":99999,"ratingSource":"trackstat","debugLogging":0},"profiles":[{"id":"chill","name":"Chill Night","mixSource":"bliss","minRating":80}]}';
+
+        my $mergeRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $payloadJson, mode => 'merge_profiles' });
+        is($mergeRes->{status}, 'ok', 'importBackupData merge_profiles succeeds');
+        is($mergeRes->{profileCount}, 2, 'merge_profiles keeps existing profile and adds new one');
+        is($mergeRes->{generalRestored}, 0, 'merge_profiles leaves general settings untouched');
+        is($main::PREFS{musicipHost}, '192.168.1.5', 'merge_profiles preserves current musicipHost');
+
+        my $replaceRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $payloadJson, mode => 'replace_profiles' });
+        is($replaceRes->{status}, 'ok', 'importBackupData replace_profiles succeeds');
+        is($replaceRes->{profileCount}, 1, 'replace_profiles replaces profiles array');
+        is($main::PREFS{defaultProfileId}, 'chill', 'replace_profiles updates defaultProfileId');
+        is($main::PREFS{musicipHost}, '192.168.1.5', 'replace_profiles preserves current musicipHost');
+
+        local @main::REGISTERED_HANDLERS = ();
+        my $fullRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $payloadJson, mode => 'full' });
+        is($fullRes->{status}, 'ok', 'importBackupData full restore succeeds');
+        is($fullRes->{generalRestored}, 1, 'full restore marks generalRestored=1');
+        is($main::PREFS{musicipHost}, '10.0.0.88', 'full restore updates musicipHost');
+        is($main::PREFS{musicipPort}, 65535, 'full restore clamps musicipPort to 65535');
+        is($main::PREFS{ratingSource}, 'trackstat', 'full restore updates ratingSource');
+        is($main::PREFS{debugLogging}, 0, 'full restore updates debugLogging');
+        is($main::PREFS{lastfmApiKey}, 'keep-secret-key', 'full restore without key preserves existing lastfmApiKey');
+        ok(scalar(grep { $_ eq 'PLUGIN_OMNIFLOW_PROFILE_CHILL' } @main::REGISTERED_HANDLERS) > 0, 'importBackupData re-registers restored DSTM profile handlers');
+
+        # HTTP POST + CSRF guard checks for backup endpoints
+        my $expGetRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, {}, undef, MockHttpConn->new('GET'), $expGetRes);
+        is($expGetRes->code, 405, '_handleWebBackupExport rejects GET with HTTP 405');
+
+        my $expPostRes = MockWebResponse->new;
+        my $expBody = Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, {}, undef, MockHttpConn->new('POST'), $expPostRes);
+        is($expPostRes->code, 200, '_handleWebBackupExport accepts POST with HTTP 200');
+        ok($$expBody =~ /omniflow-backup-v1/, '_handleWebBackupExport returns omniflow-backup-v1 JSON');
+
+        my $impGetRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupImport(undef, { backupJson => $payloadJson }, undef, MockHttpConn->new('GET'), $impGetRes);
+        is($impGetRes->code, 405, '_handleWebBackupImport rejects GET with HTTP 405');
+
+        my $impBadRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupImport(undef, { backupJson => '{bad' }, undef, MockHttpConn->new('POST'), $impBadRes);
+        is($impBadRes->code, 400, '_handleWebBackupImport rejects invalid JSON with HTTP 400');
+
+        my $impOkRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupImport(undef, { backupJson => $payloadJson, mode => 'full' }, undef, MockHttpConn->new('POST'), $impOkRes);
+        is($impOkRes->code, 200, '_handleWebBackupImport accepts valid backup POST with HTTP 200');
+
+        local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
+        local @main::PROTECTED_URIS = ();
+        local %main::REGISTERED_PAGES = ();
+        Plugins::OmniFlow::Plugin->initPlugin();
+        ok(scalar(grep { $_ =~ m{backup/export\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on backup/export.json');
+        ok(scalar(grep { $_ =~ m{backup/import\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on backup/import.json');
+    }
 }
 
 print "1..$tests\n";

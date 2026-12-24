@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.2';
+our $VERSION = '1.2.3';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -140,13 +140,17 @@ sub initPlugin {
                     Slim::Web::HTTP::addPageFunction($rx, $fn);
                 }
             };
-            $registerPage->(qr{^plugins/OmniFlow/test/start\.json$},  \&_handleWebTestStart);
-            $registerPage->(qr{^plugins/OmniFlow/test/status\.json$}, \&_handleWebTestStatus);
-            $registerPage->(qr{^plugins/OmniFlow/test/play\.json$},   \&_handleWebTestPlay);
+            $registerPage->(qr{^plugins/OmniFlow/test/start\.json$},     \&_handleWebTestStart);
+            $registerPage->(qr{^plugins/OmniFlow/test/status\.json$},    \&_handleWebTestStatus);
+            $registerPage->(qr{^plugins/OmniFlow/test/play\.json$},      \&_handleWebTestPlay);
+            $registerPage->(qr{^plugins/OmniFlow/backup/export\.json$}, \&_handleWebBackupExport);
+            $registerPage->(qr{^plugins/OmniFlow/backup/import\.json$}, \&_handleWebBackupImport);
             if (Slim::Web::HTTP::CSRF->can('protectURI')) {
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/start.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/status.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/play.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/export.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/import.json");
             }
         };
     }
@@ -3091,7 +3095,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.2 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.2.3 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -4581,6 +4585,239 @@ sub _handleWebTestPlay {
         $payload = { status => 'error', error => 'internal_error' };
     }
     return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+}
+
+sub exportBackupData {
+    my ($opts) = @_;
+    $opts ||= {};
+    my $includeSecrets = $opts->{includeSecrets} ? 1 : 0;
+    my $profiles = _getProfiles();
+    my $defaultId = _sanitizeProfileId($prefs->get('defaultProfileId') || ($profiles->[0]{id} || 'default'));
+    my @gmt = gmtime(time);
+    my $exportedAt = sprintf('%04d-%02d-%02dT%02d:%02d:%02dZ', $gmt[5] + 1900, $gmt[4] + 1, $gmt[3], $gmt[2], $gmt[1], $gmt[0]);
+
+    my $lbUser  = defined $prefs->get('listenbrainzUsername') ? ($prefs->get('listenbrainzUsername') . '') : '';
+    my $lfmUser = defined $prefs->get('lastfmUsername')       ? ($prefs->get('lastfmUsername') . '')       : '';
+    my $lfmKey  = defined $prefs->get('lastfmApiKey')         ? ($prefs->get('lastfmApiKey') . '')         : '';
+    my $mipHost = defined $prefs->get('musicipHost')          ? ($prefs->get('musicipHost') . '')          : '127.0.0.1';
+    my $blsHost = defined $prefs->get('blissHost')            ? ($prefs->get('blissHost') . '')            : '127.0.0.1';
+    my $mipPre  = defined $prefs->get('musicipPathPrefix')    ? ($prefs->get('musicipPathPrefix') . '')    : '';
+    my $lmsPre  = defined $prefs->get('lmsPathPrefix')        ? ($prefs->get('lmsPathPrefix') . '')        : '';
+
+    my %general = (
+        musicipHost          => $mipHost,
+        musicipPort          => int($prefs->get('musicipPort') || 10002),
+        blissHost            => $blsHost,
+        blissPort            => int($prefs->get('blissPort') || 12000),
+        httpTimeoutSec       => int($prefs->get('httpTimeoutSec') || 10),
+        ratingSource         => ($prefs->get('ratingSource') || 'lms_persistent') . '',
+        musicipPathPrefix    => $mipPre,
+        lmsPathPrefix        => $lmsPre,
+        tasteCacheHours      => int($prefs->get('tasteCacheHours') || 24),
+        popularityCacheDays  => int($prefs->get('popularityCacheDays') || 30),
+        yearCacheDays        => int($prefs->get('yearCacheDays') || 90),
+        listenbrainzUsername => $lbUser,
+        lastfmUsername       => $lfmUser,
+        debugLogging         => $prefs->get('debugLogging') ? 1 : 0,
+    );
+    if ($includeSecrets && length($lfmKey)) {
+        $general{lastfmApiKey} = $lfmKey;
+    }
+
+    return {
+        schema           => 'omniflow-backup-v1',
+        pluginVersion    => $VERSION,
+        exportedAt       => $exportedAt,
+        defaultProfileId => $defaultId,
+        general          => \%general,
+        profiles         => $profiles,
+    };
+}
+
+sub _clampBackupInt {
+    my ($val, $fallback, $min, $max) = @_;
+    return $fallback unless defined $val && $val =~ /^-?\d+(?:\.\d+)?$/;
+    my $n = int($val);
+    $n = $min if $n < $min;
+    $n = $max if $n > $max;
+    return $n;
+}
+
+sub importBackupData {
+    my ($opts) = @_;
+    $opts ||= {};
+    my $raw = defined $opts->{json} ? "$opts->{json}" : '';
+    $raw =~ s/^\s+|\s+$//g;
+    return { status => 'error', error => 'empty' } unless length $raw;
+
+    my $mode = defined $opts->{mode} ? "$opts->{mode}" : 'full';
+    $mode = 'full' unless $mode =~ /^(?:full|replace_profiles|merge_profiles)$/;
+
+    my $decoded = eval { from_json($raw) };
+    return { status => 'error', error => 'invalid_json' } unless defined $decoded && (ref $decoded eq 'HASH' || ref $decoded eq 'ARRAY');
+
+    my $rawProfiles = [];
+    my $rawGeneral;
+    my $incomingDefaultId;
+    if (ref $decoded eq 'ARRAY') {
+        $rawProfiles = $decoded;
+    }
+    else {
+        if (defined $decoded->{schema} && length "$decoded->{schema}") {
+            return { status => 'error', error => 'unsupported_schema' } unless "$decoded->{schema}" =~ /^omniflow-backup/;
+        }
+        $rawProfiles = $decoded->{profiles} if ref $decoded->{profiles} eq 'ARRAY';
+        $rawGeneral  = $decoded->{general}  if ref $decoded->{general} eq 'HASH';
+        $incomingDefaultId = $decoded->{defaultProfileId} if defined $decoded->{defaultProfileId} && length "$decoded->{defaultProfileId}";
+    }
+
+    my @imported;
+    my %seen;
+    for my $item (@$rawProfiles) {
+        next unless ref $item eq 'HASH';
+        my $baseId = _sanitizeProfileId($item->{id} || $item->{name} || 'profile');
+        my $uniqueId = $baseId;
+        my $suffix = 2;
+        while ($seen{$uniqueId}) {
+            $uniqueId = $baseId . '_' . $suffix++;
+        }
+        $seen{$uniqueId} = 1;
+        push @imported, _sanitizeProfile($item, $uniqueId);
+    }
+
+    return { status => 'error', error => 'no_profiles' } unless @imported;
+
+    my $generalRestored = 0;
+    if ($mode eq 'full' && $rawGeneral) {
+        my $trim = sub {
+            my ($v, $fb) = @_;
+            return $fb unless defined $v;
+            my $s = "$v";
+            $s =~ s/^\s+|\s+$//g;
+            return $s;
+        };
+
+        my $mipHost = $trim->($rawGeneral->{musicipHost}, $prefs->get('musicipHost') // '127.0.0.1');
+        $mipHost = '127.0.0.1' unless length $mipHost;
+        my $blsHost = $trim->($rawGeneral->{blissHost}, $prefs->get('blissHost') // '127.0.0.1');
+        $blsHost = '127.0.0.1' unless length $blsHost;
+
+        $prefs->set('musicipHost', $mipHost);
+        $prefs->set('musicipPort', _clampBackupInt($rawGeneral->{musicipPort}, int($prefs->get('musicipPort') || 10002), 1, 65535));
+        $prefs->set('blissHost', $blsHost);
+        $prefs->set('blissPort', _clampBackupInt($rawGeneral->{blissPort}, int($prefs->get('blissPort') || 12000), 1, 65535));
+        $prefs->set('httpTimeoutSec', _clampBackupInt($rawGeneral->{httpTimeoutSec}, int($prefs->get('httpTimeoutSec') || 10), 1, 120));
+
+        my $rs = defined $rawGeneral->{ratingSource} ? "$rawGeneral->{ratingSource}" : ($prefs->get('ratingSource') || 'lms_persistent');
+        $rs = ($prefs->get('ratingSource') || 'lms_persistent') unless $rs =~ /^(?:lms_persistent|ratings_light|trackstat)$/;
+        $prefs->set('ratingSource', $rs);
+
+        $prefs->set('musicipPathPrefix', $trim->($rawGeneral->{musicipPathPrefix}, $prefs->get('musicipPathPrefix') // ''));
+        $prefs->set('lmsPathPrefix', $trim->($rawGeneral->{lmsPathPrefix}, $prefs->get('lmsPathPrefix') // ''));
+        $prefs->set('tasteCacheHours', _clampBackupInt($rawGeneral->{tasteCacheHours}, int($prefs->get('tasteCacheHours') || 24), 1, 168));
+        $prefs->set('popularityCacheDays', _clampBackupInt($rawGeneral->{popularityCacheDays}, int($prefs->get('popularityCacheDays') || 30), 1, 180));
+        $prefs->set('yearCacheDays', _clampBackupInt($rawGeneral->{yearCacheDays}, int($prefs->get('yearCacheDays') || 90), 1, 365));
+        $prefs->set('listenbrainzUsername', $trim->($rawGeneral->{listenbrainzUsername}, $prefs->get('listenbrainzUsername') // ''));
+        $prefs->set('lastfmUsername', $trim->($rawGeneral->{lastfmUsername}, $prefs->get('lastfmUsername') // ''));
+        if (exists $rawGeneral->{debugLogging}) {
+            $prefs->set('debugLogging', $rawGeneral->{debugLogging} ? 1 : 0);
+        }
+        my $incomingKey = $trim->($rawGeneral->{lastfmApiKey}, '');
+        if (length $incomingKey) {
+            $prefs->set('lastfmApiKey', $incomingKey);
+        }
+        $generalRestored = 1;
+    }
+
+    my @final;
+    if ($mode eq 'merge_profiles') {
+        my $existing = _getProfiles();
+        my %byId;
+        my @order;
+        for my $p (@$existing) {
+            $byId{$p->{id}} = $p;
+            push @order, $p->{id};
+        }
+        for my $p (@imported) {
+            push @order, $p->{id} unless exists $byId{$p->{id}};
+            $byId{$p->{id}} = $p;
+        }
+        @final = map { $byId{$_} } @order;
+    }
+    else {
+        @final = @imported;
+    }
+
+    my $defaultId = $mode eq 'merge_profiles'
+        ? _sanitizeProfileId($prefs->get('defaultProfileId') || $final[0]{id})
+        : (defined $incomingDefaultId ? _sanitizeProfileId($incomingDefaultId) : $final[0]{id});
+    unless (grep { $_->{id} eq $defaultId } @final) {
+        $defaultId = $final[0]{id};
+    }
+
+    $prefs->set('profilesJson', to_json(\@final));
+    $prefs->set('defaultProfileId', $defaultId);
+    onSettingsSaved();
+
+    $log->info(sprintf(
+        'Backup restored (mode=%s, imported=%d, totalProfiles=%d, generalRestored=%d).',
+        $mode,
+        scalar(@imported),
+        scalar(@final),
+        $generalRestored
+    ));
+
+    return {
+        status           => 'ok',
+        mode             => $mode,
+        importedCount    => scalar(@imported),
+        profileCount     => scalar(@final),
+        generalRestored  => $generalRestored,
+        defaultProfileId => $defaultId,
+        general          => exportBackupData({ includeSecrets => 0 })->{general},
+        profiles         => \@final,
+    };
+}
+
+sub _handleWebBackupExport {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    if (_isNonPostHttpRequest($httpClient, $response)) {
+        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
+    }
+    my $payload = eval {
+        my @gmt = gmtime(time);
+        my $stamp = sprintf('%04d-%02d-%02d', $gmt[5] + 1900, $gmt[4] + 1, $gmt[3]);
+        my $data = exportBackupData({ includeSecrets => ($params->{includeSecrets} ? 1 : 0) });
+        return {
+            status   => 'ok',
+            filename => 'omniflow-backup-' . $stamp . '.json',
+            backup   => $data,
+        };
+    };
+    if (!$payload) {
+        $log->error('Error exporting backup: ' . ($@ || 'unknown'));
+        $payload = { status => 'error', error => 'internal_error' };
+    }
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+}
+
+sub _handleWebBackupImport {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    if (_isNonPostHttpRequest($httpClient, $response)) {
+        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
+    }
+    my $payload = eval {
+        importBackupData({
+            json => defined $params->{backupJson} ? $params->{backupJson} : '',
+            mode => defined $params->{mode} ? $params->{mode} : 'full',
+        });
+    };
+    if (!$payload) {
+        $log->error('Error importing backup: ' . ($@ || 'unknown'));
+        $payload = { status => 'error', error => 'internal_error' };
+    }
+    my $httpCode = ($payload->{status} && $payload->{status} eq 'ok') ? 200 : ($payload->{error} && $payload->{error} eq 'internal_error' ? 500 : 400);
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
 }
 
 1;

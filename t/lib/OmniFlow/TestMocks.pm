@@ -561,7 +561,13 @@ BEGIN {
         return 'null' unless defined $val;
         if (!ref $val) {
             return $val if $val =~ /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
-            return '"' . $val . '"';
+            my $s = "$val";
+            $s =~ s/\\/\\\\/g;
+            $s =~ s/"/\\"/g;
+            $s =~ s/\n/\\n/g;
+            $s =~ s/\r/\\r/g;
+            $s =~ s/\t/\\t/g;
+            return '"' . $s . '"';
         }
         if (ref $val eq 'ARRAY') {
             return '[' . join(',', map { to_json($_) } @$val) . ']';
@@ -573,8 +579,97 @@ BEGIN {
         if (eval { require JSON::PP; 1 }) {
             return JSON::PP::decode_json($raw);
         }
-        die "invalid json" unless defined $raw && $raw =~ /^\s*\[.*\]\s*$/s;
-        return [];
+        die "invalid json" unless defined $raw;
+        my $pos = 0;
+        my $len = length($raw);
+        my $skip_ws = sub {
+            while ($pos < $len && substr($raw, $pos, 1) =~ /\s/) { $pos++; }
+        };
+        my $parse_str = sub {
+            die "expected string" unless substr($raw, $pos, 1) eq '"';
+            $pos++;
+            my $out = '';
+            while ($pos < $len) {
+                my $ch = substr($raw, $pos++, 1);
+                return $out if $ch eq '"';
+                if ($ch eq '\\') {
+                    die "dangling escape" if $pos >= $len;
+                    my $esc = substr($raw, $pos++, 1);
+                    if    ($esc eq '"' || $esc eq '\\' || $esc eq '/') { $out .= $esc; }
+                    elsif ($esc eq 'n') { $out .= "\n"; }
+                    elsif ($esc eq 'r') { $out .= "\r"; }
+                    elsif ($esc eq 't') { $out .= "\t"; }
+                    elsif ($esc eq 'b') { $out .= chr(8); }
+                    elsif ($esc eq 'f') { $out .= "\f"; }
+                    elsif ($esc eq 'u') {
+                        my $hex = substr($raw, $pos, 4);
+                        die "bad unicode" unless $hex =~ /^[0-9A-Fa-f]{4}$/;
+                        $pos += 4;
+                        $out .= chr(hex($hex));
+                    }
+                    else { die "bad escape"; }
+                }
+                else {
+                    $out .= $ch;
+                }
+            }
+            die "unterminated string";
+        };
+        my $parse_val;
+        $parse_val = sub {
+            $skip_ws->();
+            die "unexpected eof" if $pos >= $len;
+            my $ch = substr($raw, $pos, 1);
+            if ($ch eq '"') {
+                return $parse_str->();
+            }
+            if ($ch eq '{') {
+                $pos++;
+                my %obj;
+                $skip_ws->();
+                if ($pos < $len && substr($raw, $pos, 1) eq '}') { $pos++; return \%obj; }
+                while (1) {
+                    $skip_ws->();
+                    my $k = $parse_str->();
+                    $skip_ws->();
+                    die "expected :" unless $pos < $len && substr($raw, $pos++, 1) eq ':';
+                    $obj{$k} = $parse_val->();
+                    $skip_ws->();
+                    die "unexpected eof" if $pos >= $len;
+                    my $sep = substr($raw, $pos++, 1);
+                    last if $sep eq '}';
+                    die "expected ," unless $sep eq ',';
+                }
+                return \%obj;
+            }
+            if ($ch eq '[') {
+                $pos++;
+                my @arr;
+                $skip_ws->();
+                if ($pos < $len && substr($raw, $pos, 1) eq ']') { $pos++; return \@arr; }
+                while (1) {
+                    push @arr, $parse_val->();
+                    $skip_ws->();
+                    die "unexpected eof" if $pos >= $len;
+                    my $sep = substr($raw, $pos++, 1);
+                    last if $sep eq ']';
+                    die "expected ," unless $sep eq ',';
+                }
+                return \@arr;
+            }
+            if (substr($raw, $pos) =~ /^\G(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/) {
+                $pos += length($1);
+                return 0 + $1;
+            }
+            if (substr($raw, $pos, 4) eq 'true')  { $pos += 4; return 1; }
+            if (substr($raw, $pos, 5) eq 'false') { $pos += 5; return 0; }
+            if (substr($raw, $pos, 4) eq 'null')  { $pos += 4; return undef; }
+            die "invalid token at $pos";
+        };
+        my $val = $parse_val->();
+        $skip_ws->();
+        die "trailing content" if $pos < $len;
+        return $val;
     }
 
     package URI::Escape;

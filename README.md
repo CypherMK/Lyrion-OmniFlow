@@ -42,7 +42,7 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 
 ## Automated Releases (GitHub Actions)
 
-Pushing a version tag (e.g. `git tag v1.2.2 && git push origin v1.2.2`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.2.2.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
+Pushing a version tag (e.g. `git tag v1.2.3 && git push origin v1.2.3`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.2.3.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
 
 # OmniFlow Quick Manual
 
@@ -90,8 +90,8 @@ Click **Apply** to save.
 * **0 tracks added / falls back to another mix:** Your filters (e.g., strict hits + narrow decade + high min rating) are too tight for the seed track, or external caches are still warming up in the background. Relax one rule or run **Test Profile** to see the exact skip counts.
 * **After an update:** Always restart LMS and hard-refresh the browser page (**Ctrl+Shift+R**).
 
-
 ## Development & AI Transparency
 
-This plugin is developed with AI-assisted engineering for architectural consistency, robust Perl state-machine design, comprehensive unit testing, and documentation. All network protocols (HTTP XML/Direct and Telnet), volume sync routines, and safety guards are verified against real Marantz and Denon AVR hardware.
-Pull requests and feedback in the forum are always welcome!
+This plugin is developed with AI-assisted engineering for architectural consistency, robust Perl state-machine design, comprehensive unit testing, and documentation. DSTM queue handling, MusicIP / Bliss Mixer integration, SQL and cooldown filtering, and metadata/popularity lookups are verified against automated Perl TAP tests and live Lyrion Music Server installations.
+
+Pull requests and feedback in the [Lyrion community forum](https://forums.lyrion.org/forum/user-forums/3rd-party-software/1847241-announce-omniflow-intelligent-dstm-mix-engine) are always welcome!
