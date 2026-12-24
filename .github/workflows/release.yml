@@ -47,12 +47,14 @@ jobs:
               sys.exit(1)
           EOF
 
-      - name: Run Perl unit tests (if present)
+      - name: Run Perl unit tests
+        run: prove -v t/
+
+      - name: Check HTML templates for stray control characters
         run: |
-          if [ -d t ]; then
-            prove -v t/
-          else
-            echo "No t/ directory found, skipping prove."
+          if grep -rnP '\x08' OmniFlow/HTML/; then
+            echo "ERROR: Found raw backspace (0x08) byte in HTML template" >&2
+            exit 1
           fi
 
       - name: Package OmniFlow zip & compute SHA-1
@@ -60,6 +62,7 @@ jobs:
         run: |
           VERSION="${{ steps.ver.outputs.version }}"
           ZIP_NAME="OmniFlow.v${VERSION}.zip"
+          if [ -f LICENSE ]; then cp -f LICENSE OmniFlow/LICENSE; fi
           zip -r "${ZIP_NAME}" OmniFlow -x "OmniFlow/.*" "*/.DS_Store"
           SHA1=$(sha1sum "${ZIP_NAME}" | awk '{print $1}')
           echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
@@ -99,38 +102,65 @@ jobs:
           download_url = os.environ['DOWNLOAD_URL']
           sha1 = os.environ['SHA1']
 
-          with open('repo.xml', 'r', encoding='utf-8') as f:
-              content = f.read()
+          if os.path.exists('repo.xml'):
+              with open('repo.xml', 'r', encoding='utf-8') as f:
+                  content = f.read()
 
-          content = re.sub(
-              r'(<plugin\b[^>]*\bversion=")[^"]*(")',
-              lambda m: m.group(1) + version + m.group(2),
-              content,
-              count=1,
-          )
-          content = re.sub(
-              r'(<url>)[^<]*(</url>)',
-              lambda m: m.group(1) + download_url + m.group(2),
-              content,
-              count=1,
-          )
-          if re.search(r'<sha>[^<]*</sha>', content):
               content = re.sub(
-                  r'(<sha>)[^<]*(</sha>)',
-                  lambda m: m.group(1) + sha1 + m.group(2),
+                  r'(<plugin\b[^>]*\bversion=")[^"]*(")',
+                  lambda m: m.group(1) + version + m.group(2),
                   content,
                   count=1,
               )
+              content = re.sub(
+                  r'(<url>)[^<]*(</url>)',
+                  lambda m: m.group(1) + download_url + m.group(2),
+                  content,
+                  count=1,
+              )
+              if re.search(r'<sha>[^<]*</sha>', content):
+                  content = re.sub(
+                      r'(<sha>)[^<]*(</sha>)',
+                      lambda m: m.group(1) + sha1 + m.group(2),
+                      content,
+                      count=1,
+                  )
+              else:
+                  content = re.sub(
+                      r'(</url>)',
+                      rf'\1\n      <sha>{sha1}</sha>',
+                      content,
+                      count=1,
+                  )
           else:
-              content = re.sub(
-                  r'(</url>)',
-                  rf'\1\n      <sha>{sha1}</sha>',
-                  content,
-                  count=1,
-              )
+              content = f"""<?xml version="1.0" encoding="utf-8"?>
+<extensions>
+  <details>
+    <title lang="EN">OmniFlow Repository</title>
+  </details>
+  <plugins>
+    <plugin name="OmniFlow" version="{version}" minTarget="8.2.0" maxTarget="*">
+      <title lang="EN">OmniFlow</title>
+      <title lang="NL">OmniFlow</title>
+      <desc lang="EN">Don't Stop The Music provider using MusicIP or Bliss Mixer mix logic with a configurable minimum track rating filter, exclusions, cooldowns, and duration bounds.</desc>
+      <desc lang="NL">Don't Stop The Music-provider op basis van MusicIP- of Bliss Mixer-logica met instelbaar ratingfilter, uitsluitlijst, cooldowns en trackduurfilter.</desc>
+      <category>playlists</category>
+      <creator>CypherMK</creator>
+      <link>https://github.com/${{ github.repository }}</link>
+      <url>{download_url}</url>
+      <sha>{sha1}</sha>
+    </plugin>
+  </plugins>
+</extensions>
+"""
 
           with open('repo.xml', 'w', encoding='utf-8') as f:
               f.write(content)
+
+          import xml.etree.ElementTree as ET
+          parsed_sha = (ET.fromstring(content).findtext('./plugins/plugin/sha') or '').strip()
+          if not re.fullmatch(r'[0-9a-f]{40}', parsed_sha) or parsed_sha != sha1:
+              raise SystemExit(f"ERROR: repo.xml <sha> invalid or mismatched ({parsed_sha} != {sha1})")
           EOF
 
           if git diff --quiet repo.xml; then
