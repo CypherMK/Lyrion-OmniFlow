@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.4';
+our $VERSION = '1.2.5';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -235,6 +235,10 @@ sub _clearStateTimers {
     delete $activeStates{"$state"};
 }
 
+sub _activeStateCount {
+    return scalar keys %activeStates;
+}
+
 sub _redactSecrets {
     my ($text) = @_;
     return '' unless defined $text;
@@ -390,20 +394,20 @@ sub _sanitizeProfile {
     $merged{rejectType} = _normalizeRejectType($merged{rejectType});
     my %bounds = (
         minRating            => [0, 100],
-        unratedRatioCount    => [1, 50],
+        unratedRatioCount    => [1, 100],
         unratedRatioInterval => [1, 100],
-        trackRepeatDays      => [0, 3650],
-        minDurationSec       => [0, 86400],
-        maxDurationSec       => [0, 86400],
-        mixSize              => [1, 500],
-        tracksToAdd          => [1, 50],
+        trackRepeatDays      => [0, 365],
+        minDurationSec       => [0, 3600],
+        maxDurationSec       => [0, 7200],
+        mixSize              => [1, 200],
+        tracksToAdd          => [1, 20],
         style                => [0, 200],
         variety              => [0, 9],
-        rejectSize           => [0, 500],
-        artistCooldown       => [0, 500],
-        albumCooldown        => [0, 500],
-        trackCooldown        => [0, 1000],
-        maxRetries           => [0, 20],
+        rejectSize           => [0, 50],
+        artistCooldown       => [0, 100],
+        albumCooldown        => [0, 100],
+        trackCooldown        => [0, 200],
+        maxRetries           => [1, 8],
         tasteWeight          => [0, 100],
     );
     for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown maxRetries tasteWeight)) {
@@ -659,7 +663,8 @@ sub _getLibraryViewTrackUrls {
     $limit = 200 unless defined $limit && $limit > 0;
 
     my @urls;
-    # Intentional random sample for fallback candidates so small Library Views do not repeat the same first tracks
+    # Intentional random sample for fallback candidates so small Library Views do not repeat the same first tracks.
+    # O7 note: kept as ORDER BY RANDOM() until benchmarked on a large LMS SQLite DB (OFFSET + COUNT introduces skew across unequal views).
     my $ok = eval {
         my $dbh = Slim::Schema->dbh;
         my $sth = $dbh->prepare_cached(
@@ -983,12 +988,14 @@ sub _blissPathToTrack {
     if ($clean =~ m{^file://}) {
         my $tr = eval { Slim::Schema->objectForUrl({ url => $clean }) };
         return ($tr, _urlToFilePath($clean), $clean) if $tr;
+        $log->is_debug && $log->debug("Bliss file:// lookup missed in LMS DB: $clean");
         return (undef, _urlToFilePath($clean), $clean);
     }
 
     if ($clean =~ m{^/} || $clean =~ m{^[A-Za-z]:[\\/]}) {
         my $url = Slim::Utils::Misc::fileURLFromPath($clean);
         my $tr = eval { Slim::Schema->objectForUrl({ url => $url }) };
+        $log->is_debug && !$tr && $log->debug("Bliss absolute path lookup missed in LMS DB: $clean -> $url");
         return ($tr, $clean, $url);
     }
 
@@ -1003,6 +1010,7 @@ sub _blissPathToTrack {
             my $tr = eval { Slim::Schema->objectForUrl({ url => $url }) };
             return ($tr, $candPath, $url) if $tr;
         }
+        $log->is_debug && $log->debug("Bliss mediaDirs lookup missed for '$clean' across " . scalar(@$mediaDirsRef) . ' dir(s)');
     }
 
     my $fallbackPath = '/' . $clean;
@@ -1144,18 +1152,29 @@ sub _fetchBlissMix {
         sub {
             my ($httpObj, $error) = @_;
             _runGuarded($state, 'Bliss Mixer HTTP error handler', sub {
-                my $isHttpStatusError = (($error || '') =~ /\b[45]\d\d\b/) ? 1 : 0;
-                if ($blissPluginEnabled && !$isHttpStatusError) {
+                my $errText = defined $error ? "$error" : '';
+                my $errCode = (blessed($httpObj) && $httpObj->can('code')) ? eval { $httpObj->code } : undef;
+                if (!defined $errCode && $errText =~ /\b([45]\d\d)\b/) {
+                    $errCode = $1 + 0;
+                }
+                my $isHttpStatusError = defined $errCode ? 1 : 0;
+                my $isEndpointMissing = (defined $errCode && ($errCode == 404 || $errCode == 405)) ? 1 : 0;
+                if ($blissPluginEnabled && (!$isHttpStatusError || $isEndpointMissing)) {
                     $state->{blissHttpUnreachable} = 1;
-                    $log->info("Bliss Mixer HTTP ($url) unreachable ($error); falling back to LMS BlissMixer plugin.");
+                    if ($isEndpointMissing) {
+                        $log->info("Bliss Mixer HTTP ($url) returned HTTP $errCode; falling back to LMS BlissMixer plugin.");
+                    }
+                    else {
+                        $log->info("Bliss Mixer HTTP ($url) unreachable ($errText); falling back to LMS BlissMixer plugin.");
+                    }
                     _fetchBlissMixerCli($state, $seedTrack, $count, 'list', \@mediaDirs);
                     return;
                 }
                 if ($isHttpStatusError) {
-                    $log->error("Bliss Mixer HTTP ($url) returned error status ($error); not switching to LMS CLI fallback.");
+                    $log->error("Bliss Mixer HTTP ($url) returned error status ($errCode: $errText); not switching to LMS CLI fallback.");
                 }
                 else {
-                    $log->error("Bliss Mixer request failed: $error");
+                    $log->error("Bliss Mixer request failed: $errText");
                 }
                 _fetchNextMixBatch($state);
             });
@@ -3130,7 +3149,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.4 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.2.5 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {

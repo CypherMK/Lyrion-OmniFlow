@@ -579,7 +579,8 @@ BEGIN {
         if (eval { require JSON::PP; 1 }) {
             return JSON::PP::decode_json($raw);
         }
-        # Minimal fallback for perl-base environments without perl-modules (JSON::PP); CI and LMS use core JSON::PP/JSON::XS.
+        # Only for running raw "perl t/*.t" in minimal perl-base containers without prove/perl-modules (JSON::PP).
+        # GitHub CI (ubuntu-latest) and LMS provide core JSON::PP or JSON::XS.
         die "invalid json" unless defined $raw;
         my $pos = 0;
         my $len = length($raw);
