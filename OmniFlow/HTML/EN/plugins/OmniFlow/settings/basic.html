@@ -264,6 +264,10 @@
     data-test-debug-hint="[% "PLUGIN_OMNIFLOW_TEST_DEBUG_HINT" | string | html %]"
     data-test-no-seed="[% "PLUGIN_OMNIFLOW_TEST_NO_SEED" | string | html %]"
     data-test-error="[% "PLUGIN_OMNIFLOW_TEST_ERROR" | string | html %]"
+    data-test-job-failed="[% "PLUGIN_OMNIFLOW_TEST_JOB_FAILED" | string | html %]"
+    data-test-not-ready="[% "PLUGIN_OMNIFLOW_TEST_NOT_READY" | string | html %]"
+    data-test-empty-tracks="[% "PLUGIN_OMNIFLOW_TEST_EMPTY_TRACKS" | string | html %]"
+    data-test-play-failed="[% "PLUGIN_OMNIFLOW_TEST_PLAY_FAILED" | string | html %]"
     data-test-empty="[% "PLUGIN_OMNIFLOW_TEST_EMPTY" | string | html %]">
   </div>
 
@@ -625,6 +629,10 @@
       testDebugHint: (i18nEl && i18nEl.getAttribute('data-test-debug-hint')) || 'For full details, check server.log.',
       testNoSeed: (i18nEl && i18nEl.getAttribute('data-test-no-seed')) || 'No matching seed track found.',
       testError: (i18nEl && i18nEl.getAttribute('data-test-error')) || 'Test run failed. Check server.log.',
+      testJobFailed: (i18nEl && i18nEl.getAttribute('data-test-job-failed')) || 'Test job failed before finishing. Check server.log.',
+      testNotReady: (i18nEl && i18nEl.getAttribute('data-test-not-ready')) || 'Preview playlist is still building. Wait a moment and try again.',
+      testEmptyTracks: (i18nEl && i18nEl.getAttribute('data-test-empty-tracks')) || 'Preview playlist is empty. Nothing to play.',
+      testPlayFailed: (i18nEl && i18nEl.getAttribute('data-test-play-failed')) || 'Failed to start playback on the selected player. Check server.log.',
       testEmpty: (i18nEl && i18nEl.getAttribute('data-test-empty')) || 'No tracks matched your profile filters.'
     };
     var testTabActive = false;
@@ -1154,7 +1162,10 @@
 
       if (!data || data.status === 'error') {
         lastTestJobId = '';
-        if (statusEl) statusEl.textContent = (data && data.error === 'no_seed_match') ? i18n.testNoSeed : i18n.testError;
+        var errCode = data && data.error;
+        if (statusEl) {
+          statusEl.textContent = (errCode === 'no_seed_match') ? i18n.testNoSeed : ((errCode === 'job_failed') ? i18n.testJobFailed : ((errCode === 'not_ready') ? i18n.testNotReady : i18n.testError));
+        }
         if (playBarEl) playBarEl.style.display = 'none';
         summaryEl.style.display = 'none';
         tableEl.style.display = 'none';
@@ -1404,6 +1415,14 @@
               playStatusEl.textContent = i18n.testNoPlayer;
             } else if (data && (data.status === 'not_found' || data.error === 'not_found')) {
               playStatusEl.textContent = i18n.testNotFound;
+            } else if (data && data.error === 'job_failed') {
+              playStatusEl.textContent = i18n.testJobFailed;
+            } else if (data && data.error === 'not_ready') {
+              playStatusEl.textContent = i18n.testNotReady;
+            } else if (data && data.error === 'empty_tracks') {
+              playStatusEl.textContent = i18n.testEmptyTracks;
+            } else if (data && data.error === 'play_failed') {
+              playStatusEl.textContent = i18n.testPlayFailed;
             } else {
               playStatusEl.textContent = i18n.testError;
             }

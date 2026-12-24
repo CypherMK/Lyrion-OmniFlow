@@ -711,7 +711,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             popularityMode => 'only', popularityStrictness => 'strict', popularitySource => 'auto',
             libraryViewMode => 'all', libraryViewId => '',
         },
-        libraryId => '', seeds => [$hitTrack], wanted => 5, unratedSlots => 0,
+        libraryId => '', seeds => [$hitTrack], attempt => 0, maxRetries => 0, wanted => 5, unratedSlots => 0,
         selected => [], fallbackUnrated => [], seenUrls => {},
         skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
     };
@@ -879,6 +879,8 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         },
         libraryId => '',
         seeds => [$hitTrack],
+        attempt => 0,
+        maxRetries => 0,
         wanted => 5,
         unratedSlots => 0,
         selected => [],
@@ -923,7 +925,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             tasteSource => 'off', tasteWeight => 0, popularityMode => 'off',
             libraryViewMode => 'all', libraryViewId => '',
         },
-        libraryId => '', seeds => [$yr80s], wanted => 5, unratedSlots => 0,
+        libraryId => '', seeds => [$yr80s], attempt => 0, maxRetries => 0, wanted => 5, unratedSlots => 0,
         selected => [], fallbackUnrated => [], seenUrls => {},
         skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
     };
@@ -946,7 +948,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             tasteSource => 'off', tasteWeight => 0, popularityMode => 'off',
             libraryViewMode => 'all', libraryViewId => '',
         },
-        libraryId => '', seeds => [$yr80s], wanted => 5, unratedSlots => 0,
+        libraryId => '', seeds => [$yr80s], attempt => 0, maxRetries => 0, wanted => 5, unratedSlots => 0,
         selected => [], fallbackUnrated => [], seenUrls => {},
         skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 },
     };
@@ -1269,6 +1271,51 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         Plugins::OmniFlow::Plugin->initPlugin();
         ok(scalar(grep { $_ =~ m{backup/export\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on backup/export.json');
         ok(scalar(grep { $_ =~ m{backup/import\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on backup/import.json');
+
+        # v1.2.4 hardening checks: strict includeSecrets, merge added/replaced counts, whitelist + round-trip + clamps, HTTP 500 on export error
+        for my $falsy ('false', 'no', '0', '') {
+            my $noSec = Plugins::OmniFlow::Plugin::exportBackupData({ includeSecrets => $falsy });
+            ok(!exists $noSec->{general}{lastfmApiKey}, "exportBackupData omits lastfmApiKey for includeSecrets='$falsy'");
+        }
+        my $incFalseRes = MockWebResponse->new;
+        my $incFalseBody = Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, { includeSecrets => 'false' }, undef, MockHttpConn->new('POST'), $incFalseRes);
+        is($incFalseRes->code, 200, '_handleWebBackupExport accepts includeSecrets=false with HTTP 200');
+        ok($$incFalseBody !~ /keep-secret-key/, '_handleWebBackupExport omits lastfmApiKey when includeSecrets=false');
+
+        local $main::PREFS{profilesJson} = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60}]';
+        my $mergeCountsJson = '{"schema":"omniflow-backup-v1","profiles":[{"id":"default","name":"Default Updated","mixSource":"musicip","minRating":70,"mixSize":999999,"maxRetries":-5,"evilExtraKey":"should_drop"},{"id":"night","name":"Night Flow","mixSource":"bliss","minRating":80}]}';
+        my $mcRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $mergeCountsJson, mode => 'merge_profiles' });
+        is($mcRes->{status}, 'ok', 'merge_profiles with mixed existing+new IDs succeeds');
+        is($mcRes->{addedCount}, 1, 'merge_profiles reports addedCount=1 for new profile');
+        is($mcRes->{replacedCount}, 1, 'merge_profiles reports replacedCount=1 for existing profile');
+        is($mcRes->{profileCount}, 2, 'merge_profiles reports profileCount=2 total');
+
+        my $sanitizedProfs = Plugins::OmniFlow::Plugin::_getProfiles();
+        my ($defProf) = grep { $_->{id} eq 'default' } @$sanitizedProfs;
+        ok(defined $defProf && !exists $defProf->{evilExtraKey}, '_sanitizeProfile drops unknown keys outside _buildLegacyProfile whitelist');
+        is($defProf->{mixSize}, 500, '_sanitizeProfile clamps mixSize=999999 down to 500');
+        is($defProf->{maxRetries}, 0, '_sanitizeProfile clamps maxRetries=-5 up to 0');
+
+        # Round-trip EVERY key defined in _buildLegacyProfile() through export -> import
+        my $legacyBase = Plugins::OmniFlow::Plugin::_buildLegacyProfile();
+        my @legacyKeys = sort keys %$legacyBase;
+        my $rtExp = Plugins::OmniFlow::Plugin::exportBackupData();
+        my $rtJson = Plugins::OmniFlow::Plugin::to_json($rtExp);
+        my $rtImp = Plugins::OmniFlow::Plugin::importBackupData({ json => $rtJson, mode => 'replace_profiles' });
+        is($rtImp->{status}, 'ok', 'round-trip export->import succeeds');
+        my $rtAfter = Plugins::OmniFlow::Plugin::_getProfiles()->[0];
+        my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
+        is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
+
+        # _handleWebBackupExport returns HTTP 500 when exportBackupData dies
+        {
+            no warnings 'redefine';
+            local *Plugins::OmniFlow::Plugin::exportBackupData = sub { die 'simulated export failure'; };
+            my $errRes = MockWebResponse->new;
+            my $errBody = Plugins::OmniFlow::Plugin::_handleWebBackupExport(undef, {}, undef, MockHttpConn->new('POST'), $errRes);
+            is($errRes->code, 500, '_handleWebBackupExport returns HTTP 500 on internal error');
+            ok($$errBody =~ /internal_error/, '_handleWebBackupExport returns internal_error payload on 500');
+        }
     }
 }
 

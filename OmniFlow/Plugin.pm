@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.3';
+our $VERSION = '1.2.4';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -379,13 +379,40 @@ sub _sanitizeProfile {
     my $base = _buildLegacyProfile();
     return $base unless $item && ref $item eq 'HASH';
     my $id = defined $forcedId ? $forcedId : _sanitizeProfileId($item->{id} || $item->{name} || 'profile');
-    my %merged = (%$base, %$item, id => $id);
+    # Derive allowed key whitelist directly from _buildLegacyProfile() so new fields never get dropped silently.
+    my %merged = %$base;
+    for my $k (keys %$base) {
+        $merged{$k} = $item->{$k} if exists $item->{$k};
+    }
+    $merged{id} = $id;
     $merged{name} = $id unless defined $merged{name} && length $merged{name};
     $merged{mixSource}  = ($merged{mixSource} && $merged{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
     $merged{rejectType} = _normalizeRejectType($merged{rejectType});
+    my %bounds = (
+        minRating            => [0, 100],
+        unratedRatioCount    => [1, 50],
+        unratedRatioInterval => [1, 100],
+        trackRepeatDays      => [0, 3650],
+        minDurationSec       => [0, 86400],
+        maxDurationSec       => [0, 86400],
+        mixSize              => [1, 500],
+        tracksToAdd          => [1, 50],
+        style                => [0, 200],
+        variety              => [0, 9],
+        rejectSize           => [0, 500],
+        artistCooldown       => [0, 500],
+        albumCooldown        => [0, 500],
+        trackCooldown        => [0, 1000],
+        maxRetries           => [0, 20],
+        tasteWeight          => [0, 100],
+    );
     for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown maxRetries tasteWeight)) {
         my $v = $merged{$numKey};
         $merged{$numKey} = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? int($v) : ($base->{$numKey} || 0);
+        if (my $range = $bounds{$numKey}) {
+            $merged{$numKey} = $range->[0] if $merged{$numKey} < $range->[0];
+            $merged{$numKey} = $range->[1] if $merged{$numKey} > $range->[1];
+        }
     }
     for my $yrKey (qw(minYear maxYear)) {
         if ($merged{$yrKey} <= 0) {
@@ -981,6 +1008,14 @@ sub _blissPathToTrack {
     my $fallbackPath = '/' . $clean;
     my $fallbackUrl = Slim::Utils::Misc::fileURLFromPath($fallbackPath);
     my $fallbackTrack = eval { Slim::Schema->objectForUrl({ url => $fallbackUrl }) };
+    if ($log->is_debug) {
+        $log->debug(sprintf(
+            'Bliss path fallback for "%s" -> "%s" (found=%d)',
+            $clean,
+            $fallbackPath,
+            ($fallbackTrack ? 1 : 0)
+        ));
+    }
     return ($fallbackTrack, $fallbackPath, $fallbackUrl);
 }
 
@@ -3095,7 +3130,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.3 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.2.4 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -4590,7 +4625,7 @@ sub _handleWebTestPlay {
 sub exportBackupData {
     my ($opts) = @_;
     $opts ||= {};
-    my $includeSecrets = $opts->{includeSecrets} ? 1 : 0;
+    my $includeSecrets = (defined $opts->{includeSecrets} && "$opts->{includeSecrets}" =~ /^1$/) ? 1 : 0;
     my $profiles = _getProfiles();
     my $defaultId = _sanitizeProfileId($prefs->get('defaultProfileId') || ($profiles->[0]{id} || 'default'));
     my @gmt = gmtime(time);
@@ -4730,6 +4765,8 @@ sub importBackupData {
     }
 
     my @final;
+    my $addedCount = 0;
+    my $replacedCount = 0;
     if ($mode eq 'merge_profiles') {
         my $existing = _getProfiles();
         my %byId;
@@ -4739,13 +4776,20 @@ sub importBackupData {
             push @order, $p->{id};
         }
         for my $p (@imported) {
-            push @order, $p->{id} unless exists $byId{$p->{id}};
+            if (exists $byId{$p->{id}}) {
+                $replacedCount++;
+            }
+            else {
+                $addedCount++;
+                push @order, $p->{id};
+            }
             $byId{$p->{id}} = $p;
         }
         @final = map { $byId{$_} } @order;
     }
     else {
         @final = @imported;
+        $addedCount = scalar(@imported);
     }
 
     my $defaultId = $mode eq 'merge_profiles'
@@ -4760,9 +4804,11 @@ sub importBackupData {
     onSettingsSaved();
 
     $log->info(sprintf(
-        'Backup restored (mode=%s, imported=%d, totalProfiles=%d, generalRestored=%d).',
+        'Backup restored (mode=%s, imported=%d, added=%d, replaced=%d, totalProfiles=%d, generalRestored=%d).',
         $mode,
         scalar(@imported),
+        $addedCount,
+        $replacedCount,
         scalar(@final),
         $generalRestored
     ));
@@ -4771,6 +4817,8 @@ sub importBackupData {
         status           => 'ok',
         mode             => $mode,
         importedCount    => scalar(@imported),
+        addedCount       => $addedCount,
+        replacedCount    => $replacedCount,
         profileCount     => scalar(@final),
         generalRestored  => $generalRestored,
         defaultProfileId => $defaultId,
@@ -4787,7 +4835,8 @@ sub _handleWebBackupExport {
     my $payload = eval {
         my @gmt = gmtime(time);
         my $stamp = sprintf('%04d-%02d-%02d', $gmt[5] + 1900, $gmt[4] + 1, $gmt[3]);
-        my $data = exportBackupData({ includeSecrets => ($params->{includeSecrets} ? 1 : 0) });
+        my $incFlag = (defined $params->{includeSecrets} && "$params->{includeSecrets}" =~ /^1$/) ? 1 : 0;
+        my $data = exportBackupData({ includeSecrets => $incFlag });
         return {
             status   => 'ok',
             filename => 'omniflow-backup-' . $stamp . '.json',
@@ -4798,7 +4847,8 @@ sub _handleWebBackupExport {
         $log->error('Error exporting backup: ' . ($@ || 'unknown'));
         $payload = { status => 'error', error => 'internal_error' };
     }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+    my $httpCode = ($payload->{status} && $payload->{status} eq 'ok') ? 200 : 500;
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
 }
 
 sub _handleWebBackupImport {

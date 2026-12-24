@@ -1574,6 +1574,38 @@ PLUGIN_OMNIFLOW_TEST_ERROR
 	ES	La prueba falló. Revisa server.log.
 	IT	Test non riuscito. Controlla server.log.
 
+PLUGIN_OMNIFLOW_TEST_JOB_FAILED
+	EN	Test job failed before finishing. Check server.log for details.
+	NL	De testtaak is mislukt voordat deze klaar was. Zie server.log voor details.
+	DE	Der Testlauf wurde mit einem Fehler abgebrochen. Details siehe server.log.
+	FR	La tâche de test a échoué avant la fin. Consultez server.log.
+	ES	La tarea de prueba falló antes de terminar. Revisa server.log.
+	IT	Il test è fallito prima del completamento. Controlla server.log.
+
+PLUGIN_OMNIFLOW_TEST_NOT_READY
+	EN	Preview playlist is still building. Wait a moment and try again.
+	NL	De proeflijst wordt nog opgebouwd. Wacht even en probeer opnieuw.
+	DE	Vorschau wird noch erstellt. Bitte kurz warten und erneut versuchen.
+	FR	L’aperçu est encore en cours de création. Patientez un instant.
+	ES	La vista previa aún se está generando. Espera un momento.
+	IT	L’anteprima è ancora in creazione. Attendi un attimo e riprova.
+
+PLUGIN_OMNIFLOW_TEST_EMPTY_TRACKS
+	EN	Preview playlist is empty. Nothing to play.
+	NL	De proeflijst is leeg. Niets om af te spelen.
+	DE	Vorschau ist leer. Nichts zum Abspielen.
+	FR	La liste d’aperçu est vide. Rien à lire.
+	ES	La vista previa está vacía. Nada que reproducir.
+	IT	L’anteprima è vuota. Niente da riprodurre.
+
+PLUGIN_OMNIFLOW_TEST_PLAY_FAILED
+	EN	Failed to start playback on the selected player. Check server.log.
+	NL	Afspelen op de gekozen speler is mislukt. Zie server.log.
+	DE	Wiedergabe auf dem gewählten Player fehlgeschlagen. Siehe server.log.
+	FR	Échec du lancement de la lecture sur ce lecteur. Consultez server.log.
+	ES	No se pudo iniciar la reproducción en el reproductor. Revisa server.log.
+	IT	Impossibile avviare la riproduzione sul lettore scelto. Controlla server.log.
+
 PLUGIN_OMNIFLOW_TEST_COL_TRACK
 	EN	Track
 	NL	Nummer
@@ -1727,12 +1759,12 @@ PLUGIN_OMNIFLOW_BACKUP_MODE
 	IT	Modalità ripristino
 
 PLUGIN_OMNIFLOW_BACKUP_MODE_FULL
-	EN	Full restore (profiles + general settings)
-	NL	Volledig herstel (profielen + algemene instellingen)
-	DE	Vollständige Wiederherstellung (Profile + Allgemeine Einstellungen)
-	FR	Restauration complète (profils + paramètres généraux)
-	ES	Restauración completa (perfiles + ajustes generales)
-	IT	Ripristino completo (profili + impostazioni generali)
+	EN	Full restore (profiles + included general settings)
+	NL	Volledig herstel (profielen + meegeleverde algemene instellingen)
+	DE	Vollständige Wiederherstellung (Profile + enthaltene Einstellungen)
+	FR	Restauration complète (profils + paramètres inclus)
+	ES	Restauración completa (perfiles + ajustes incluidos)
+	IT	Ripristino completo (profili + impostazioni incluse)
 
 PLUGIN_OMNIFLOW_BACKUP_MODE_REPLACE
 	EN	Replace profiles only (keep general settings)
@@ -1789,6 +1821,22 @@ PLUGIN_OMNIFLOW_BACKUP_RESTORE_OK
 	FR	Sauvegarde restaurée
 	ES	Copia restaurada
 	IT	Backup ripristinato
+
+PLUGIN_OMNIFLOW_BACKUP_MERGE_ADDED
+	EN	added
+	NL	toegevoegd
+	DE	neu
+	FR	ajoutés
+	ES	añadidos
+	IT	aggiunti
+
+PLUGIN_OMNIFLOW_BACKUP_MERGE_REPLACED
+	EN	updated
+	NL	bijgewerkt
+	DE	aktualisiert
+	FR	mis à jour
+	ES	actualizados
+	IT	aggiornati
 
 PLUGIN_OMNIFLOW_BACKUP_INVALID_JSON
 	EN	Invalid backup JSON or no valid profiles found.

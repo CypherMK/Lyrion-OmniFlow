@@ -358,6 +358,8 @@
     hasGeneral: '[% "PLUGIN_OMNIFLOW_BACKUP_PREVIEW_GENERAL" | string | html %]',
     hasKey: '[% "PLUGIN_OMNIFLOW_BACKUP_PREVIEW_KEY" | string | html %]',
     restoreOk: '[% "PLUGIN_OMNIFLOW_BACKUP_RESTORE_OK" | string | html %]',
+    mergeAdded: '[% "PLUGIN_OMNIFLOW_BACKUP_MERGE_ADDED" | string | html %]',
+    mergeReplaced: '[% "PLUGIN_OMNIFLOW_BACKUP_MERGE_REPLACED" | string | html %]',
     invalidJson: '[% "PLUGIN_OMNIFLOW_BACKUP_INVALID_JSON" | string | html %]',
     error: '[% "PLUGIN_OMNIFLOW_BACKUP_ERROR" | string | html %]'
   };
@@ -585,7 +587,11 @@
             if (data.generalRestored && data.general) {
               syncGeneralInputs(data.general, raw);
             }
-            setBox(importStatus, i18n.restoreOk + ' (' + (data.importedCount || 0) + ' / ' + (data.profileCount || 0) + ' ' + i18n.profiles + ')', 'ok');
+            if (data.mode === 'merge_profiles') {
+              setBox(importStatus, i18n.restoreOk + ' (' + (data.addedCount || 0) + ' ' + i18n.mergeAdded + ', ' + (data.replacedCount || 0) + ' ' + i18n.mergeReplaced + ' / ' + (data.profileCount || 0) + ' ' + i18n.profiles + ')', 'ok');
+            } else {
+              setBox(importStatus, i18n.restoreOk + ' (' + (data.importedCount || 0) + ' / ' + (data.profileCount || 0) + ' ' + i18n.profiles + ')', 'ok');
+            }
             return;
           }
           setBox(importStatus, (data && data.error) ? i18n.invalidJson : i18n.error, 'err');
