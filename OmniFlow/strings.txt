@@ -766,6 +766,46 @@ PLUGIN_OMNIFLOW_TASTE_RANGE_ALL
 	ES	Todo el tiempo
 	IT	Sempre
 
+PLUGIN_OMNIFLOW_TASTE_LEVEL
+	EN	Taste matching level
+	NL	Smaakniveau
+	DE	Geschmacksebene
+	FR	Niveau de goût
+	ES	Nivel de gustos
+	IT	Livello gusti
+
+PLUGIN_OMNIFLOW_TASTE_LEVEL_DESC
+	EN	Choose whether your ListenBrainz/Last.fm profile matches top artists, individual top tracks, or top tracks with fallback to top artists.
+	NL	Kies of je ListenBrainz/Last.fm-profiel kijkt naar topartiesten, losse topnummers, of topnummers met terugval op topartiesten.
+	DE	Wähle, ob dein ListenBrainz/Last.fm-Profil Top-Künstler, einzelne Top-Titel oder Top-Titel mit Rückfall auf Top-Künstler nutzt.
+	FR	Choisissez si votre profil ListenBrainz/Last.fm utilise vos top artistes, vos top titres ou vos top titres avec repli sur vos top artistes.
+	ES	Elige si tu perfil de ListenBrainz/Last.fm usa artistas principales, pistas principales o pistas principales con respaldo en artistas.
+	IT	Scegli se il profilo ListenBrainz/Last.fm usa top artisti, singoli top brani o top brani con fallback sui top artisti.
+
+PLUGIN_OMNIFLOW_TASTE_LEVEL_ARTIST
+	EN	Artists only
+	NL	Alleen artiesten
+	DE	Nur Künstler
+	FR	Artistes uniquement
+	ES	Solo artistas
+	IT	Solo artisti
+
+PLUGIN_OMNIFLOW_TASTE_LEVEL_TRACK
+	EN	Tracks only
+	NL	Alleen liedjes
+	DE	Nur Titel
+	FR	Titres uniquement
+	ES	Solo pistas
+	IT	Solo brani
+
+PLUGIN_OMNIFLOW_TASTE_LEVEL_BOTH
+	EN	Tracks (fallback to artist)
+	NL	Liedjes (terugval op artiest)
+	DE	Titel (Rückfall auf Künstler)
+	FR	Titres (repli artiste)
+	ES	Pistas (respaldo artista)
+	IT	Brani (fallback artista)
+
 PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS
 	EN	Cache duration (hours)
 	NL	Cacheduur (uren)

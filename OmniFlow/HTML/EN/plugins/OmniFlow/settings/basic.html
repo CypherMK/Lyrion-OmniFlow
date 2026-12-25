@@ -249,6 +249,7 @@
     data-has-lfm-key="[% hasLfmKey ? 1 : 0 %]"
     data-taste-source="[% globalTasteSource | html %]"
     data-taste-range="[% globalTasteRange | html %]"
+    data-taste-level="[% globalTasteLevel | html %]"
     data-warn-lb="[% "PLUGIN_OMNIFLOW_TASTE_MISSING_LB" | string | html %]"
     data-warn-lfm="[% "PLUGIN_OMNIFLOW_TASTE_MISSING_LFM" | string | html %]"
     data-warn-lfm-key="[% "PLUGIN_OMNIFLOW_POPULARITY_MISSING_LFM_KEY" | string | html %]"
@@ -474,6 +475,14 @@
       </select>
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_LEVEL" desc="PLUGIN_OMNIFLOW_TASTE_LEVEL_DESC" %]
+      <select class="stdedit" id="pf_tasteLevel">
+        <option value="artist">[% "PLUGIN_OMNIFLOW_TASTE_LEVEL_ARTIST" | string %]</option>
+        <option value="track">[% "PLUGIN_OMNIFLOW_TASTE_LEVEL_TRACK" | string %]</option>
+        <option value="both">[% "PLUGIN_OMNIFLOW_TASTE_LEVEL_BOTH" | string %]</option>
+      </select>
+    [% END %]
+
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_POPULARITY" | string %]</h2>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_POPULARITY_MODE" desc="PLUGIN_OMNIFLOW_POPULARITY_MODE_DESC" %]
@@ -614,6 +623,7 @@
       hasLfmKey: i18nEl && i18nEl.getAttribute('data-has-lfm-key') === '1',
       defaultTasteSource: (i18nEl && i18nEl.getAttribute('data-taste-source')) || 'off',
       defaultTasteRange: (i18nEl && i18nEl.getAttribute('data-taste-range')) || 'year',
+      defaultTasteLevel: (i18nEl && i18nEl.getAttribute('data-taste-level')) || 'artist',
       warnLb: (i18nEl && i18nEl.getAttribute('data-warn-lb')) || 'ListenBrainz username is empty.',
       warnLfm: (i18nEl && i18nEl.getAttribute('data-warn-lfm')) || 'Last.fm username or API key is empty.',
       warnLfmKey: (i18nEl && i18nEl.getAttribute('data-warn-lfm-key')) || 'Last.fm API key is empty.',
@@ -681,6 +691,7 @@
       tasteSource: 'off',
       tasteWeight: 25,
       tasteRange: 'year',
+      tasteLevel: 'artist',
       popularityMode: 'off',
       popularityStrictness: 'normal',
       popularitySource: 'auto',
@@ -777,6 +788,7 @@
       'fallbackBehavior',
       'tasteSource',
       'tasteRange',
+      'tasteLevel',
       'popularityMode',
       'popularityStrictness',
       'popularitySource',
@@ -913,7 +925,7 @@
       setRowDisabled(['pf_unratedRatioCount', 'pf_unratedRatioInterval'], !unratedEl || unratedEl.value !== 'ratio');
 
       var tasteEl = document.getElementById('pf_tasteSource');
-      setRowDisabled(['pf_tasteWeight', 'pf_tasteRange'], !tasteEl || tasteEl.value === 'off');
+      setRowDisabled(['pf_tasteWeight', 'pf_tasteRange', 'pf_tasteLevel'], !tasteEl || tasteEl.value === 'off');
 
       var popEl = document.getElementById('pf_popularityMode');
       setRowDisabled(['pf_popularityStrictness', 'pf_popularitySource'], !popEl || popEl.value === 'off');
@@ -1064,6 +1076,7 @@
         next.id = uniqueId('profile_' + num, map);
         next.tasteSource = i18n.defaultTasteSource || 'off';
         next.tasteRange = i18n.defaultTasteRange || 'year';
+        next.tasteLevel = i18n.defaultTasteLevel || 'artist';
         profiles.push(next);
         activeId = next.id;
         syncHidden();

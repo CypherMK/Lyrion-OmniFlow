@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.7';
+our $VERSION = '1.2.8';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -118,13 +118,14 @@ sub initPlugin {
         popularityCacheDays  => 30,
         yearCacheDays        => 90,
         tasteRange           => 'year',
+        tasteLevel           => 'artist',
         listenbrainzUsername => '',
         lastfmUsername       => '',
         lastfmApiKey         => '',
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]',
     });
 
     if (main::WEBUI) {
@@ -370,6 +371,7 @@ sub _buildLegacyProfile {
         tasteSource          => $prefs->get('tasteSource') || 'off',
         tasteWeight          => $prefs->get('tasteWeight') || 0,
         tasteRange           => $prefs->get('tasteRange') || 'year',
+        tasteLevel           => $prefs->get('tasteLevel') || 'artist',
         popularityMode       => 'off',
         popularityStrictness => 'normal',
         popularitySource     => 'auto',
@@ -446,9 +448,10 @@ sub _sanitizeProfile {
     for my $boolKey (qw(dedupeSongVersions excludeCompilations mixGenre)) {
         $merged{$boolKey} = $merged{$boolKey} ? 1 : 0;
     }
-    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords fallbackBehavior tasteSource tasteRange popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode)) {
+    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords fallbackBehavior tasteSource tasteRange tasteLevel popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode)) {
         $merged{$strKey} = defined $merged{$strKey} ? "$merged{$strKey}" : ($base->{$strKey} || '');
     }
+    $merged{tasteLevel} = 'artist' unless $merged{tasteLevel} =~ /^(?:artist|track|both)$/;
     $merged{popularityMode} = 'off' unless $merged{popularityMode} =~ /^(?:off|prefer|only)$/;
     $merged{popularityStrictness} = 'normal' unless $merged{popularityStrictness} =~ /^(?:relaxed|normal|strict)$/;
     $merged{popularitySource} = 'auto' unless $merged{popularitySource} =~ /^(?:auto|deezer|lastfm|listenbrainz|both)$/;
@@ -2009,7 +2012,7 @@ sub _evaluateCandidateTracks {
                 my $acoustic = 100 - int(($i / $total) * 60);
                 my $base = $acoustic;
                 if ($tasteSource ne 'off' && $tasteWeight > 0) {
-                    my $taste = _getArtistTasteScore($t->artistName || '', $profile);
+                    my $taste = _getTasteScore($t, $profile);
                     $attemptTasteChecked++;
                     $attemptTasteHits++ if $taste > 0;
                     $base = ((1 - $w) * $acoustic) + ($w * $taste);
@@ -2271,7 +2274,8 @@ sub _refreshTasteCacheForAllProfiles {
         next if $src eq 'off';
         $foundAny = 1;
         my $range = $p->{tasteRange} || 'year';
-        my $pairKey = "${src}|${range}";
+        my $level = $p->{tasteLevel} || 'artist';
+        my $pairKey = "${src}|${range}|${level}";
         next if $seen{$pairKey};
         $seen{$pairKey} = 1;
         _refreshTasteCacheIfNeeded($p);
@@ -2306,27 +2310,48 @@ sub _cacheSet {
     return $cache->set($safeKey, $val, $ttl);
 }
 
+sub _normalizeTasteLevel {
+    my ($profile) = @_;
+    my $level = $profile ? ($profile->{tasteLevel} || 'artist') : ($prefs->get('tasteLevel') || 'artist');
+    return ($level eq 'track' || $level eq 'both') ? $level : 'artist';
+}
+
 sub _getTasteCacheCount {
     my ($profile) = @_;
     my $source = $profile ? ($profile->{tasteSource} || 'off') : ($prefs->get('tasteSource') || 'off');
     return 0 if $source eq 'off';
     my $range = $profile ? ($profile->{tasteRange} || 'year') : ($prefs->get('tasteRange') || 'year');
+    my $level = _normalizeTasteLevel($profile);
+    my $needArtists = ($level eq 'artist' || $level eq 'both') ? 1 : 0;
+    my $needTracks  = ($level eq 'track'  || $level eq 'both') ? 1 : 0;
     my $count = 0;
 
     if ($source eq 'listenbrainz' || $source eq 'both') {
         my $lbUser = $prefs->get('listenbrainzUsername') || '';
         $lbUser =~ s/^\s+|\s+$//g;
         if (length $lbUser) {
-            my $map = _cacheGet("lb_artists_${lbUser}_${range}_500");
-            $count += scalar(keys %$map) if ref $map eq 'HASH';
+            if ($needArtists) {
+                my $map = _cacheGet("lb_artists_${lbUser}_${range}_500");
+                $count += scalar(keys %$map) if ref $map eq 'HASH';
+            }
+            if ($needTracks) {
+                my $tmap = _cacheGet("lb_tracks_${lbUser}_${range}_1000");
+                $count += scalar(keys %$tmap) if ref $tmap eq 'HASH';
+            }
         }
     }
     if ($source eq 'lastfm' || $source eq 'both') {
         my $lfmUser = $prefs->get('lastfmUsername') || '';
         $lfmUser =~ s/^\s+|\s+$//g;
         if (length $lfmUser) {
-            my $map = _cacheGet("lfm_artists_${lfmUser}_${range}_250");
-            $count += scalar(keys %$map) if ref $map eq 'HASH';
+            if ($needArtists) {
+                my $map = _cacheGet("lfm_artists_${lfmUser}_${range}_250");
+                $count += scalar(keys %$map) if ref $map eq 'HASH';
+            }
+            if ($needTracks) {
+                my $tmap = _cacheGet("lfm_tracks_${lfmUser}_${range}_500");
+                $count += scalar(keys %$tmap) if ref $tmap eq 'HASH';
+            }
         }
     }
     return $count;
@@ -2341,57 +2366,110 @@ sub _refreshTasteCacheIfNeeded {
     $ttlHours = 1 if $ttlHours < 1;
     my $ttlSec = int($ttlHours * 3600);
     my $range  = $profile ? ($profile->{tasteRange} || 'year') : ($prefs->get('tasteRange') || 'year');
+    my $level  = _normalizeTasteLevel($profile);
+    my $needArtists = ($level eq 'artist' || $level eq 'both') ? 1 : 0;
+    my $needTracks  = ($level eq 'track'  || $level eq 'both') ? 1 : 0;
     my $now    = time();
 
     if ($source eq 'listenbrainz' || $source eq 'both') {
         my $lbUser = $prefs->get('listenbrainzUsername') || '';
         $lbUser =~ s/^\s+|\s+$//g;
         if (length $lbUser) {
-            my $ck = "lb_artists_${lbUser}_${range}_500";
-            my $inFlight = $tasteFetchInFlight{$ck} || 0;
-            if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
-                $tasteFetchInFlight{$ck} = $now;
-                my $lbRange = $range eq 'month' ? 'this_month' : ($range eq 'all_time' ? 'all_time' : 'this_year');
-                my $url = sprintf(
-                    'https://api.listenbrainz.org/1/stats/user/%s/artists?range=%s&count=500',
-                    uri_escape_utf8($lbUser),
-                    uri_escape_utf8($lbRange)
-                );
-                my $http = Slim::Networking::SimpleAsyncHTTP->new(
-                    sub {
-                        my $res = shift;
-                        _runGuarded(undef, 'ListenBrainz taste cache response', sub {
-                            delete $tasteFetchInFlight{$ck};
-                            my $data = eval { from_json($res->content) };
-                            return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{artists} eq 'ARRAY';
-                            my %scores;
-                            my $maxCount = 1;
-                            for my $a (@{$data->{payload}->{artists}}) {
-                                my $c = $a->{listen_count} || 0;
-                                $maxCount = $c if $c > $maxCount;
-                            }
-                            for my $a (@{$data->{payload}->{artists}}) {
-                                next unless $a->{artist_name};
-                                my $norm = int((($a->{listen_count} || 0) / $maxCount) * 100);
-                                $norm = 1 if $norm < 1 && ($a->{listen_count} || 0) > 0;
-                                next unless $norm > 0;
-                                my $keyName = _normalizeArtistKey($a->{artist_name});
-                                $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
-                            }
-                            _cacheSet($ck, \%scores, $ttlSec);
-                            $log->info(sprintf('Cached %d ListenBrainz artists for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
-                        });
-                    },
-                    sub {
-                        my ($httpErr, $error) = @_;
-                        _runGuarded(undef, 'ListenBrainz taste cache error', sub {
-                            delete $tasteFetchInFlight{$ck};
-                            $log->warn('ListenBrainz cache refresh failed: ' . _redactSecrets($error));
-                        });
-                    },
-                    { timeout => 8 }
-                );
-                $http->get($url);
+            my $lbRange = $range eq 'month' ? 'this_month' : ($range eq 'all_time' ? 'all_time' : 'this_year');
+            if ($needArtists) {
+                my $ck = "lb_artists_${lbUser}_${range}_500";
+                my $inFlight = $tasteFetchInFlight{$ck} || 0;
+                if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
+                    $tasteFetchInFlight{$ck} = $now;
+                    my $url = sprintf(
+                        'https://api.listenbrainz.org/1/stats/user/%s/artists?range=%s&count=500',
+                        uri_escape_utf8($lbUser),
+                        uri_escape_utf8($lbRange)
+                    );
+                    my $http = Slim::Networking::SimpleAsyncHTTP->new(
+                        sub {
+                            my $res = shift;
+                            _runGuarded(undef, 'ListenBrainz taste cache response', sub {
+                                delete $tasteFetchInFlight{$ck};
+                                my $data = eval { from_json($res->content) };
+                                return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{artists} eq 'ARRAY';
+                                my %scores;
+                                my $maxCount = 1;
+                                for my $a (@{$data->{payload}->{artists}}) {
+                                    my $c = $a->{listen_count} || 0;
+                                    $maxCount = $c if $c > $maxCount;
+                                }
+                                for my $a (@{$data->{payload}->{artists}}) {
+                                    next unless $a->{artist_name};
+                                    my $norm = int((($a->{listen_count} || 0) / $maxCount) * 100);
+                                    $norm = 1 if $norm < 1 && ($a->{listen_count} || 0) > 0;
+                                    next unless $norm > 0;
+                                    my $keyName = _normalizeArtistKey($a->{artist_name});
+                                    $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
+                                }
+                                _cacheSet($ck, \%scores, $ttlSec);
+                                $log->info(sprintf('Cached %d ListenBrainz artists for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
+                            });
+                        },
+                        sub {
+                            my ($httpErr, $error) = @_;
+                            _runGuarded(undef, 'ListenBrainz taste cache error', sub {
+                                delete $tasteFetchInFlight{$ck};
+                                $log->warn('ListenBrainz cache refresh failed: ' . _redactSecrets($error));
+                            });
+                        },
+                        { timeout => 8 }
+                    );
+                    $http->get($url);
+                }
+            }
+
+            if ($needTracks) {
+                my $tck = "lb_tracks_${lbUser}_${range}_1000";
+                my $tInFlight = $tasteFetchInFlight{$tck} || 0;
+                if (!defined _cacheGet($tck) && ($now - $tInFlight) > 60) {
+                    $tasteFetchInFlight{$tck} = $now;
+                    my $url = sprintf(
+                        'https://api.listenbrainz.org/1/stats/user/%s/recordings?range=%s&count=1000',
+                        uri_escape_utf8($lbUser),
+                        uri_escape_utf8($lbRange)
+                    );
+                    my $http = Slim::Networking::SimpleAsyncHTTP->new(
+                        sub {
+                            my $res = shift;
+                            _runGuarded(undef, 'ListenBrainz top-tracks cache response', sub {
+                                delete $tasteFetchInFlight{$tck};
+                                my $data = eval { from_json($res->content) };
+                                return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{recordings} eq 'ARRAY';
+                                my %scores;
+                                my $maxCount = 1;
+                                for my $r (@{$data->{payload}->{recordings}}) {
+                                    my $c = $r->{listen_count} || 0;
+                                    $maxCount = $c if $c > $maxCount;
+                                }
+                                for my $r (@{$data->{payload}->{recordings}}) {
+                                    next unless $r->{artist_name} && $r->{track_name};
+                                    my $norm = int((($r->{listen_count} || 0) / $maxCount) * 100);
+                                    $norm = 1 if $norm < 1 && ($r->{listen_count} || 0) > 0;
+                                    next unless $norm > 0;
+                                    my $sk = _buildSongVersionKey($r->{artist_name}, $r->{track_name});
+                                    $scores{$sk} = $norm if length $sk && (!defined $scores{$sk} || $norm > $scores{$sk});
+                                }
+                                _cacheSet($tck, \%scores, $ttlSec);
+                                $log->info(sprintf('Cached %d ListenBrainz top tracks for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
+                            });
+                        },
+                        sub {
+                            my ($httpErr, $error) = @_;
+                            _runGuarded(undef, 'ListenBrainz top-tracks cache error', sub {
+                                delete $tasteFetchInFlight{$tck};
+                                $log->warn('ListenBrainz top-tracks cache refresh failed: ' . _redactSecrets($error));
+                            });
+                        },
+                        { timeout => 8 }
+                    );
+                    $http->get($url);
+                }
             }
         }
     }
@@ -2402,53 +2480,107 @@ sub _refreshTasteCacheIfNeeded {
         $lfmUser =~ s/^\s+|\s+$//g;
         $lfmKey  =~ s/^\s+|\s+$//g;
         if (length $lfmUser && length $lfmKey) {
-            my $ck = "lfm_artists_${lfmUser}_${range}_250";
-            my $inFlight = $tasteFetchInFlight{$ck} || 0;
-            if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
-                $tasteFetchInFlight{$ck} = $now;
-                my $period = $range eq 'month' ? '1month' : ($range eq 'all_time' ? 'overall' : '12month');
-                my $url = 'https://ws.audioscrobbler.com/2.0/';
-                my $formBody = sprintf(
-                    'method=user.gettopartists&user=%s&api_key=%s&period=%s&limit=250&format=json',
-                    uri_escape_utf8($lfmUser),
-                    uri_escape_utf8($lfmKey),
-                    uri_escape_utf8($period)
-                );
-                my $http = Slim::Networking::SimpleAsyncHTTP->new(
-                    sub {
-                        my $res = shift;
-                        _runGuarded(undef, 'Last.fm taste cache response', sub {
-                            delete $tasteFetchInFlight{$ck};
-                            my $data = eval { from_json($res->content) };
-                            return unless $data && ref $data->{topartists} eq 'HASH' && ref $data->{topartists}->{artist} eq 'ARRAY';
-                            my %scores;
-                            my $maxCount = 1;
-                            for my $a (@{$data->{topartists}->{artist}}) {
-                                my $c = $a->{playcount} || 0;
-                                $maxCount = $c if $c > $maxCount;
-                            }
-                            for my $a (@{$data->{topartists}->{artist}}) {
-                                next unless $a->{name};
-                                my $norm = int((($a->{playcount} || 0) / $maxCount) * 100);
-                                $norm = 1 if $norm < 1 && ($a->{playcount} || 0) > 0;
-                                next unless $norm > 0;
-                                my $keyName = _normalizeArtistKey($a->{name});
-                                $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
-                            }
-                            _cacheSet($ck, \%scores, $ttlSec);
-                            $log->info(sprintf('Cached %d Last.fm artists for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
-                        });
-                    },
-                    sub {
-                        my ($httpErr, $error) = @_;
-                        _runGuarded(undef, 'Last.fm taste cache error', sub {
-                            delete $tasteFetchInFlight{$ck};
-                            $log->warn('Last.fm cache refresh failed: ' . _redactSecrets($error));
-                        });
-                    },
-                    { timeout => 8 }
-                );
-                $http->post($url, 'Content-Type' => 'application/x-www-form-urlencoded', $formBody);
+            my $period = $range eq 'month' ? '1month' : ($range eq 'all_time' ? 'overall' : '12month');
+            my $url = 'https://ws.audioscrobbler.com/2.0/';
+
+            if ($needArtists) {
+                my $ck = "lfm_artists_${lfmUser}_${range}_250";
+                my $inFlight = $tasteFetchInFlight{$ck} || 0;
+                if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
+                    $tasteFetchInFlight{$ck} = $now;
+                    my $formBody = sprintf(
+                        'method=user.gettopartists&user=%s&api_key=%s&period=%s&limit=250&format=json',
+                        uri_escape_utf8($lfmUser),
+                        uri_escape_utf8($lfmKey),
+                        uri_escape_utf8($period)
+                    );
+                    my $http = Slim::Networking::SimpleAsyncHTTP->new(
+                        sub {
+                            my $res = shift;
+                            _runGuarded(undef, 'Last.fm taste cache response', sub {
+                                delete $tasteFetchInFlight{$ck};
+                                my $data = eval { from_json($res->content) };
+                                return unless $data && ref $data->{topartists} eq 'HASH' && ref $data->{topartists}->{artist} eq 'ARRAY';
+                                my %scores;
+                                my $maxCount = 1;
+                                for my $a (@{$data->{topartists}->{artist}}) {
+                                    my $c = $a->{playcount} || 0;
+                                    $maxCount = $c if $c > $maxCount;
+                                }
+                                for my $a (@{$data->{topartists}->{artist}}) {
+                                    next unless $a->{name};
+                                    my $norm = int((($a->{playcount} || 0) / $maxCount) * 100);
+                                    $norm = 1 if $norm < 1 && ($a->{playcount} || 0) > 0;
+                                    next unless $norm > 0;
+                                    my $keyName = _normalizeArtistKey($a->{name});
+                                    $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
+                                }
+                                _cacheSet($ck, \%scores, $ttlSec);
+                                $log->info(sprintf('Cached %d Last.fm artists for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
+                            });
+                        },
+                        sub {
+                            my ($httpErr, $error) = @_;
+                            _runGuarded(undef, 'Last.fm taste cache error', sub {
+                                delete $tasteFetchInFlight{$ck};
+                                $log->warn('Last.fm cache refresh failed: ' . _redactSecrets($error));
+                            });
+                        },
+                        { timeout => 8 }
+                    );
+                    $http->post($url, 'Content-Type' => 'application/x-www-form-urlencoded', $formBody);
+                }
+            }
+
+            if ($needTracks) {
+                my $tck = "lfm_tracks_${lfmUser}_${range}_500";
+                my $tInFlight = $tasteFetchInFlight{$tck} || 0;
+                if (!defined _cacheGet($tck) && ($now - $tInFlight) > 60) {
+                    $tasteFetchInFlight{$tck} = $now;
+                    my $formBody = sprintf(
+                        'method=user.gettoptracks&user=%s&api_key=%s&period=%s&limit=500&format=json',
+                        uri_escape_utf8($lfmUser),
+                        uri_escape_utf8($lfmKey),
+                        uri_escape_utf8($period)
+                    );
+                    my $http = Slim::Networking::SimpleAsyncHTTP->new(
+                        sub {
+                            my $res = shift;
+                            _runGuarded(undef, 'Last.fm top-tracks cache response', sub {
+                                delete $tasteFetchInFlight{$tck};
+                                my $data = eval { from_json($res->content) };
+                                return unless $data && ref $data->{toptracks} eq 'HASH' && ref $data->{toptracks}->{track} eq 'ARRAY';
+                                my %scores;
+                                my $maxCount = 1;
+                                for my $t (@{$data->{toptracks}->{track}}) {
+                                    my $c = $t->{playcount} || 0;
+                                    $maxCount = $c if $c > $maxCount;
+                                }
+                                for my $t (@{$data->{toptracks}->{track}}) {
+                                    my $artistName = (ref $t->{artist} eq 'HASH') ? ($t->{artist}{name} || '') : '';
+                                    my $trackName  = defined $t->{name} ? $t->{name} : '';
+                                    next unless length $artistName && length $trackName;
+                                    my $norm = int((($t->{playcount} || 0) / $maxCount) * 100);
+                                    $norm = 1 if $norm < 1 && ($t->{playcount} || 0) > 0;
+                                    next unless $norm > 0;
+                                    my $sk = _buildSongVersionKey($artistName, $trackName);
+                                    $scores{$sk} = $norm if length $sk && (!defined $scores{$sk} || $norm > $scores{$sk});
+                                }
+                                _cacheSet($tck, \%scores, $ttlSec);
+                                $log->info(sprintf('Cached %d Last.fm top tracks for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
+                            });
+                        },
+                        sub {
+                            my ($httpErr, $error) = @_;
+                            _runGuarded(undef, 'Last.fm top-tracks cache error', sub {
+                                delete $tasteFetchInFlight{$tck};
+                                $log->warn('Last.fm top-tracks cache refresh failed: ' . _redactSecrets($error));
+                            });
+                        },
+                        { timeout => 8 }
+                    );
+                    $http->post($url, 'Content-Type' => 'application/x-www-form-urlencoded', $formBody);
+                }
             }
         }
     }
@@ -2493,6 +2625,66 @@ sub _getArtistTasteScore {
     return $lfmScore if $source eq 'lastfm';
     return int(($lbScore + $lfmScore) / 2) if $lbScore > 0 && $lfmScore > 0;
     return $lbScore > $lfmScore ? $lbScore : $lfmScore;
+}
+
+sub _getTrackTasteScore {
+    my ($artistName, $title, $profile) = @_;
+    return 0 unless defined $artistName && length $artistName && defined $title && length $title;
+    my $source = $profile ? ($profile->{tasteSource} || 'off') : ($prefs->get('tasteSource') || 'off');
+    return 0 if $source eq 'off';
+
+    my $range = $profile ? ($profile->{tasteRange} || 'year') : ($prefs->get('tasteRange') || 'year');
+    my $songKey = _buildSongVersionKey($artistName, $title);
+    return 0 unless length $songKey;
+    my $lbScore = 0;
+    my $lfmScore = 0;
+
+    if ($source eq 'listenbrainz' || $source eq 'both') {
+        my $lbUser = $prefs->get('listenbrainzUsername') || '';
+        $lbUser =~ s/^\s+|\s+$//g;
+        if (length $lbUser) {
+            my $map = _cacheGet("lb_tracks_${lbUser}_${range}_1000");
+            if (ref $map eq 'HASH') {
+                $lbScore = $map->{$songKey} || 0;
+            }
+        }
+    }
+
+    if ($source eq 'lastfm' || $source eq 'both') {
+        my $lfmUser = $prefs->get('lastfmUsername') || '';
+        $lfmUser =~ s/^\s+|\s+$//g;
+        if (length $lfmUser) {
+            my $map = _cacheGet("lfm_tracks_${lfmUser}_${range}_500");
+            if (ref $map eq 'HASH') {
+                $lfmScore = $map->{$songKey} || 0;
+            }
+        }
+    }
+
+    return $lbScore if $source eq 'listenbrainz';
+    return $lfmScore if $source eq 'lastfm';
+    return int(($lbScore + $lfmScore) / 2) if $lbScore > 0 && $lfmScore > 0;
+    return $lbScore > $lfmScore ? $lbScore : $lfmScore;
+}
+
+sub _getTasteScore {
+    my ($track, $profile) = @_;
+    return 0 unless $track;
+    my $source = $profile ? ($profile->{tasteSource} || 'off') : ($prefs->get('tasteSource') || 'off');
+    return 0 if $source eq 'off';
+
+    my $artist = $track->can('artistName') ? ($track->artistName || '') : '';
+    my $title  = $track->can('title')      ? ($track->title || '')      : '';
+    my $level  = _normalizeTasteLevel($profile);
+
+    if ($level eq 'track') {
+        return _getTrackTasteScore($artist, $title, $profile);
+    }
+    if ($level eq 'both') {
+        my $trackScore = _getTrackTasteScore($artist, $title, $profile);
+        return $trackScore if $trackScore > 0;
+    }
+    return _getArtistTasteScore($artist, $profile);
 }
 
 # --- Global Hits / Popularity Filter (Last.fm artist.getTopTracks + ListenBrainz sitewide) ---
@@ -3170,7 +3362,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.7 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.2.8 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -3684,7 +3876,7 @@ sub _finalizeSelectionImpl {
         for my $entry (@{$state->{fallbackUnrated}}) {
             my $track = $entry->{track};
             my $acoustic = defined $entry->{acoustic} ? $entry->{acoustic} : 50;
-            my $taste = $tasteSource ne 'off' ? _getArtistTasteScore($track->artistName || '', $profile) : 0;
+            my $taste = $tasteSource ne 'off' ? _getTasteScore($track, $profile) : 0;
             # Apply hybrid weighting once on pure acoustic rank so taste is not double-counted
             my $base = $tasteSource ne 'off'
                 ? (((1 - $wBoost) * $acoustic) + ($wBoost * $taste))
@@ -3839,7 +4031,7 @@ sub _finalizeSelectionImpl {
                 return unless @$listRef > 1;
                 @$listRef = map { $_->[1] }
                     sort { $b->[0] <=> $a->[0] }
-                    map { [ _getArtistTasteScore($_->artistName || '', $profile), $_ ] }
+                    map { [ _getTasteScore($_, $profile), $_ ] }
                     @$listRef;
             };
             $sortByTaste->(\@lvRated);
@@ -3887,8 +4079,9 @@ sub _finalizeSelectionImpl {
 
     my $finalTasteSrc = $profile->{tasteSource} || 'off';
     $log->info(sprintf(
-        'Taste summary: source=%s, range=%s, cached=%d, hits=%d/%d, elapsed=%dms',
+        'Taste summary: source=%s, level=%s, range=%s, cached=%d, hits=%d/%d, elapsed=%dms',
         $finalTasteSrc,
+        _normalizeTasteLevel($profile),
         ($profile->{tasteRange} || 'year'),
         ($state->{tasteCached} || 0),
         ($state->{tasteHits} || 0),

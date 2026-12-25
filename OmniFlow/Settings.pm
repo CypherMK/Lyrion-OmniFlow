@@ -69,6 +69,7 @@ sub handler {
     $params->{hasLfmKey}         = length($lfmKey) ? 1 : 0;
     $params->{globalTasteSource} = $prefs->get('tasteSource') || 'off';
     $params->{globalTasteRange}  = $prefs->get('tasteRange') || 'year';
+    $params->{globalTasteLevel}  = $prefs->get('tasteLevel') || 'artist';
 
     # Ensure profilesJson always holds a valid JSON array before rendering basic.html
     my $existing = $prefs->get('profilesJson');

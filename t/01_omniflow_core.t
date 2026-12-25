@@ -1365,7 +1365,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -1603,6 +1603,105 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             );
         }
     }
+}
+
+# Track-level taste scoring (ListenBrainz recordings + Last.fm user.getTopTracks + artist fallback)
+{
+    my $ttCache = Slim::Utils::Cache->new('omniflow');
+    local $main::PREFS{listenbrainzUsername} = 'tt_lb_user';
+    local $main::PREFS{lastfmUsername}       = 'tt_lfm_user';
+    local $main::PREFS{lastfmApiKey}         = 'tt_secret_key_xyz';
+    local $main::PREFS{tasteCacheHours}      = 24;
+
+    # 1. artist-only mode must NOT call /recordings or user.gettoptracks
+    my @ttGets;
+    my @ttPosts;
+    {
+        no warnings 'redefine';
+        local *MockDzRes::content = sub { return $_[0]->{_content}; };
+        local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+            my ($class, $okCb, $errCb) = @_;
+            return bless { ok => $okCb, err => $errCb }, $class;
+        };
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            my ($self, $url) = @_;
+            push @ttGets, { url => $url, ok => $self->{ok} };
+            return 1;
+        };
+        local *Slim::Networking::SimpleAsyncHTTP::post = sub {
+            my ($self, $url, @rest) = @_;
+            my $body = $rest[-1] || '';
+            push @ttPosts, { url => $url, body => $body, ok => $self->{ok} };
+            return 1;
+        };
+        local *Plugins::OmniFlow::Plugin::from_json = sub {
+            my ($raw) = @_;
+            return JSON::PP::decode_json($raw) if eval { require JSON::PP; 1 };
+            if (defined $raw && $raw =~ /"recordings"/) {
+                return {
+                    payload => {
+                        recordings => [
+                            { artist_name => 'The Rolling Stones', track_name => 'Gimme Shelter', listen_count => 50 },
+                            { artist_name => 'Rolling Stones',     track_name => 'Gimme Shelter (2009 Remaster)', listen_count => 100 },
+                            { artist_name => 'One Hit Band',       track_name => 'Golden Tune', listen_count => 25 },
+                        ],
+                    },
+                };
+            }
+            if (defined $raw && $raw =~ /"toptracks"/) {
+                return {
+                    toptracks => {
+                        track => [
+                            { name => 'Gimme Shelter', playcount => '80', artist => { name => 'The Rolling Stones' } },
+                            { name => 'Deep Gem',      playcount => '40', artist => { name => 'Cult Act' } },
+                        ],
+                    },
+                };
+            }
+            return { payload => { artists => [] }, topartists => {} };
+        };
+
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'both', tasteRange => 'all_time', tasteLevel => 'artist' });
+        ok(!grep({ $_->{url} =~ /\/recordings\b/ } @ttGets), 'artist-only mode does not call ListenBrainz /recordings');
+        ok(!grep({ $_->{body} =~ /user\.gettoptracks/ } @ttPosts), 'artist-only mode does not call Last.fm user.gettoptracks');
+
+        @ttGets = ();
+        @ttPosts = ();
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'both', tasteRange => 'all_time', tasteLevel => 'track' });
+        my ($lbTrackReq) = grep { $_->{url} =~ m{/1/stats/user/tt_lb_user/recordings\?range=all_time&count=1000} } @ttGets;
+        ok(defined $lbTrackReq, 'track mode requests ListenBrainz /recordings with count=1000');
+        my ($lfmTrackReq) = grep { $_->{body} =~ /method=user\.gettoptracks/ && $_->{body} =~ /limit=500/ } @ttPosts;
+        ok(defined $lfmTrackReq, 'track mode POSTs Last.fm user.gettoptracks with limit=500');
+        ok(defined $lfmTrackReq && $lfmTrackReq->{url} !~ /tt_secret_key_xyz/, 'Last.fm top-tracks keeps api_key out of URL');
+        ok(defined $lfmTrackReq && $lfmTrackReq->{body} =~ /api_key=tt_secret_key_xyz/, 'Last.fm top-tracks sends api_key in POST body');
+
+        $lbTrackReq->{ok}->(bless { _content => '{"payload":{"recordings":[{"artist_name":"The Rolling Stones","track_name":"Gimme Shelter","listen_count":50},{"artist_name":"Rolling Stones","track_name":"Gimme Shelter (2009 Remaster)","listen_count":100},{"artist_name":"One Hit Band","track_name":"Golden Tune","listen_count":25}]}}' }, 'MockDzRes') if $lbTrackReq;
+        $lfmTrackReq->{ok}->(bless { _content => '{"toptracks":{"track":[{"name":"Gimme Shelter","playcount":"80","artist":{"name":"The Rolling Stones"}},{"name":"Deep Gem","playcount":"40","artist":{"name":"Cult Act"}}]}}' }, 'MockDzRes') if $lfmTrackReq;
+
+        my $lbMap = $ttCache->get('lb_tracks_tt_lb_user_all_time_1000');
+        is($lbMap->{'rolling stones::gimme shelter'}, 100, 'ListenBrainz top-tracks keeps higher score across remaster duplicate');
+        is($lbMap->{'one hit band::golden tune'}, 25, 'ListenBrainz top-tracks normalizes track scores 0-100');
+
+        my $lfmMap = $ttCache->get('lfm_tracks_tt_lfm_user_all_time_500');
+        is($lfmMap->{'rolling stones::gimme shelter'}, 100, 'Last.fm top-tracks caches normalized track score');
+        is($lfmMap->{'cult act::deep gem'}, 50, 'Last.fm top-tracks caches secondary track score');
+    }
+
+    # 2. _getTasteScore behavior for artist / track / both (incl. fallback to artist)
+    $ttCache->set('lb_artists_tt_lb_user_all_time_500', { 'rolling stones' => 60, 'favorite act' => 90 });
+    $ttCache->set('lfm_artists_tt_lfm_user_all_time_250', { 'favorite act' => 70 });
+
+    my $hitSong   = MockTrack->new(id => 9301, url => 'file:///music/TT/hit.flac',   title => 'Gimme Shelter', artist => 'The Rolling Stones', album => 'Let It Bleed');
+    my $missSong  = MockTrack->new(id => 9302, url => 'file:///music/TT/miss.flac',  title => 'Unknown Track', artist => 'Favorite Act',       album => 'Album');
+    my $oneHit    = MockTrack->new(id => 9303, url => 'file:///music/TT/one.flac',   title => 'Golden Tune',   artist => 'One Hit Band',       album => 'Single');
+
+    is(Plugins::OmniFlow::Plugin::_getTasteScore($hitSong,  { tasteSource => 'both', tasteRange => 'all_time', tasteLevel => 'artist' }), 60, 'artist level returns artist score');
+    is(Plugins::OmniFlow::Plugin::_getTasteScore($hitSong,  { tasteSource => 'both', tasteRange => 'all_time', tasteLevel => 'track' }), 100, 'track level averages LB and Last.fm track scores');
+    is(Plugins::OmniFlow::Plugin::_getTasteScore($missSong, { tasteSource => 'both', tasteRange => 'all_time', tasteLevel => 'track' }),   0, 'track level returns 0 when track not in top tracks');
+    is(Plugins::OmniFlow::Plugin::_getTasteScore($missSong, { tasteSource => 'both', tasteRange => 'all_time', tasteLevel => 'both' }),   80, 'both level falls back to averaged artist score when track misses');
+    is(Plugins::OmniFlow::Plugin::_getTasteScore($oneHit,   { tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'both' }), 25, 'both level uses track score when track hits even if artist missing');
+    is(Plugins::OmniFlow::Plugin::_sanitizeProfile({ id => 'p', tasteLevel => 'invalid_val' })->{tasteLevel}, 'artist', '_sanitizeProfile clamps invalid tasteLevel to artist');
+    is(Plugins::OmniFlow::Plugin::_getTasteCacheCount({ tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'both' }), 4, '_getTasteCacheCount sums cached artists and tracks in both mode');
 }
 
 print "1..$tests\n";
