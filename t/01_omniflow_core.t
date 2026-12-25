@@ -660,6 +660,8 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         local *Plugins::OmniFlow::Plugin::from_json = sub {
             my ($raw) = @_;
             return JSON::PP::decode_json($raw) if eval { require JSON::PP; 1 };
+            return { error => { code => 4, message => 'rate limit exceeded' } }
+                if defined $raw && $raw =~ /"code"\s*:\s*4/;
             return { data => [{ title => 'Hit One', rank => 720000, artist => { name => 'Act Dz' } }] }
                 if defined $raw && $raw =~ /"Hit One"/;
             return { data => [] };
@@ -697,6 +699,30 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         $dzNow += 11;
         Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
         is($dzCount, 4, 'Deezer HTTP 429 queue dispatches 4th item after backoff expires');
+
+        # N9c: Deezer HTTP 503 response (3rd callback arg, digitless error text) triggers 10s backoff
+        my $dzQ5 = MockTrack->new(id => 909, url => 'file:///music/Hit/DzQ5.flac', title => 'Hit Five', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ5);
+        $dzErrCb->(bless({ _code => undef }, 'MockDzHttpErr'), 'Temporary upstream error', bless({ _code => 503 }, 'MockDzHttpErr'));
+        ok($dzLastTimerDelay >= 9.9 && $dzLastTimerDelay <= 10.1, "Deezer HTTP 503 response->code schedules 10s backoff (got=$dzLastTimerDelay)");
+        $dzNow += 2;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 4, 'Deezer HTTP 503 backoff blocks queued 5th item during window');
+
+        # N9d: Deezer HTTP 200 JSON error.code == 4 triggers 10s backoff
+        $dzNow += 11;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 5, 'Deezer HTTP 503 queue dispatches 5th item after backoff expires');
+        my $dzQ6 = MockTrack->new(id => 910, url => 'file:///music/Hit/DzQ6.flac', title => 'Hit Six', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ6);
+        $dzOkCb->(bless { _content => '{"error":{"code":4,"message":"rate limit exceeded"}}' }, 'MockDzRes');
+        ok($dzLastTimerDelay >= 9.9 && $dzLastTimerDelay <= 10.1, "Deezer HTTP 200 error.code 4 schedules 10s backoff (got=$dzLastTimerDelay)");
+        $dzNow += 2;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 5, 'Deezer HTTP 200 error.code 4 backoff blocks queued 6th item during window');
+        $dzNow += 11;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 6, 'Deezer HTTP 200 error.code 4 queue dispatches 6th item after backoff expires');
     }
 
     # N6: shutdownPlugin clears pending queues and kills timers
@@ -1503,6 +1529,32 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             my $snapDupLatest = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($dupClient, [], []);
             is(scalar(@{$snapDupLatest->{combined}}), 2, 'Non-adjacent duplicate playlist URL deduplicated to 2 entries');
             is($snapDupLatest->{combined}->[-1]{url}, $wilson->url, 'Duplicate playlist URL retains its latest queue position');
+
+            # Artist cooldown normalization: 'The Rolling Stones' and 'Rolling Stones' share one cooldown
+            my $stones1 = MockTrack->new(id => 9210, url => 'file:///music/Stones/gimme_shelter.flac', title => 'Gimme Shelter', artist => 'The Rolling Stones', album => 'Let It Bleed');
+            my $stones2 = MockTrack->new(id => 9211, url => 'file:///music/Stones/we_love_you.flac', title => 'We Love You', artist => 'Rolling Stones', album => 'Through the Past');
+            my $beatles1 = MockTrack->new(id => 9212, url => 'file:///music/Beatles/help.flac', title => 'Help!', artist => '  The   Beatles ', album => 'Help!');
+            my $beatles2 = MockTrack->new(id => 9213, url => 'file:///music/Beatles/yesterday.flac', title => 'Yesterday', artist => 'Beatles', album => 'Help! 2');
+            $main::TRACKS_BY_URL{$_->url} = $_ for ($stones1, $stones2, $beatles1, $beatles2);
+
+            local @main::PLAYLIST_ITEMS = ($stones1, $wilson);
+            my $snapStones = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($dupClient, [], []);
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($dupClient, $stones2, [], { artistCooldown => 6, albumCooldown => 0, trackCooldown => 0, dedupeSongVersions => 0 }, $snapStones),
+                1,
+                'Artist cooldown treats The Rolling Stones and Rolling Stones as same artist'
+            );
+
+            my $legacySnap = {
+                combined => [{ url => $beatles1->url, artist => '  the   beatles ', album => 'help!', songKey => '' }],
+                seen     => { $beatles1->url => 1 },
+                songKeys => {},
+            };
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($dupClient, $beatles2, [], { artistCooldown => 6, albumCooldown => 0, trackCooldown => 0, dedupeSongVersions => 0 }, $legacySnap),
+                1,
+                'Artist cooldown normalizes pre-existing history artist entries (leading The + extra spaces)'
+            );
         }
     }
 }

@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.6';
+our $VERSION = '1.2.7';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -3163,7 +3163,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.6 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.2.7 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -3500,7 +3500,7 @@ sub _buildCooldownSnapshot {
             $plUrls{$u} = 1;
             unshift @plEntries, {
                 url     => $u,
-                artist  => lc($artist),
+                artist  => _normalizeArtistKey($artist),
                 album   => lc($item->albumname || ''),
                 songKey => $sk,
             };
@@ -3539,7 +3539,7 @@ sub _buildCooldownSnapshot {
             $seen{$u} = 1;
             push @combined, {
                 url     => $u,
-                artist  => lc($artist),
+                artist  => _normalizeArtistKey($artist),
                 album   => lc($p->albumname || ''),
                 songKey => $sk,
             };
@@ -3565,7 +3565,7 @@ sub _appendCooldownSnapshot {
     $snap->{seen}->{$u} = 1;
     push @{$snap->{combined}}, {
         url     => $u,
-        artist  => lc($artist),
+        artist  => _normalizeArtistKey($artist),
         album   => lc($track->albumname || ''),
         songKey => $sk,
     };
@@ -3583,7 +3583,7 @@ sub _violatesCooldown {
     my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
 
     my $candUrl    = $track->url;
-    my $candArtist = lc($track->artistName || '');
+    my $candArtist = _normalizeArtistKey($track->artistName || '');
     my $candAlbum  = lc($track->albumname  || '');
 
     if ($dedupeSongs) {
@@ -3605,7 +3605,8 @@ sub _violatesCooldown {
     if ($artistCd > 0 && $candArtist) {
         my $start = @$combined > $artistCd ? @$combined - $artistCd : 0;
         for my $i ($start .. $#$combined) {
-            return 1 if $combined->[$i]->{artist} && $combined->[$i]->{artist} eq $candArtist;
+            my $histArtist = _normalizeArtistKey($combined->[$i]->{artist} || '');
+            return 1 if $histArtist && $histArtist eq $candArtist;
         }
     }
 
@@ -3933,7 +3934,7 @@ sub _finalizeSelectionImpl {
         push @urls, $track->url;
         push @{$clientHistory{$cid}}, {
             url     => $track->url,
-            artist  => lc($track->artistName || ''),
+            artist  => _normalizeArtistKey($track->artistName || ''),
             album   => lc($track->albumname  || ''),
             songKey => _buildSongVersionKey($track->artistName || '', $track->can('title') ? ($track->title || '') : ''),
         };
@@ -4329,7 +4330,7 @@ sub _finalizeDryRunRound {
         };
         push @{$job->{dryRunHistory}}, {
             url     => $u,
-            artist  => lc($artist),
+            artist  => _normalizeArtistKey($artist),
             album   => lc($album),
             songKey => _buildSongVersionKey($artist, $title),
         };
