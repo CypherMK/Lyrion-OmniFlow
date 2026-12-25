@@ -1555,6 +1555,52 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 1,
                 'Artist cooldown normalizes pre-existing history artist entries (leading The + extra spaces)'
             );
+
+            # Artist key idempotency (incl. 'The The Band' double leading article)
+            for my $case (
+                ['The The Band',       'band'],
+                ['The The',            'the'],
+                ['The Rolling Stones', 'rolling stones'],
+                ['  The   Beatles ',   'beatles'],
+                ['the theatre',        'theatre'],
+            ) {
+                my $once  = Plugins::OmniFlow::Plugin::_normalizeArtistKey($case->[0]);
+                my $twice = Plugins::OmniFlow::Plugin::_normalizeArtistKey($once);
+                is($once,  $case->[1], "normalizeArtistKey('$case->[0]') => '$case->[1]'");
+                is($twice, $once,      "normalizeArtistKey('$case->[0]') is idempotent");
+            }
+            my $theTheBand1 = MockTrack->new(id => 9214, url => 'file:///music/TTB/one.flac', title => 'One', artist => 'The The Band', album => 'First');
+            my $theTheBand2 = MockTrack->new(id => 9215, url => 'file:///music/TTB/two.flac', title => 'Two', artist => 'The The Band', album => 'Second');
+            $main::TRACKS_BY_URL{$_->url} = $_ for ($theTheBand1, $theTheBand2);
+            local @main::PLAYLIST_ITEMS = ($theTheBand1, $wilson);
+            my $snapTtb = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($dupClient, [], []);
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($dupClient, $theTheBand2, [], { artistCooldown => 6, albumCooldown => 0, trackCooldown => 0, dedupeSongVersions => 0 }, $snapTtb),
+                1,
+                'Artist cooldown matches The The Band against itself after snapshot round-trip'
+            );
+
+            # Album cooldown normalization: trim + whitespace collapse
+            my $alb1 = MockTrack->new(id => 9216, url => 'file:///music/Alb/a1.flac', title => 'Track A', artist => 'Singer One', album => '  Let   It Bleed ');
+            my $alb2 = MockTrack->new(id => 9217, url => 'file:///music/Alb/a2.flac', title => 'Track B', artist => 'Singer Two', album => 'Let It Bleed');
+            $main::TRACKS_BY_URL{$_->url} = $_ for ($alb1, $alb2);
+            local @main::PLAYLIST_ITEMS = ($alb1, $wilson);
+            my $snapAlb = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($dupClient, [], []);
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($dupClient, $alb2, [], { artistCooldown => 0, albumCooldown => 4, trackCooldown => 0, dedupeSongVersions => 0 }, $snapAlb),
+                1,
+                'Album cooldown treats padded/multi-space album name as same album'
+            );
+            my $legacyAlbSnap = {
+                combined => [{ url => $alb1->url, artist => 'singer one', album => '  let it bleed ', songKey => '' }],
+                seen     => { $alb1->url => 1 },
+                songKeys => {},
+            };
+            is(
+                Plugins::OmniFlow::Plugin::_violatesCooldown($dupClient, $alb2, [], { artistCooldown => 0, albumCooldown => 4, trackCooldown => 0, dedupeSongVersions => 0 }, $legacyAlbSnap),
+                1,
+                'Album cooldown normalizes pre-existing unnormalized album entries'
+            );
         }
     }
 }

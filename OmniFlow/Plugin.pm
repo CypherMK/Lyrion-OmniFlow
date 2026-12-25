@@ -2102,9 +2102,16 @@ sub _normalizeArtistKey {
     my $s = lc($name);
     $s =~ s/^\s+|\s+$//g;
     $s =~ s/\s+/ /g;
-    if ($s =~ /^the (.+)$/ && length($1) > 0) {
-        $s = $1;
-    }
+    1 while $s =~ s/^the (.+)$/$1/;
+    return $s;
+}
+
+sub _normalizeAlbumKey {
+    my ($name) = @_;
+    return '' unless defined $name && length $name;
+    my $s = lc($name);
+    $s =~ s/^\s+|\s+$//g;
+    $s =~ s/\s+/ /g;
     return $s;
 }
 
@@ -3501,7 +3508,7 @@ sub _buildCooldownSnapshot {
             unshift @plEntries, {
                 url     => $u,
                 artist  => _normalizeArtistKey($artist),
-                album   => lc($item->albumname || ''),
+                album   => _normalizeAlbumKey($item->albumname || ''),
                 songKey => $sk,
             };
         }
@@ -3540,7 +3547,7 @@ sub _buildCooldownSnapshot {
             push @combined, {
                 url     => $u,
                 artist  => _normalizeArtistKey($artist),
-                album   => lc($p->albumname || ''),
+                album   => _normalizeAlbumKey($p->albumname || ''),
                 songKey => $sk,
             };
         }
@@ -3566,7 +3573,7 @@ sub _appendCooldownSnapshot {
     push @{$snap->{combined}}, {
         url     => $u,
         artist  => _normalizeArtistKey($artist),
-        album   => lc($track->albumname || ''),
+        album   => _normalizeAlbumKey($track->albumname || ''),
         songKey => $sk,
     };
 }
@@ -3584,7 +3591,7 @@ sub _violatesCooldown {
 
     my $candUrl    = $track->url;
     my $candArtist = _normalizeArtistKey($track->artistName || '');
-    my $candAlbum  = lc($track->albumname  || '');
+    my $candAlbum  = _normalizeAlbumKey($track->albumname  || '');
 
     if ($dedupeSongs) {
         my $title = $track->can('title') ? ($track->title || '') : '';
@@ -3613,7 +3620,8 @@ sub _violatesCooldown {
     if ($albumCd > 0 && $candAlbum) {
         my $start = @$combined > $albumCd ? @$combined - $albumCd : 0;
         for my $i ($start .. $#$combined) {
-            return 1 if $combined->[$i]->{album} && $combined->[$i]->{album} eq $candAlbum;
+            my $histAlbum = _normalizeAlbumKey($combined->[$i]->{album} || '');
+            return 1 if $histAlbum && $histAlbum eq $candAlbum;
         }
     }
 
@@ -3935,7 +3943,7 @@ sub _finalizeSelectionImpl {
         push @{$clientHistory{$cid}}, {
             url     => $track->url,
             artist  => _normalizeArtistKey($track->artistName || ''),
-            album   => lc($track->albumname  || ''),
+            album   => _normalizeAlbumKey($track->albumname  || ''),
             songKey => _buildSongVersionKey($track->artistName || '', $track->can('title') ? ($track->title || '') : ''),
         };
     }
@@ -4331,7 +4339,7 @@ sub _finalizeDryRunRound {
         push @{$job->{dryRunHistory}}, {
             url     => $u,
             artist  => _normalizeArtistKey($artist),
-            album   => lc($album),
+            album   => _normalizeAlbumKey($album),
             songKey => _buildSongVersionKey($artist, $title),
         };
         push @{$job->{seedQueue}}, $track;
