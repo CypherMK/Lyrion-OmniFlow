@@ -1376,6 +1376,19 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         is(scalar(@shippedMissing), 0, 'shipped profilesJson contains zero unknown keys dropped by whitelist (unknown: ' . join(',', @shippedMissing) . ')');
         my @profilesWithoutTasteLevel = map { $_->{id} || '?' } grep { ref $_ eq 'HASH' && !exists $_->{tasteLevel} } @$shippedRaw;
         is(scalar(@profilesWithoutTasteLevel), 0, 'all shipped profiles explicitly define tasteLevel (missing: ' . join(',', @profilesWithoutTasteLevel) . ')');
+        my $pmPath = abs_path(dirname(__FILE__) . '/../OmniFlow/Plugin.pm');
+        my $pmProfilesJson = '';
+        if (defined $pmPath && open my $pmFh, '<', $pmPath) {
+            local $/;
+            my $pmSrc = <$pmFh>;
+            close $pmFh;
+            if ($pmSrc =~ /profilesJson\s*=>\s*'((?:\\.|[^'])*)'/) {
+                $pmProfilesJson = $1;
+                $pmProfilesJson =~ s/\\'/'/g;
+                $pmProfilesJson =~ s/\\\\/\\/g;
+            }
+        }
+        is($pmProfilesJson, $shippedJson, 'Plugin.pm default profilesJson matches test shippedJson');
 
         # N4-v1.2.2: %activeStates clears on BOTH exception and normal _finalizeSelection
         Plugins::OmniFlow::Plugin::shutdownPlugin();
@@ -1702,6 +1715,36 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         @eGets = ();
         Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'listenbrainz', tasteRange => 'month', tasteLevel => 'track' });
         is(scalar(@eGets), 0, 'cached empty hashref stops 60s retry loop');
+
+        # 3b. API error JSON and malformed JSON cache {} with short TTL (<= 600s) instead of 24h or 60s retry loop
+        my $lastCacheTtl = -1;
+        local *Plugins::OmniFlow::Plugin::_cacheSet = sub {
+            my ($k, $v, $ttl) = @_;
+            $lastCacheTtl = $ttl if defined $ttl;
+            return $ttCache->set(Plugins::OmniFlow::Plugin::_safeCacheKey($k), $v, $ttl);
+        };
+        my @errPosts;
+        local *Slim::Networking::SimpleAsyncHTTP::post = sub {
+            my ($self, $url, @rest) = @_;
+            push @errPosts, { url => $url, ok => $self->{ok} };
+            return 1;
+        };
+        delete $ttCache->{store}{'lfm_tracks_tt_lfm_user_month_500'};
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'lastfm', tasteRange => 'month', tasteLevel => 'track' });
+        $errPosts[0]->{ok}->(bless { _content => '{"error":10,"message":"Invalid API key"}' }, 'MockDzRes') if @errPosts;
+        my $errCached = $ttCache->get('lfm_tracks_tt_lfm_user_month_500');
+        ok(ref $errCached eq 'HASH' && scalar(keys %$errCached) == 0 && $lastCacheTtl == 600, 'API error JSON caches empty hashref with 600s short TTL');
+        @errPosts = ();
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'lastfm', tasteRange => 'month', tasteLevel => 'track' });
+        is(scalar(@errPosts), 0, 'API error short-TTL cache stops 60s retry loop');
+
+        $lastCacheTtl = -1;
+        @eGets = ();
+        delete $ttCache->{store}{'lb_artists_tt_lb_user_month_500'};
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'listenbrainz', tasteRange => 'month', tasteLevel => 'artist' });
+        $eGets[0]->{ok}->(bless { _content => 'not-valid-json' }, 'MockDzRes') if @eGets;
+        my $badCached = $ttCache->get('lb_artists_tt_lb_user_month_500');
+        ok(ref $badCached eq 'HASH' && scalar(keys %$badCached) == 0 && $lastCacheTtl == 600, 'malformed JSON caches empty hashref with 600s short TTL');
     }
 
     # 4. MUT-P: _refreshTasteCacheForAllProfiles pairKey includes tasteLevel
@@ -1767,7 +1810,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             return { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 };
         };
 
-        # MUT-Q: _evaluateCandidateTracks ranks Winning Song (track=95, artist=0) ahead of Boring Song (track=0, artist=100)
+        # Integration: _evaluateCandidateTracks ranks Winning Song (track=95, artist=0) ahead of Boring Song (track=0, artist=100)
         my $stQ = {
             client => $csClient, profile => $csProf, libraryId => '', seeds => [$csSeed], seedUrlSet => { $csSeed->url => 1 },
             wanted => 1, selected => [], fallbackUnrated => [], seenUrls => {}, skipStats => $newSkipStats->(),
@@ -1775,9 +1818,9 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             tasteCached => 0, tasteChecked => 0, tasteHits => 0, dryRun => 1, dryRunHistory => [],
         };
         Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($stQ, $csSeed, [$csA, $csB], 'MusicIP');
-        is($stQ->{selected}[0] ? $stQ->{selected}[0]->url : '', $csB->url, 'MUT-Q: _evaluateCandidateTracks ranks by track taste score in track mode');
+        is($stQ->{selected}[0] ? $stQ->{selected}[0]->url : '', $csB->url, '_evaluateCandidateTracks ranks by track taste score in track mode');
 
-        # MUT-R: _finalizeSelectionImpl fallbackUnrated picks Winning Song (track=95, artist=0) over Boring Song (track=0, artist=100)
+        # Integration: _finalizeSelectionImpl fallbackUnrated picks Winning Song (track=95, artist=0) over Boring Song (track=0, artist=100)
         my $csUA = MockTrack->new(id => 9403, url => 'file:///music/CS/ua.flac', title => 'Boring Song',  artist => 'CS Artist High', album => 'A2', genre => 'Rock', secs => 200);
         my $csUB = MockTrack->new(id => 9404, url => 'file:///music/CS/ub.flac', title => 'Winning Song', artist => 'CS Artist Low',  album => 'B2', genre => 'Rock', secs => 200);
         local $main::TRACKS_BY_URL{$csUA->url} = $csUA;
@@ -1792,9 +1835,9 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             seenUrls => {}, skipStats => $newSkipStats->(), cb => sub {},
         };
         Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($stR);
-        is($stR->{selected}[0] ? $stR->{selected}[0]->url : '', $csUB->url, 'MUT-R: fallbackUnrated ranks by track taste score in track mode');
+        is($stR->{selected}[0] ? $stR->{selected}[0]->url : '', $csUB->url, 'fallbackUnrated ranks by track taste score in track mode');
 
-        # MUT-S: _finalizeSelectionImpl Library View fallback sortByTaste picks Winning Song (track=95, artist=0)
+        # Integration: _finalizeSelectionImpl Library View fallback sortByTaste picks Winning Song (track=95, artist=0)
         no warnings 'redefine';
         local *Plugins::OmniFlow::Plugin::_getLibraryViewTrackUrls = sub { return [$csA->url, $csB->url]; };
         my $stS = {
@@ -1804,7 +1847,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             skipStats => { %{$newSkipStats->()}, libraryView => 1 }, cb => sub {},
         };
         Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($stS);
-        is($stS->{selected}[0] ? $stS->{selected}[0]->url : '', $csB->url, 'MUT-S: Library View fallback sortByTaste ranks by track taste score in track mode');
+        is($stS->{selected}[0] ? $stS->{selected}[0]->url : '', $csB->url, 'Library View fallback sortByTaste ranks by track taste score in track mode');
     }
 }
 

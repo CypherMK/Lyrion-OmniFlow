@@ -2387,6 +2387,7 @@ sub _fetchTasteEndpoint {
     $tasteFetchInFlight{$ck} = $now;
     my $label  = $opts->{label};
     my $ttlSec = $opts->{ttlSec};
+    my $errTtl = $ttlSec < 600 ? $ttlSec : 600;
     my $http = Slim::Networking::SimpleAsyncHTTP->new(
         sub {
             my $res = shift;
@@ -2399,9 +2400,25 @@ sub _fetchTasteEndpoint {
                     return;
                 }
                 my $data = eval { from_json($body) };
-                return unless $data;
+                if (!$data) {
+                    _cacheSet($ck, {}, $errTtl);
+                    $log->warn(sprintf('%s cache returned invalid JSON (caching empty for %ds)', $label, $errTtl));
+                    return;
+                }
+                if (ref $data eq 'HASH' && defined $data->{error}) {
+                    my $errMsg = ref $data->{error} eq 'HASH'
+                        ? ($data->{error}{message} || $data->{error}{code} || 'unknown')
+                        : ($data->{message} || $data->{error});
+                    _cacheSet($ck, {}, $errTtl);
+                    $log->warn(sprintf('%s cache returned API error (caching empty for %ds): %s', $label, $errTtl, _redactSecrets($errMsg)));
+                    return;
+                }
                 my $scores = $opts->{parse}->($data);
-                return unless ref $scores eq 'HASH';
+                if (ref $scores ne 'HASH') {
+                    _cacheSet($ck, {}, $errTtl);
+                    $log->warn(sprintf('%s cache returned unexpected payload (caching empty for %ds)', $label, $errTtl));
+                    return;
+                }
                 _cacheSet($ck, $scores, $ttlSec);
                 $log->info($opts->{formatDone}->(scalar(keys %$scores)));
             });
