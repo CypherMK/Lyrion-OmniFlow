@@ -125,7 +125,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]',
     });
 
     if (main::WEBUI) {
@@ -2385,9 +2385,10 @@ sub _fetchTasteEndpoint {
     return if defined _cacheGet($ck) || ($now - $inFlight) <= 60;
 
     $tasteFetchInFlight{$ck} = $now;
-    my $label  = $opts->{label};
-    my $ttlSec = $opts->{ttlSec};
-    my $errTtl = $ttlSec < 600 ? $ttlSec : 600;
+    my $label    = $opts->{label};
+    my $ttlSec   = $opts->{ttlSec};
+    my $errTtl   = $ttlSec < 600  ? $ttlSec : 600;
+    my $emptyTtl = $ttlSec < 3600 ? $ttlSec : 3600;
     my $http = Slim::Networking::SimpleAsyncHTTP->new(
         sub {
             my $res = shift;
@@ -2395,8 +2396,8 @@ sub _fetchTasteEndpoint {
                 delete $tasteFetchInFlight{$ck};
                 my $body = $res->content;
                 if (!defined $body || $body !~ /\S/) {
-                    _cacheSet($ck, {}, $ttlSec);
-                    $log->info(sprintf('Cached empty %s response (no content/204) for key=%s', $label, $ck));
+                    _cacheSet($ck, {}, $emptyTtl);
+                    $log->info(sprintf('Cached empty %s response (no content/204 for %ds) for key=%s', $label, $emptyTtl, $ck));
                     return;
                 }
                 my $data = eval { from_json($body) };
@@ -2405,7 +2406,12 @@ sub _fetchTasteEndpoint {
                     $log->warn(sprintf('%s cache returned invalid JSON (caching empty for %ds)', $label, $errTtl));
                     return;
                 }
-                if (ref $data eq 'HASH' && defined $data->{error}) {
+                if (ref $data ne 'HASH') {
+                    _cacheSet($ck, {}, $errTtl);
+                    $log->warn(sprintf('%s cache returned non-object JSON (caching empty for %ds)', $label, $errTtl));
+                    return;
+                }
+                if (defined $data->{error}) {
                     my $errMsg = ref $data->{error} eq 'HASH'
                         ? ($data->{error}{message} || $data->{error}{code} || 'unknown')
                         : ($data->{message} || $data->{error});

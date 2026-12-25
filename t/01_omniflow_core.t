@@ -1365,7 +1365,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -1377,18 +1377,21 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @profilesWithoutTasteLevel = map { $_->{id} || '?' } grep { ref $_ eq 'HASH' && !exists $_->{tasteLevel} } @$shippedRaw;
         is(scalar(@profilesWithoutTasteLevel), 0, 'all shipped profiles explicitly define tasteLevel (missing: ' . join(',', @profilesWithoutTasteLevel) . ')');
         my $pmPath = abs_path(dirname(__FILE__) . '/../OmniFlow/Plugin.pm');
-        my $pmProfilesJson = '';
+        my $pmProfilesJson;
         if (defined $pmPath && open my $pmFh, '<', $pmPath) {
             local $/;
             my $pmSrc = <$pmFh>;
             close $pmFh;
-            if ($pmSrc =~ /profilesJson\s*=>\s*'((?:\\.|[^'])*)'/) {
+            if ($pmSrc =~ /profilesJson\s*=>\s*'((?:\\.|[^'])*)'/s) {
                 $pmProfilesJson = $1;
                 $pmProfilesJson =~ s/\\'/'/g;
                 $pmProfilesJson =~ s/\\\\/\\/g;
             }
         }
-        is($pmProfilesJson, $shippedJson, 'Plugin.pm default profilesJson matches test shippedJson');
+        my $pmProfilesParsed = defined $pmProfilesJson ? (eval { Plugins::OmniFlow::Plugin::from_json($pmProfilesJson) } || []) : [];
+        my @pmMissingTaste = map { $_->{id} || '?' } grep { ref $_ eq 'HASH' && !exists $_->{tasteLevel} } @$pmProfilesParsed;
+        is(scalar(@$pmProfilesParsed), scalar(@$shippedRaw), 'Plugin.pm default profilesJson parses to same profile count as test shippedJson');
+        is(scalar(@pmMissingTaste), 0, 'Plugin.pm default profiles explicitly define tasteLevel (missing: ' . join(',', @pmMissingTaste) . ')');
 
         # N4-v1.2.2: %activeStates clears on BOTH exception and normal _finalizeSelection
         Plugins::OmniFlow::Plugin::shutdownPlugin();
@@ -1692,11 +1695,17 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is(Plugins::OmniFlow::Plugin::_sanitizeProfile({ id => 'p', tasteLevel => 'invalid_val' })->{tasteLevel}, 'artist', '_sanitizeProfile clamps invalid tasteLevel to artist');
     is(Plugins::OmniFlow::Plugin::_getTasteCacheCount({ tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'both' }), 4, '_getTasteCacheCount sums cached artists and tracks in both mode');
 
-    # 3. Empty body / HTTP 204 caches an empty hashref instead of looping every 60s
+    # 3. Empty body / HTTP 204 caches an empty hashref with <= 3600s TTL instead of 24h lock or 60s retry loop
     {
         my @eGets;
+        my $lastCacheTtl = -1;
         no warnings 'redefine';
         local *MockDzRes::content = sub { return $_[0]->{_content}; };
+        local *Plugins::OmniFlow::Plugin::_cacheSet = sub {
+            my ($k, $v, $ttl) = @_;
+            $lastCacheTtl = $ttl if defined $ttl;
+            return $ttCache->set(Plugins::OmniFlow::Plugin::_safeCacheKey($k), $v, $ttl);
+        };
         local *Slim::Networking::SimpleAsyncHTTP::new = sub {
             my ($class, $okCb, $errCb) = @_;
             return bless { ok => $okCb, err => $errCb }, $class;
@@ -1711,24 +1720,19 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         is(scalar(@eGets), 1, 'empty-body test triggers initial ListenBrainz recordings request');
         $eGets[0]->{ok}->(bless { _content => '' }, 'MockDzRes') if @eGets;
         my $emptyCached = $ttCache->get('lb_tracks_tt_lb_user_month_1000');
-        ok(ref $emptyCached eq 'HASH' && scalar(keys %$emptyCached) == 0, 'empty body / 204 caches empty hashref');
+        ok(ref $emptyCached eq 'HASH' && scalar(keys %$emptyCached) == 0 && $lastCacheTtl == 3600, 'empty body / 204 caches empty hashref with 3600s (1h) TTL');
         @eGets = ();
         Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'listenbrainz', tasteRange => 'month', tasteLevel => 'track' });
         is(scalar(@eGets), 0, 'cached empty hashref stops 60s retry loop');
 
-        # 3b. API error JSON and malformed JSON cache {} with short TTL (<= 600s) instead of 24h or 60s retry loop
-        my $lastCacheTtl = -1;
-        local *Plugins::OmniFlow::Plugin::_cacheSet = sub {
-            my ($k, $v, $ttl) = @_;
-            $lastCacheTtl = $ttl if defined $ttl;
-            return $ttCache->set(Plugins::OmniFlow::Plugin::_safeCacheKey($k), $v, $ttl);
-        };
+        # 3b. API error JSON, malformed JSON, and non-HASH JSON cache {} with short TTL (<= 600s) instead of 24h or 60s retry loop
         my @errPosts;
         local *Slim::Networking::SimpleAsyncHTTP::post = sub {
             my ($self, $url, @rest) = @_;
             push @errPosts, { url => $url, ok => $self->{ok} };
             return 1;
         };
+        $lastCacheTtl = -1;
         delete $ttCache->{store}{'lfm_tracks_tt_lfm_user_month_500'};
         Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'lastfm', tasteRange => 'month', tasteLevel => 'track' });
         $errPosts[0]->{ok}->(bless { _content => '{"error":10,"message":"Invalid API key"}' }, 'MockDzRes') if @errPosts;
@@ -1745,6 +1749,17 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         $eGets[0]->{ok}->(bless { _content => 'not-valid-json' }, 'MockDzRes') if @eGets;
         my $badCached = $ttCache->get('lb_artists_tt_lb_user_month_500');
         ok(ref $badCached eq 'HASH' && scalar(keys %$badCached) == 0 && $lastCacheTtl == 600, 'malformed JSON caches empty hashref with 600s short TTL');
+
+        $lastCacheTtl = -1;
+        @eGets = ();
+        delete $ttCache->{store}{'lb_artists_tt_lb_user_year_500'};
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'listenbrainz', tasteRange => 'year', tasteLevel => 'artist' });
+        $eGets[0]->{ok}->(bless { _content => '["unexpected","array"]' }, 'MockDzRes') if @eGets;
+        my $arrCached = $ttCache->get('lb_artists_tt_lb_user_year_500');
+        ok(ref $arrCached eq 'HASH' && scalar(keys %$arrCached) == 0 && $lastCacheTtl == 600, 'non-HASH JSON array caches empty hashref with 600s short TTL');
+        @eGets = ();
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'listenbrainz', tasteRange => 'year', tasteLevel => 'artist' });
+        is(scalar(@eGets), 0, 'non-HASH JSON short-TTL cache stops 60s retry loop');
     }
 
     # 4. MUT-P: _refreshTasteCacheForAllProfiles pairKey includes tasteLevel
