@@ -1374,6 +1374,8 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         }
         my @shippedMissing = sort grep { !exists $legacyBase->{$_} } keys %shippedKeySet;
         is(scalar(@shippedMissing), 0, 'shipped profilesJson contains zero unknown keys dropped by whitelist (unknown: ' . join(',', @shippedMissing) . ')');
+        my @profilesWithoutTasteLevel = map { $_->{id} || '?' } grep { ref $_ eq 'HASH' && !exists $_->{tasteLevel} } @$shippedRaw;
+        is(scalar(@profilesWithoutTasteLevel), 0, 'all shipped profiles explicitly define tasteLevel (missing: ' . join(',', @profilesWithoutTasteLevel) . ')');
 
         # N4-v1.2.2: %activeStates clears on BOTH exception and normal _finalizeSelection
         Plugins::OmniFlow::Plugin::shutdownPlugin();
@@ -1634,32 +1636,6 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             push @ttPosts, { url => $url, body => $body, ok => $self->{ok} };
             return 1;
         };
-        local *Plugins::OmniFlow::Plugin::from_json = sub {
-            my ($raw) = @_;
-            return JSON::PP::decode_json($raw) if eval { require JSON::PP; 1 };
-            if (defined $raw && $raw =~ /"recordings"/) {
-                return {
-                    payload => {
-                        recordings => [
-                            { artist_name => 'The Rolling Stones', track_name => 'Gimme Shelter', listen_count => 50 },
-                            { artist_name => 'Rolling Stones',     track_name => 'Gimme Shelter (2009 Remaster)', listen_count => 100 },
-                            { artist_name => 'One Hit Band',       track_name => 'Golden Tune', listen_count => 25 },
-                        ],
-                    },
-                };
-            }
-            if (defined $raw && $raw =~ /"toptracks"/) {
-                return {
-                    toptracks => {
-                        track => [
-                            { name => 'Gimme Shelter', playcount => '80', artist => { name => 'The Rolling Stones' } },
-                            { name => 'Deep Gem',      playcount => '40', artist => { name => 'Cult Act' } },
-                        ],
-                    },
-                };
-            }
-            return { payload => { artists => [] }, topartists => {} };
-        };
 
         Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'both', tasteRange => 'all_time', tasteLevel => 'artist' });
         ok(!grep({ $_->{url} =~ /\/recordings\b/ } @ttGets), 'artist-only mode does not call ListenBrainz /recordings');
@@ -1702,6 +1678,134 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is(Plugins::OmniFlow::Plugin::_getTasteScore($oneHit,   { tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'both' }), 25, 'both level uses track score when track hits even if artist missing');
     is(Plugins::OmniFlow::Plugin::_sanitizeProfile({ id => 'p', tasteLevel => 'invalid_val' })->{tasteLevel}, 'artist', '_sanitizeProfile clamps invalid tasteLevel to artist');
     is(Plugins::OmniFlow::Plugin::_getTasteCacheCount({ tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'both' }), 4, '_getTasteCacheCount sums cached artists and tracks in both mode');
+
+    # 3. Empty body / HTTP 204 caches an empty hashref instead of looping every 60s
+    {
+        my @eGets;
+        no warnings 'redefine';
+        local *MockDzRes::content = sub { return $_[0]->{_content}; };
+        local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+            my ($class, $okCb, $errCb) = @_;
+            return bless { ok => $okCb, err => $errCb }, $class;
+        };
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            my ($self, $url) = @_;
+            push @eGets, { url => $url, ok => $self->{ok} };
+            return 1;
+        };
+        delete $ttCache->{store}{'lb_tracks_tt_lb_user_month_1000'};
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'listenbrainz', tasteRange => 'month', tasteLevel => 'track' });
+        is(scalar(@eGets), 1, 'empty-body test triggers initial ListenBrainz recordings request');
+        $eGets[0]->{ok}->(bless { _content => '' }, 'MockDzRes') if @eGets;
+        my $emptyCached = $ttCache->get('lb_tracks_tt_lb_user_month_1000');
+        ok(ref $emptyCached eq 'HASH' && scalar(keys %$emptyCached) == 0, 'empty body / 204 caches empty hashref');
+        @eGets = ();
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheIfNeeded({ tasteSource => 'listenbrainz', tasteRange => 'month', tasteLevel => 'track' });
+        is(scalar(@eGets), 0, 'cached empty hashref stops 60s retry loop');
+    }
+
+    # 4. MUT-P: _refreshTasteCacheForAllProfiles pairKey includes tasteLevel
+    {
+        my @pkGets;
+        no warnings 'redefine';
+        local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+            my ($class, $okCb, $errCb) = @_;
+            return bless { ok => $okCb, err => $errCb }, $class;
+        };
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            my ($self, $url) = @_;
+            push @pkGets, $url;
+            return 1;
+        };
+        local *Plugins::OmniFlow::Plugin::_getProfiles = sub {
+            return [
+                { id => 'p_art', tasteSource => 'listenbrainz', tasteRange => 'year', tasteLevel => 'artist' },
+                { id => 'p_trk', tasteSource => 'listenbrainz', tasteRange => 'year', tasteLevel => 'track' },
+            ];
+        };
+        delete $ttCache->{store}{'lb_artists_tt_lb_user_year_500'};
+        delete $ttCache->{store}{'lb_tracks_tt_lb_user_year_1000'};
+        Plugins::OmniFlow::Plugin::_refreshTasteCacheForAllProfiles();
+        ok(scalar(grep { /\/artists\b/ } @pkGets) == 1 && scalar(grep { /\/recordings\b/ } @pkGets) == 1, 'pairKey includes tasteLevel so artist and track profiles both warm cache');
+    }
+
+    # 5. MUT-Q/R/S: integration tests proving all 3 call sites use _getTasteScore
+    {
+        $ttCache->set('lb_artists_tt_lb_user_all_time_500', { 'cs artist high' => 100, 'cs artist low' => 0 });
+        $ttCache->set('lb_tracks_tt_lb_user_all_time_1000', { 'cs artist low::winning song' => 95 });
+
+        my $csSeed = MockTrack->new(id => 9400, url => 'file:///music/CS/seed.flac', title => 'Seed', artist => 'Seed Act', album => 'S', genre => 'Rock', secs => 200);
+        my $csA    = MockTrack->new(id => 9401, url => 'file:///music/CS/a.flac',    title => 'Boring Song',  artist => 'CS Artist High', album => 'A1', genre => 'Rock', secs => 200);
+        my $csB    = MockTrack->new(id => 9402, url => 'file:///music/CS/b.flac',    title => 'Winning Song', artist => 'CS Artist Low',  album => 'B1', genre => 'Rock', secs => 200);
+        local $main::TRACKS_BY_URL{$csSeed->url} = $csSeed;
+        local $main::TRACKS_BY_URL{$csA->url}    = $csA;
+        local $main::TRACKS_BY_URL{$csB->url}    = $csB;
+        local $main::MOCK_PERSISTENT{$csA->url}  = { rating => 80 };
+        local $main::MOCK_PERSISTENT{$csB->url}  = { rating => 80 };
+
+        my $csClient = MockClient->new('cs_player');
+        my $csProf = {
+            %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+            minRating => 60,
+            unratedMode => 'ratio',
+            unratedRatioCount => 1,
+            unratedRatioInterval => 10,
+            trackRepeatDays => 0,
+            dedupeSongVersions => 0,
+            artistCooldown => 0,
+            albumCooldown => 0,
+            trackCooldown => 0,
+            mixGenre => 0,
+            excludeCompilations => 0,
+            popularityMode => 'off',
+            tasteSource => 'listenbrainz',
+            tasteRange => 'all_time',
+            tasteWeight => 80,
+            tasteLevel => 'track',
+        };
+        my $newSkipStats = sub {
+            return { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 };
+        };
+
+        # MUT-Q: _evaluateCandidateTracks ranks Winning Song (track=95, artist=0) ahead of Boring Song (track=0, artist=100)
+        my $stQ = {
+            client => $csClient, profile => $csProf, libraryId => '', seeds => [$csSeed], seedUrlSet => { $csSeed->url => 1 },
+            wanted => 1, selected => [], fallbackUnrated => [], seenUrls => {}, skipStats => $newSkipStats->(),
+            unratedSlots => 0, elapsedMs => 0,
+            tasteCached => 0, tasteChecked => 0, tasteHits => 0, dryRun => 1, dryRunHistory => [],
+        };
+        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($stQ, $csSeed, [$csA, $csB], 'MusicIP');
+        is($stQ->{selected}[0] ? $stQ->{selected}[0]->url : '', $csB->url, 'MUT-Q: _evaluateCandidateTracks ranks by track taste score in track mode');
+
+        # MUT-R: _finalizeSelectionImpl fallbackUnrated picks Winning Song (track=95, artist=0) over Boring Song (track=0, artist=100)
+        my $csUA = MockTrack->new(id => 9403, url => 'file:///music/CS/ua.flac', title => 'Boring Song',  artist => 'CS Artist High', album => 'A2', genre => 'Rock', secs => 200);
+        my $csUB = MockTrack->new(id => 9404, url => 'file:///music/CS/ub.flac', title => 'Winning Song', artist => 'CS Artist Low',  album => 'B2', genre => 'Rock', secs => 200);
+        local $main::TRACKS_BY_URL{$csUA->url} = $csUA;
+        local $main::TRACKS_BY_URL{$csUB->url} = $csUB;
+        my $stR = {
+            client => $csClient, profile => $csProf, libraryId => '', seeds => [$csSeed], seedUrlSet => { $csSeed->url => 1 },
+            wanted => 1, selected => [],
+            fallbackUnrated => [
+                { track => $csUA, acoustic => 50, pop => 0 },
+                { track => $csUB, acoustic => 50, pop => 0 },
+            ],
+            seenUrls => {}, skipStats => $newSkipStats->(), cb => sub {},
+        };
+        Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($stR);
+        is($stR->{selected}[0] ? $stR->{selected}[0]->url : '', $csUB->url, 'MUT-R: fallbackUnrated ranks by track taste score in track mode');
+
+        # MUT-S: _finalizeSelectionImpl Library View fallback sortByTaste picks Winning Song (track=95, artist=0)
+        no warnings 'redefine';
+        local *Plugins::OmniFlow::Plugin::_getLibraryViewTrackUrls = sub { return [$csA->url, $csB->url]; };
+        my $stS = {
+            client => $csClient, profile => $csProf, libraryId => 'cs_view', libraryViewSize => 2,
+            seeds => [$csSeed], seedUrlSet => { $csSeed->url => 1 },
+            wanted => 1, selected => [], fallbackUnrated => [], seenUrls => {},
+            skipStats => { %{$newSkipStats->()}, libraryView => 1 }, cb => sub {},
+        };
+        Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($stS);
+        is($stS->{selected}[0] ? $stS->{selected}[0]->url : '', $csB->url, 'MUT-S: Library View fallback sortByTaste ranks by track taste score in track mode');
+    }
 }
 
 print "1..$tests\n";

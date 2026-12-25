@@ -2357,6 +2357,72 @@ sub _getTasteCacheCount {
     return $count;
 }
 
+sub _normalizeTasteCountMap {
+    my ($items, $getCount, $getKey) = @_;
+    my %scores;
+    my $maxCount = 1;
+    for my $item (@$items) {
+        my $c = $getCount->($item) || 0;
+        $maxCount = $c if $c > $maxCount;
+    }
+    for my $item (@$items) {
+        my $key = $getKey->($item);
+        next unless defined $key && length $key;
+        my $c = $getCount->($item) || 0;
+        my $norm = int(($c / $maxCount) * 100);
+        $norm = 1 if $norm < 1 && $c > 0;
+        next unless $norm > 0;
+        $scores{$key} = $norm if !defined $scores{$key} || $norm > $scores{$key};
+    }
+    return \%scores;
+}
+
+sub _fetchTasteEndpoint {
+    my ($opts) = @_;
+    my $ck = $opts->{key};
+    my $now = $opts->{now};
+    my $inFlight = $tasteFetchInFlight{$ck} || 0;
+    return if defined _cacheGet($ck) || ($now - $inFlight) <= 60;
+
+    $tasteFetchInFlight{$ck} = $now;
+    my $label  = $opts->{label};
+    my $ttlSec = $opts->{ttlSec};
+    my $http = Slim::Networking::SimpleAsyncHTTP->new(
+        sub {
+            my $res = shift;
+            _runGuarded(undef, "$label cache response", sub {
+                delete $tasteFetchInFlight{$ck};
+                my $body = $res->content;
+                if (!defined $body || $body !~ /\S/) {
+                    _cacheSet($ck, {}, $ttlSec);
+                    $log->info(sprintf('Cached empty %s response (no content/204) for key=%s', $label, $ck));
+                    return;
+                }
+                my $data = eval { from_json($body) };
+                return unless $data;
+                my $scores = $opts->{parse}->($data);
+                return unless ref $scores eq 'HASH';
+                _cacheSet($ck, $scores, $ttlSec);
+                $log->info($opts->{formatDone}->(scalar(keys %$scores)));
+            });
+        },
+        sub {
+            my ($httpErr, $error) = @_;
+            _runGuarded(undef, "$label cache error", sub {
+                delete $tasteFetchInFlight{$ck};
+                $log->warn("$label cache refresh failed: " . _redactSecrets($error));
+            });
+        },
+        { timeout => 8 }
+    );
+    if (($opts->{method} || 'GET') eq 'POST') {
+        $http->post($opts->{url}, 'Content-Type' => 'application/x-www-form-urlencoded', $opts->{formBody});
+    }
+    else {
+        $http->get($opts->{url});
+    }
+}
+
 sub _refreshTasteCacheIfNeeded {
     my ($profile) = @_;
     my $source = $profile ? ($profile->{tasteSource} || 'off') : ($prefs->get('tasteSource') || 'off');
@@ -2377,99 +2443,57 @@ sub _refreshTasteCacheIfNeeded {
         if (length $lbUser) {
             my $lbRange = $range eq 'month' ? 'this_month' : ($range eq 'all_time' ? 'all_time' : 'this_year');
             if ($needArtists) {
-                my $ck = "lb_artists_${lbUser}_${range}_500";
-                my $inFlight = $tasteFetchInFlight{$ck} || 0;
-                if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
-                    $tasteFetchInFlight{$ck} = $now;
-                    my $url = sprintf(
+                _fetchTasteEndpoint({
+                    key    => "lb_artists_${lbUser}_${range}_500",
+                    label  => 'ListenBrainz taste',
+                    method => 'GET',
+                    url    => sprintf(
                         'https://api.listenbrainz.org/1/stats/user/%s/artists?range=%s&count=500',
                         uri_escape_utf8($lbUser),
                         uri_escape_utf8($lbRange)
-                    );
-                    my $http = Slim::Networking::SimpleAsyncHTTP->new(
-                        sub {
-                            my $res = shift;
-                            _runGuarded(undef, 'ListenBrainz taste cache response', sub {
-                                delete $tasteFetchInFlight{$ck};
-                                my $data = eval { from_json($res->content) };
-                                return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{artists} eq 'ARRAY';
-                                my %scores;
-                                my $maxCount = 1;
-                                for my $a (@{$data->{payload}->{artists}}) {
-                                    my $c = $a->{listen_count} || 0;
-                                    $maxCount = $c if $c > $maxCount;
-                                }
-                                for my $a (@{$data->{payload}->{artists}}) {
-                                    next unless $a->{artist_name};
-                                    my $norm = int((($a->{listen_count} || 0) / $maxCount) * 100);
-                                    $norm = 1 if $norm < 1 && ($a->{listen_count} || 0) > 0;
-                                    next unless $norm > 0;
-                                    my $keyName = _normalizeArtistKey($a->{artist_name});
-                                    $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
-                                }
-                                _cacheSet($ck, \%scores, $ttlSec);
-                                $log->info(sprintf('Cached %d ListenBrainz artists for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
-                            });
-                        },
-                        sub {
-                            my ($httpErr, $error) = @_;
-                            _runGuarded(undef, 'ListenBrainz taste cache error', sub {
-                                delete $tasteFetchInFlight{$ck};
-                                $log->warn('ListenBrainz cache refresh failed: ' . _redactSecrets($error));
-                            });
-                        },
-                        { timeout => 8 }
-                    );
-                    $http->get($url);
-                }
+                    ),
+                    ttlSec => $ttlSec,
+                    now    => $now,
+                    parse  => sub {
+                        my ($data) = @_;
+                        return undef unless ref $data->{payload} eq 'HASH' && ref $data->{payload}->{artists} eq 'ARRAY';
+                        return _normalizeTasteCountMap(
+                            $data->{payload}->{artists},
+                            sub { $_[0]->{listen_count} || 0 },
+                            sub { $_[0]->{artist_name} ? _normalizeArtistKey($_[0]->{artist_name}) : '' }
+                        );
+                    },
+                    formatDone => sub { sprintf('Cached %d ListenBrainz artists for %s (range=%s)', $_[0], $lbUser, $range) },
+                });
             }
 
             if ($needTracks) {
-                my $tck = "lb_tracks_${lbUser}_${range}_1000";
-                my $tInFlight = $tasteFetchInFlight{$tck} || 0;
-                if (!defined _cacheGet($tck) && ($now - $tInFlight) > 60) {
-                    $tasteFetchInFlight{$tck} = $now;
-                    my $url = sprintf(
+                _fetchTasteEndpoint({
+                    key    => "lb_tracks_${lbUser}_${range}_1000",
+                    label  => 'ListenBrainz top-tracks',
+                    method => 'GET',
+                    url    => sprintf(
                         'https://api.listenbrainz.org/1/stats/user/%s/recordings?range=%s&count=1000',
                         uri_escape_utf8($lbUser),
                         uri_escape_utf8($lbRange)
-                    );
-                    my $http = Slim::Networking::SimpleAsyncHTTP->new(
-                        sub {
-                            my $res = shift;
-                            _runGuarded(undef, 'ListenBrainz top-tracks cache response', sub {
-                                delete $tasteFetchInFlight{$tck};
-                                my $data = eval { from_json($res->content) };
-                                return unless $data && ref $data->{payload} eq 'HASH' && ref $data->{payload}->{recordings} eq 'ARRAY';
-                                my %scores;
-                                my $maxCount = 1;
-                                for my $r (@{$data->{payload}->{recordings}}) {
-                                    my $c = $r->{listen_count} || 0;
-                                    $maxCount = $c if $c > $maxCount;
-                                }
-                                for my $r (@{$data->{payload}->{recordings}}) {
-                                    next unless $r->{artist_name} && $r->{track_name};
-                                    my $norm = int((($r->{listen_count} || 0) / $maxCount) * 100);
-                                    $norm = 1 if $norm < 1 && ($r->{listen_count} || 0) > 0;
-                                    next unless $norm > 0;
-                                    my $sk = _buildSongVersionKey($r->{artist_name}, $r->{track_name});
-                                    $scores{$sk} = $norm if length $sk && (!defined $scores{$sk} || $norm > $scores{$sk});
-                                }
-                                _cacheSet($tck, \%scores, $ttlSec);
-                                $log->info(sprintf('Cached %d ListenBrainz top tracks for %s (range=%s)', scalar(keys %scores), $lbUser, $range));
-                            });
-                        },
-                        sub {
-                            my ($httpErr, $error) = @_;
-                            _runGuarded(undef, 'ListenBrainz top-tracks cache error', sub {
-                                delete $tasteFetchInFlight{$tck};
-                                $log->warn('ListenBrainz top-tracks cache refresh failed: ' . _redactSecrets($error));
-                            });
-                        },
-                        { timeout => 8 }
-                    );
-                    $http->get($url);
-                }
+                    ),
+                    ttlSec => $ttlSec,
+                    now    => $now,
+                    parse  => sub {
+                        my ($data) = @_;
+                        return undef unless ref $data->{payload} eq 'HASH' && ref $data->{payload}->{recordings} eq 'ARRAY';
+                        return _normalizeTasteCountMap(
+                            $data->{payload}->{recordings},
+                            sub { $_[0]->{listen_count} || 0 },
+                            sub {
+                                ($_[0]->{artist_name} && $_[0]->{track_name})
+                                    ? _buildSongVersionKey($_[0]->{artist_name}, $_[0]->{track_name})
+                                    : '';
+                            }
+                        );
+                    },
+                    formatDone => sub { sprintf('Cached %d ListenBrainz top tracks for %s (range=%s)', $_[0], $lbUser, $range) },
+                });
             }
         }
     }
@@ -2484,103 +2508,63 @@ sub _refreshTasteCacheIfNeeded {
             my $url = 'https://ws.audioscrobbler.com/2.0/';
 
             if ($needArtists) {
-                my $ck = "lfm_artists_${lfmUser}_${range}_250";
-                my $inFlight = $tasteFetchInFlight{$ck} || 0;
-                if (!defined _cacheGet($ck) && ($now - $inFlight) > 60) {
-                    $tasteFetchInFlight{$ck} = $now;
-                    my $formBody = sprintf(
+                _fetchTasteEndpoint({
+                    key      => "lfm_artists_${lfmUser}_${range}_250",
+                    label    => 'Last.fm taste',
+                    method   => 'POST',
+                    url      => $url,
+                    formBody => sprintf(
                         'method=user.gettopartists&user=%s&api_key=%s&period=%s&limit=250&format=json',
                         uri_escape_utf8($lfmUser),
                         uri_escape_utf8($lfmKey),
                         uri_escape_utf8($period)
-                    );
-                    my $http = Slim::Networking::SimpleAsyncHTTP->new(
-                        sub {
-                            my $res = shift;
-                            _runGuarded(undef, 'Last.fm taste cache response', sub {
-                                delete $tasteFetchInFlight{$ck};
-                                my $data = eval { from_json($res->content) };
-                                return unless $data && ref $data->{topartists} eq 'HASH' && ref $data->{topartists}->{artist} eq 'ARRAY';
-                                my %scores;
-                                my $maxCount = 1;
-                                for my $a (@{$data->{topartists}->{artist}}) {
-                                    my $c = $a->{playcount} || 0;
-                                    $maxCount = $c if $c > $maxCount;
-                                }
-                                for my $a (@{$data->{topartists}->{artist}}) {
-                                    next unless $a->{name};
-                                    my $norm = int((($a->{playcount} || 0) / $maxCount) * 100);
-                                    $norm = 1 if $norm < 1 && ($a->{playcount} || 0) > 0;
-                                    next unless $norm > 0;
-                                    my $keyName = _normalizeArtistKey($a->{name});
-                                    $scores{$keyName} = $norm if length $keyName && (!defined $scores{$keyName} || $norm > $scores{$keyName});
-                                }
-                                _cacheSet($ck, \%scores, $ttlSec);
-                                $log->info(sprintf('Cached %d Last.fm artists for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
-                            });
-                        },
-                        sub {
-                            my ($httpErr, $error) = @_;
-                            _runGuarded(undef, 'Last.fm taste cache error', sub {
-                                delete $tasteFetchInFlight{$ck};
-                                $log->warn('Last.fm cache refresh failed: ' . _redactSecrets($error));
-                            });
-                        },
-                        { timeout => 8 }
-                    );
-                    $http->post($url, 'Content-Type' => 'application/x-www-form-urlencoded', $formBody);
-                }
+                    ),
+                    ttlSec   => $ttlSec,
+                    now      => $now,
+                    parse    => sub {
+                        my ($data) = @_;
+                        return undef unless ref $data->{topartists} eq 'HASH' && ref $data->{topartists}->{artist} eq 'ARRAY';
+                        return _normalizeTasteCountMap(
+                            $data->{topartists}->{artist},
+                            sub { $_[0]->{playcount} || 0 },
+                            sub { $_[0]->{name} ? _normalizeArtistKey($_[0]->{name}) : '' }
+                        );
+                    },
+                    formatDone => sub { sprintf('Cached %d Last.fm artists for %s (range=%s)', $_[0], $lfmUser, $range) },
+                });
             }
 
             if ($needTracks) {
-                my $tck = "lfm_tracks_${lfmUser}_${range}_500";
-                my $tInFlight = $tasteFetchInFlight{$tck} || 0;
-                if (!defined _cacheGet($tck) && ($now - $tInFlight) > 60) {
-                    $tasteFetchInFlight{$tck} = $now;
-                    my $formBody = sprintf(
+                _fetchTasteEndpoint({
+                    key      => "lfm_tracks_${lfmUser}_${range}_500",
+                    label    => 'Last.fm top-tracks',
+                    method   => 'POST',
+                    url      => $url,
+                    formBody => sprintf(
                         'method=user.gettoptracks&user=%s&api_key=%s&period=%s&limit=500&format=json',
                         uri_escape_utf8($lfmUser),
                         uri_escape_utf8($lfmKey),
                         uri_escape_utf8($period)
-                    );
-                    my $http = Slim::Networking::SimpleAsyncHTTP->new(
-                        sub {
-                            my $res = shift;
-                            _runGuarded(undef, 'Last.fm top-tracks cache response', sub {
-                                delete $tasteFetchInFlight{$tck};
-                                my $data = eval { from_json($res->content) };
-                                return unless $data && ref $data->{toptracks} eq 'HASH' && ref $data->{toptracks}->{track} eq 'ARRAY';
-                                my %scores;
-                                my $maxCount = 1;
-                                for my $t (@{$data->{toptracks}->{track}}) {
-                                    my $c = $t->{playcount} || 0;
-                                    $maxCount = $c if $c > $maxCount;
-                                }
-                                for my $t (@{$data->{toptracks}->{track}}) {
-                                    my $artistName = (ref $t->{artist} eq 'HASH') ? ($t->{artist}{name} || '') : '';
-                                    my $trackName  = defined $t->{name} ? $t->{name} : '';
-                                    next unless length $artistName && length $trackName;
-                                    my $norm = int((($t->{playcount} || 0) / $maxCount) * 100);
-                                    $norm = 1 if $norm < 1 && ($t->{playcount} || 0) > 0;
-                                    next unless $norm > 0;
-                                    my $sk = _buildSongVersionKey($artistName, $trackName);
-                                    $scores{$sk} = $norm if length $sk && (!defined $scores{$sk} || $norm > $scores{$sk});
-                                }
-                                _cacheSet($tck, \%scores, $ttlSec);
-                                $log->info(sprintf('Cached %d Last.fm top tracks for %s (range=%s)', scalar(keys %scores), $lfmUser, $range));
-                            });
-                        },
-                        sub {
-                            my ($httpErr, $error) = @_;
-                            _runGuarded(undef, 'Last.fm top-tracks cache error', sub {
-                                delete $tasteFetchInFlight{$tck};
-                                $log->warn('Last.fm top-tracks cache refresh failed: ' . _redactSecrets($error));
-                            });
-                        },
-                        { timeout => 8 }
-                    );
-                    $http->post($url, 'Content-Type' => 'application/x-www-form-urlencoded', $formBody);
-                }
+                    ),
+                    ttlSec   => $ttlSec,
+                    now      => $now,
+                    parse    => sub {
+                        my ($data) = @_;
+                        return undef unless ref $data->{toptracks} eq 'HASH' && ref $data->{toptracks}->{track} eq 'ARRAY';
+                        return _normalizeTasteCountMap(
+                            $data->{toptracks}->{track},
+                            sub { $_[0]->{playcount} || 0 },
+                            sub {
+                                my $artistName = (ref $_[0]->{artist} eq 'HASH') ? ($_[0]->{artist}{name} || '') : '';
+                                my $trackName  = defined $_[0]->{name} ? $_[0]->{name} : '';
+                                (length $artistName && length $trackName)
+                                    ? _buildSongVersionKey($artistName, $trackName)
+                                    : '';
+                            }
+                        );
+                    },
+                    formatDone => sub { sprintf('Cached %d Last.fm top tracks for %s (range=%s)', $_[0], $lfmUser, $range) },
+                });
             }
         }
     }
