@@ -164,6 +164,28 @@ sub reset_state {
     sub execute {
         my ($self, $cmd) = @_;
         push @main::EXECUTED_COMMANDS, { clientId => $self->{id}, cmd => $cmd };
+        if ($main::SYNC_PLAYLIST_ON_EXECUTE && ref $cmd eq 'ARRAY' && ($cmd->[0] || '') eq 'playlist') {
+            my $subcmd = $cmd->[1] || '';
+            if ($subcmd eq 'add' && defined $cmd->[2]) {
+                my $tr = $main::TRACKS_BY_URL{$cmd->[2]} || MockTrack->new(id => 9999, url => $cmd->[2], title => $cmd->[2]);
+                push @main::PLAYLIST_ITEMS, $tr;
+            }
+            elsif ($subcmd eq 'move' && defined $cmd->[2] && defined $cmd->[3]) {
+                my ($from, $to) = (int($cmd->[2]), int($cmd->[3]));
+                if ($from >= 0 && $from <= $#main::PLAYLIST_ITEMS && $to >= 0 && $to <= $#main::PLAYLIST_ITEMS) {
+                    my ($item) = splice @main::PLAYLIST_ITEMS, $from, 1;
+                    splice @main::PLAYLIST_ITEMS, $to, 0, $item;
+                }
+            }
+            elsif ($subcmd eq 'delete' && defined $cmd->[2]) {
+                my $idx = int($cmd->[2]);
+                splice @main::PLAYLIST_ITEMS, $idx, 1 if $idx >= 0 && $idx <= $#main::PLAYLIST_ITEMS;
+            }
+            elsif ($subcmd eq 'index' && defined $cmd->[2]) {
+                my $idx = int($cmd->[2]);
+                $main::CURRENT_SONG = $main::PLAYLIST_ITEMS[$idx] if $idx >= 0 && $idx <= $#main::PLAYLIST_ITEMS;
+            }
+        }
         return 1;
     }
 }

@@ -1365,7 +1365,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -1864,6 +1864,341 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($stS);
         is($stS->{selected}[0] ? $stS->{selected}[0]->url : '', $csB->url, 'Library View fallback sortByTaste ranks by track taste score in track mode');
     }
+}
+
+# v1.2.9: Score breakdown, rejected examples, preview steering & Live DSTM Feed
+{
+    my $v9Cache = Slim::Utils::Cache->new('omniflow');
+    local $main::PREFS{listenbrainzUsername} = 'v9_lb_user';
+    local $main::PREFS{lastfmUsername}       = '';
+    local $main::PREFS{lastfmApiKey}         = '';
+    $v9Cache->set('lb_artists_v9_lb_user_all_time_500', { 'v9 artist high' => 100, 'v9 artist fb' => 88 });
+    $v9Cache->set('lb_tracks_v9_lb_user_all_time_1000', { 'v9 artist hit::track hit' => 94 });
+
+    my $v9Seed = MockTrack->new(id => 9600, url => 'file:///music/V9/seed.flac', title => 'V9 Seed', artist => 'V9 Seed Artist', album => 'S', genre => 'Rock', secs => 210);
+    my $v9Hit  = MockTrack->new(id => 9601, url => 'file:///music/V9/hit.flac',  title => 'Track Hit', artist => 'V9 Artist Hit', album => 'H1', genre => 'Rock', secs => 210);
+    my $v9Fb   = MockTrack->new(id => 9602, url => 'file:///music/V9/fb.flac',   title => 'Unmatched Song', artist => 'V9 Artist Fb', album => 'F1', genre => 'Rock', secs => 210);
+    my $v9Client = MockClient->new('v9_player', 'Living Room');
+    local @main::CLIENTS = ($v9Client);
+    local $main::TRACKS_BY_URL{$v9Seed->url} = $v9Seed;
+    local $main::TRACKS_BY_URL{$v9Hit->url}  = $v9Hit;
+    local $main::TRACKS_BY_URL{$v9Fb->url}   = $v9Fb;
+
+    # 1. _getTasteScoreDetails across track / both (hit + artist_fallback) / artist / off
+    my $tdTrack = Plugins::OmniFlow::Plugin::_getTasteScoreDetails($v9Hit, { tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'track' });
+    is($tdTrack->{score}, 94, '_getTasteScoreDetails track mode returns track score');
+    is($tdTrack->{basis}, 'track', '_getTasteScoreDetails track mode reports track basis');
+
+    my $tdBothHit = Plugins::OmniFlow::Plugin::_getTasteScoreDetails($v9Hit, { tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'both' });
+    is($tdBothHit->{basis}, 'track', '_getTasteScoreDetails both mode reports track basis when track matches');
+
+    my $tdBothFb = Plugins::OmniFlow::Plugin::_getTasteScoreDetails($v9Fb, { tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'both' });
+    is($tdBothFb->{score}, 88, '_getTasteScoreDetails both mode falls back to artist score');
+    is($tdBothFb->{basis}, 'artist_fallback', '_getTasteScoreDetails both mode reports artist_fallback basis');
+
+    my $tdArt = Plugins::OmniFlow::Plugin::_getTasteScoreDetails($v9Fb, { tasteSource => 'listenbrainz', tasteRange => 'all_time', tasteLevel => 'artist' });
+    is($tdArt->{score}, 88, '_getTasteScoreDetails artist mode returns artist score');
+    is($tdArt->{basis}, 'artist', '_getTasteScoreDetails artist mode reports artist basis');
+
+    my $tdOff = Plugins::OmniFlow::Plugin::_getTasteScoreDetails($v9Hit, { tasteSource => 'off' });
+    is($tdOff->{score}, 0, '_getTasteScoreDetails off mode returns 0');
+    is($tdOff->{basis}, 'off', '_getTasteScoreDetails off mode reports off basis');
+
+    # 2. _evaluateCandidateTracks populates scoreByUrl, rejectedSamples (capped <= 15), and roundRunnerUps (capped <= 5)
+    my @v9Good;
+    my @v9Low;
+    for my $i (1 .. 7) {
+        my $t = MockTrack->new(id => 9610 + $i, url => "file:///music/V9/good_$i.flac", title => "Good $i", artist => "GoodArtist $i", album => "GoodAlb $i", genre => 'Rock', secs => 200);
+        $main::TRACKS_BY_URL{$t->url} = $t;
+        $main::MOCK_PERSISTENT{$t->url} = { rating => 80 };
+        push @v9Good, $t;
+    }
+    for my $i (1 .. 20) {
+        my $t = MockTrack->new(id => 9630 + $i, url => "file:///music/V9/low_$i.flac", title => "Low $i", artist => "LowArtist $i", album => "LowAlb $i", genre => 'Rock', secs => 200);
+        $main::TRACKS_BY_URL{$t->url} = $t;
+        $main::MOCK_PERSISTENT{$t->url} = { rating => 20 };
+        push @v9Low, $t;
+    }
+
+    my $v9Prof = {
+        %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+        id                 => 'v9_prof',
+        name               => 'V9 Profile',
+        mixSource          => 'musicip',
+        minRating          => 60,
+        unratedMode        => 'exclude',
+        trackRepeatDays    => 0,
+        dedupeSongVersions => 0,
+        artistCooldown     => 0,
+        albumCooldown      => 0,
+        trackCooldown      => 0,
+        mixGenre           => 0,
+        popularityMode     => 'off',
+        tasteSource        => 'off',
+        tasteWeight        => 25,
+        tracksToAdd        => 1,
+    };
+    my $newV9Skips = sub {
+        return { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0 };
+    };
+    my $stEval = {
+        client => $v9Client, profile => $v9Prof, libraryId => '', seeds => [$v9Seed], seedUrlSet => { $v9Seed->url => 1 },
+        wanted => 1, selected => [], fallbackUnrated => [], seenUrls => {}, skipStats => $newV9Skips->(),
+        unratedSlots => 0, elapsedMs => 0,
+        tasteCached => 0, tasteChecked => 0, tasteHits => 0, dryRun => 1, dryRunHistory => [],
+    };
+    Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($stEval, $v9Seed, [ @v9Low, @v9Good ], 'MusicIP');
+    is(scalar(@{$stEval->{selected}}), 1, 'v9 evaluate picks wanted=1 track');
+    my $selU9 = $stEval->{selected}[0]->url;
+    ok(ref $stEval->{scoreByUrl}{$selU9} eq 'HASH' && $stEval->{scoreByUrl}{$selU9}{route} eq 'rated', 'v9 scoreByUrl populates score breakdown and route');
+    is(scalar(@{$stEval->{rejectedSamples}}), 15, 'v9 rejectedSamples capped at 15 unique items');
+    is($stEval->{rejectedSamples}[0]{reason}, 'ratingLow', 'v9 rejectedSamples records rejection reason');
+    Plugins::OmniFlow::Plugin::_pushRejectedSample($stEval, $v9Low[0], 'ratingLow', '20 < 60');
+    is(scalar(@{$stEval->{rejectedSamples}}), 15, 'v9 _pushRejectedSample deduplicates identical samples');
+    is(scalar(@{$stEval->{roundRunnerUps}}), 5, 'v9 roundRunnerUps capped at 5 alternatives');
+
+    # 3. Dry-run steering: status altCount + rejectedSamples, replace, play updated list, exhaust alternatives, remove, 405 GET
+    {
+        my @lines = map {
+            my $p = $_->url;
+            $p =~ s{^file://}{};
+            $p;
+        } (@v9Low[0..1], @v9Good[0..3]);
+        local $main::NEXT_HTTP_BODY = join("\n", @lines) . "\n";
+        my $steerJob = Plugins::OmniFlow::Plugin::startProfileTestRun({
+            profile     => $v9Prof,
+            client      => $v9Client,
+            artist      => 'V9 Seed Artist',
+            title       => 'V9 Seed',
+            targetCount => 1,
+        });
+        my $st0 = Plugins::OmniFlow::Plugin::getProfileTestStatus($steerJob);
+        is($st0->{status}, 'done', 'steering dry-run finishes cleanly');
+        is($st0->{foundCount}, 1, 'steering dry-run finds 1 target track');
+        is($st0->{tracks}[0]{altCount}, 3, 'steering status exposes 3 runner-up alternatives');
+        ok(ref $st0->{tracks}[0]{scoreInfo} eq 'HASH' && $st0->{tracks}[0]{scoreInfo}{route} eq 'rated', 'steering status exposes track scoreInfo');
+        ok(scalar(@{$st0->{rejectedSamples}}) == 2, 'steering status exposes captured rejectedSamples');
+
+        my $origUrl = $st0->{tracks}[0]{url} || '';
+        my $rep1 = Plugins::OmniFlow::Plugin::mutateProfileTestRun({ jobId => $steerJob, action => 'replace', index => 0 });
+        is($rep1->{status}, 'done', 'mutate replace succeeds');
+        is($rep1->{lastAction}, 'replaced', 'mutate replace sets lastAction=replaced');
+        ok(($rep1->{tracks}[0]{url} || '') ne $origUrl, 'mutate replace swaps to alternative track');
+        is($rep1->{tracks}[0]{altCount}, 2, 'mutate replace decrements remaining altCount from 3 to 2');
+
+        @main::EXECUTED_COMMANDS = ();
+        my $playSteer = Plugins::OmniFlow::Plugin::playProfileTestRun({ jobId => $steerJob, player => $v9Client->id });
+        is($playSteer->{status}, 'ok', 'playProfileTestRun plays steered preview list');
+        ok(
+            scalar(grep { $_->{cmd}[0] eq 'playlist' && $_->{cmd}[1] eq 'play' && $_->{cmd}[2] eq ($rep1->{tracks}[0]{url} || '') } @main::EXECUTED_COMMANDS) == 1,
+            'playProfileTestRun queues replaced track URL instead of original'
+        );
+
+        Plugins::OmniFlow::Plugin::mutateProfileTestRun({ jobId => $steerJob, action => 'replace', index => 0 });
+        Plugins::OmniFlow::Plugin::mutateProfileTestRun({ jobId => $steerJob, action => 'replace', index => 0 });
+        my $repExhausted = Plugins::OmniFlow::Plugin::mutateProfileTestRun({ jobId => $steerJob, action => 'replace', index => 0 });
+        is($repExhausted->{error}, 'no_alternative', 'mutate replace returns no_alternative when alternatives exhausted');
+
+        my $rem = Plugins::OmniFlow::Plugin::mutateProfileTestRun({ jobId => $steerJob, action => 'remove', index => 0 });
+        is($rem->{status}, 'done', 'mutate remove succeeds');
+        is($rem->{lastAction}, 'removed', 'mutate remove sets lastAction=removed');
+        is($rem->{foundCount}, 0, 'mutate remove splices row from preview tracks');
+
+        my $mutGetRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebTestMutate($v9Client, { jobId => $steerJob, action => 'remove', index => 0 }, undef, MockHttpConn->new('GET'), $mutGetRes);
+        is($mutGetRes->code, 405, '_handleWebTestMutate rejects GET with HTTP 405');
+    }
+
+    # 4. Live DSTM Feed (!dryRun) ring buffer cap (<= 10) + newest-first order + shutdownPlugin cleanup
+    Plugins::OmniFlow::Plugin::shutdownPlugin();
+    my $v9LiveProf = { %$v9Prof, unratedMode => 'ratio', unratedRatioCount => 1, unratedRatioInterval => 10 };
+    for my $round (1 .. 12) {
+        my $fbUnr = MockTrack->new(id => 9670 + $round, url => "file:///music/V9/fb_live_$round.flac", title => "LiveFB $round", artist => "LiveArtist $round", album => "LiveAlb $round", genre => 'Rock', secs => 200);
+        local $main::TRACKS_BY_URL{$fbUnr->url} = $fbUnr;
+        my $stLive = {
+            client => $v9Client, profile => $v9LiveProf, libraryId => '', libraryViewSize => 0,
+            seeds => [$v9Seed], seedUrlSet => { $v9Seed->url => 1 },
+            attempt => 1, maxRetries => 1, elapsedMs => 5,
+            wanted => 1, selected => [],
+            fallbackUnrated => [ { track => $fbUnr, acoustic => 65, pop => 0 } ],
+            seenUrls => {}, skipStats => $newV9Skips->(), cb => sub {},
+        };
+        Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($stLive);
+    }
+    my $feed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($v9Client->id);
+    is($feed->{status}, 'ok', 'getLiveDstmFeed returns ok');
+    is(scalar(@{$feed->{rounds}}), 10, 'getLiveDstmFeed caps history at 10 recent rounds');
+    ok(@{$feed->{rounds}} >= 10 && ($feed->{rounds}[0]{seq} || 0) > ($feed->{rounds}[9]{seq} || 0), 'getLiveDstmFeed orders newest round first');
+    is((@{$feed->{rounds}} && $feed->{rounds}[0]{selected}[0]{scoreInfo}{route}) || '', 'fallback_unrated', 'getLiveDstmFeed retains scoreInfo breakdown');
+
+    Plugins::OmniFlow::Plugin::shutdownPlugin();
+    my $clearedFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($v9Client->id);
+    is(scalar(@{$clearedFeed->{rounds}}), 0, 'shutdownPlugin clears live DSTM feed history');
+
+    # 5. Instant excludeFromProfile (exact track + Undo) + _handleWebProfileExclude + CSRF registration
+    local $main::PREFS{defaultProfileId} = 'default';
+    local $main::PREFS{excludedArtists} = '';
+    local $main::PREFS{excludedTracks} = '';
+    local $main::PREFS{profilesJson} = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","libraryViewMode":"all","excludedArtists":"","excludedTitleKeywords":"","excludedTracks":""},{"id":"focus","name":"Focus Flow","mixSource":"musicip","minRating":80,"unratedMode":"exclude","libraryViewMode":"all","excludedArtists":"","excludedTitleKeywords":"","excludedTracks":""}]';
+    local $main::CLIENT_PREFS{$v9Client->id}{provider} = "PLUGIN_OMNIFLOW_PROFILE_focus";
+
+    my $exPlayerFocus = Plugins::OmniFlow::Plugin::excludeFromProfile({ player => $v9Client->id, field => 'artist', value => 'The Beatles' });
+    is($exPlayerFocus->{status}, 'ok', 'excludeFromProfile resolves player active DSTM profile');
+    is($exPlayerFocus->{profileId}, 'focus', 'excludeFromProfile targets focus profile from player DSTM pref');
+    is($exPlayerFocus->{added}, 1, 'excludeFromProfile marks new exclusion as added=1');
+    ok($exPlayerFocus->{updatedValue} =~ /The Beatles/, 'excludeFromProfile updates excludedArtists');
+
+    my $exDup = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'focus', field => 'artist', value => 'the beatles' });
+    is($exDup->{added}, 0, 'excludeFromProfile deduplicates artist exclusions case-insensitively');
+
+    my $exDefTitle = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'default', field => 'title', value => 'Remix' });
+    is($exDefTitle->{status}, 'ok', 'excludeFromProfile updates title keyword exclusions on default profile');
+    ok($exDefTitle->{updatedValue} =~ /Remix/, 'excludeFromProfile appends title keyword');
+
+    my $exDefArtist = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'default', field => 'artist', value => 'Coldplay' });
+    is($exDefArtist->{status}, 'ok', 'excludeFromProfile updates default profile artist exclusions');
+    ok(($main::PREFS{excludedArtists} || '') =~ /Coldplay/, 'excludeFromProfile syncs legacy pref for default profile');
+
+    my $exUndoArtist = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'default', field => 'artist', action => 'remove', value => 'coldplay' });
+    is($exUndoArtist->{status}, 'ok', 'excludeFromProfile action=remove succeeds for artist');
+    is($exUndoArtist->{removed}, 1, 'excludeFromProfile action=remove marks removed=1');
+    is($main::PREFS{excludedArtists}, '', 'excludeFromProfile action=remove removes artist from default legacy pref');
+
+    my $exTrack1 = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'default', field => 'track', value => 'Aerosmith - Something' });
+    is($exTrack1->{status}, 'ok', 'excludeFromProfile field=track succeeds');
+    is($exTrack1->{field}, 'excludedTracks', 'excludeFromProfile field=track maps to excludedTracks');
+    is($exTrack1->{added}, 1, 'excludeFromProfile field=track sets added=1');
+
+    my $exTrack2 = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'default', field => 'track', value => 'The Beatles - Hello, Goodbye' });
+    is($exTrack2->{status}, 'ok', 'excludeFromProfile field=track handles commas safely via newlines');
+    my $exTrackDup = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'default', field => 'track', value => 'Beatles - hello, goodbye' });
+    is($exTrackDup->{added}, 0, 'excludeFromProfile field=track deduplicates normalized artist/title');
+
+    my $tExactAero   = MockTrack->new(id => 9691, url => 'file:///music/V9/aero_something.flac', title => 'Something', artist => 'Aerosmith', album => 'Get a Grip', genre => 'Rock', secs => 200);
+    my $tExactComma  = MockTrack->new(id => 9692, url => 'file:///music/V9/beatles_hello.flac', title => 'Hello, Goodbye', artist => 'The Beatles', album => 'Magical Mystery Tour', genre => 'Rock', secs => 200);
+    my $tSubDaft     = MockTrack->new(id => 9693, url => 'file:///music/V9/daft_something_about.flac', title => 'Something About Us', artist => 'Daft Punk', album => 'Discovery', genre => 'Electronic', secs => 200);
+    my $tOtherArt    = MockTrack->new(id => 9694, url => 'file:///music/V9/beatles_something.flac', title => 'Something', artist => 'The Beatles', album => 'Abbey Road', genre => 'Rock', secs => 200);
+    my $tSameAlb     = MockTrack->new(id => 9695, url => 'file:///music/V9/other_alb_something.flac', title => 'Come Together', artist => 'Another Band', album => 'Something', genre => 'Rock', secs => 200);
+    my $exactProf    = { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, excludedArtists => '', excludedTitleKeywords => '', excludedTracks => ($main::PREFS{excludedTracks} || '') };
+    is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tExactAero, $tExactAero->url, $exactProf), 1, '_isExcludedTrack blocks exact excludedTracks Artist - Title match');
+    is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tExactComma, $tExactComma->url, $exactProf), 1, '_isExcludedTrack blocks exact excludedTracks entry containing comma');
+    is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tSubDaft, $tSubDaft->url, $exactProf), 0, '_isExcludedTrack does NOT substring-block Something About Us');
+    is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tOtherArt, $tOtherArt->url, $exactProf), 0, '_isExcludedTrack does NOT block same title by different artist');
+    is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tSameAlb, $tSameAlb->url, $exactProf), 0, '_isExcludedTrack does NOT block unrelated track whose album is Something');
+
+    my $exUndoTrack = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'default', field => 'track', action => 'remove', value => 'Aerosmith - Something' });
+    is($exUndoTrack->{removed}, 1, 'excludeFromProfile action=remove removes exact track');
+    ok(($main::PREFS{excludedTracks} || '') eq 'The Beatles - Hello, Goodbye', 'excludeFromProfile action=remove keeps remaining excludedTracks intact');
+
+    my $exGetRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebProfileExclude($v9Client, { field => 'artist', value => 'Foo' }, undef, MockHttpConn->new('GET'), $exGetRes);
+    is($exGetRes->code, 405, '_handleWebProfileExclude rejects GET with HTTP 405');
+
+    my $exBadRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebProfileExclude($v9Client, { field => 'invalid', value => 'Foo' }, undef, MockHttpConn->new('POST'), $exBadRes);
+    is($exBadRes->code, 400, '_handleWebProfileExclude rejects invalid field with HTTP 400');
+
+    my $exBadActRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebProfileExclude($v9Client, { field => 'track', action => 'drop', value => 'A - B' }, undef, MockHttpConn->new('POST'), $exBadActRes);
+    is($exBadActRes->code, 400, '_handleWebProfileExclude rejects invalid action with HTTP 400');
+
+    local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
+    local @main::PROTECTED_URIS = ();
+    local %main::REGISTERED_PAGES = ();
+    Plugins::OmniFlow::Plugin->initPlugin();
+    ok(scalar(grep { $_ =~ m{test/mutate\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on test/mutate.json');
+    ok(scalar(grep { $_ =~ m{live/feed\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/feed.json');
+    ok(scalar(grep { $_ =~ m{live/replace\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/replace.json');
+    ok(scalar(grep { $_ =~ m{profile/exclude\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on profile/exclude.json');
+
+    # 6. Top 5 candidates across fallback_unrated & library_view + replaceLiveDstmTrack (upcoming & current)
+    Plugins::OmniFlow::Plugin::shutdownPlugin();
+    my @fbPool;
+    for my $i (1 .. 7) {
+        my $t = MockTrack->new(id => 9710 + $i, url => "file:///music/V9/fb_top_$i.flac", title => "FBTop $i", artist => "FBArtist $i", album => "FBAlb $i", genre => 'Rock', secs => 200);
+        $main::TRACKS_BY_URL{$t->url} = $t;
+        push @fbPool, { track => $t, acoustic => 100 - ($i * 5), pop => 0 };
+    }
+    my $stTopFb = {
+        client => $v9Client, profile => $v9LiveProf, libraryId => '', libraryViewSize => 0,
+        seeds => [$v9Seed], seedUrlSet => { $v9Seed->url => 1 },
+        attempt => 1, maxRetries => 1, elapsedMs => 5,
+        wanted => 2, selected => [],
+        fallbackUnrated => \@fbPool,
+        seenUrls => {}, skipStats => $newV9Skips->(), cb => sub {},
+    };
+    Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($stTopFb);
+    my $topFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($v9Client->id);
+    my $topRound = $topFeed->{rounds}[0];
+    is(scalar(@{$topRound->{selected}}), 2, 'fallbackUnrated selects wanted=2 live tracks');
+    is(scalar(@{$topRound->{topCandidates}}), 5, 'fallbackUnrated live round populates Top 5 candidates');
+    ok(
+        ($topRound->{topCandidates}[0]{scoreInfo}{total} || 0) >= ($topRound->{topCandidates}[4]{scoreInfo}{total} || 0),
+        'topCandidates are ordered by score descending'
+    );
+    is($topRound->{topCandidates}[0]{scoreInfo}{route}, 'fallback_unrated', 'fallbackUnrated runner-ups retain fallback_unrated route');
+
+    # Swap 1st choice in upcoming playlist slot [seed, choice1, choice2]
+    local $main::SYNC_PLAYLIST_ON_EXECUTE = 1;
+    local $main::CURRENT_SONG = $v9Seed;
+    local @main::PLAYLIST_ITEMS = ($v9Seed, $fbPool[0]->{track}, $fbPool[1]->{track});
+    @main::EXECUTED_COMMANDS = ();
+    my $cand0Url = $topRound->{topCandidates}[0]{url};
+    my $old0Url  = $topRound->{selected}[0]{url};
+    my $repLive = Plugins::OmniFlow::Plugin::replaceLiveDstmTrack({
+        player       => $v9Client->id,
+        seq          => $topRound->{seq},
+        replaceIndex => 0,
+        candidateUrl => $cand0Url,
+    });
+    is($repLive->{status}, 'ok', 'replaceLiveDstmTrack returns ok for upcoming queued track');
+    is($repLive->{replaced}, 1, 'replaceLiveDstmTrack marks replaced=1');
+    is($repLive->{rounds}[0]{selected}[0]{url}, $cand0Url, 'replaceLiveDstmTrack updates round selected[0] to candidate');
+    is($main::PLAYLIST_ITEMS[1]->url, $cand0Url, 'replaceLiveDstmTrack replaces upcoming playlist slot in-place');
+    is($main::PLAYLIST_ITEMS[2]->url, $fbPool[1]->{track}->url, 'replaceLiveDstmTrack preserves subsequent playlist items');
+    ok(
+        scalar(grep { $_->{url} eq $old0Url } @{$repLive->{rounds}[0]{topCandidates}}) == 1,
+        'replaceLiveDstmTrack puts replaced track back into topCandidates'
+    );
+    ok(
+        scalar(grep { $_->{cmd}[1] eq 'move' } @main::EXECUTED_COMMANDS) >= 1 &&
+        scalar(grep { $_->{cmd}[1] eq 'delete' } @main::EXECUTED_COMMANDS) >= 1,
+        'replaceLiveDstmTrack uses playlist add + move + delete without clearing queue'
+    );
+
+    # Swap when candidate slot is currently playing ($CURRENT_SONG eq replaced track)
+    local $main::CURRENT_SONG = $main::PLAYLIST_ITEMS[1];
+    my $cand1Url = $repLive->{rounds}[0]{topCandidates}[0]{url};
+    my $repNow = Plugins::OmniFlow::Plugin::replaceLiveDstmTrack({
+        player       => $v9Client->id,
+        seq          => $topRound->{seq},
+        replaceIndex => 0,
+        candidateUrl => $cand1Url,
+    });
+    is($repNow->{status}, 'ok', 'replaceLiveDstmTrack supports replacing currently playing track');
+    is($main::PLAYLIST_ITEMS[1]->url, $cand1Url, 'currently playing replacement occupies playlist slot cleanly');
+    ok(
+        scalar(grep { $_->{cmd}[1] eq 'index' } @main::EXECUTED_COMMANDS) >= 1,
+        'currently playing replacement switches playback via playlist index'
+    );
+
+    # Error guards & HTTP checks for live/replace.json
+    local @main::PLAYLIST_ITEMS = ($v9Seed);
+    my $repMissing = Plugins::OmniFlow::Plugin::replaceLiveDstmTrack({
+        player       => $v9Client->id,
+        seq          => $topRound->{seq},
+        replaceIndex => 0,
+        candidateUrl => $repNow->{rounds}[0]{topCandidates}[0]{url},
+    });
+    is($repMissing->{error}, 'not_in_playlist', 'replaceLiveDstmTrack returns not_in_playlist when track already left queue');
+
+    my $liveRepGetRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebLiveReplace($v9Client, { seq => $topRound->{seq} }, undef, MockHttpConn->new('GET'), $liveRepGetRes);
+    is($liveRepGetRes->code, 405, '_handleWebLiveReplace rejects GET with HTTP 405');
+
+    my $liveRepPostErr = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebLiveReplace($v9Client, { seq => $topRound->{seq}, replaceIndex => 0, candidateUrl => 'file:///missing.flac' }, undef, MockHttpConn->new('POST'), $liveRepPostErr);
+    is($liveRepPostErr->code, 400, '_handleWebLiveReplace returns HTTP 400 when candidate not found');
 }
 
 print "1..$tests\n";

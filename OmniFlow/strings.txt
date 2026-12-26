@@ -446,6 +446,22 @@ PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS_DESC
 	ES	Palabras separadas por comas buscadas en el título o álbum.
 	IT	Parole separate da virgole cercate nel titolo o nell’album.
 
+PLUGIN_OMNIFLOW_EXCLUDED_TRACKS
+	EN	Excluded tracks (exact)
+	NL	Uitgesloten nummers (exact)
+	DE	Ausgeschlossene Titel (exakt)
+	FR	Titres exclus (exact)
+	ES	Pistas excluidas (exacto)
+	IT	Brani esclusi (esatto)
+
+PLUGIN_OMNIFLOW_EXCLUDED_TRACKS_DESC
+	EN	One exact track per line as Artist - Title. Blocks only that exact song without affecting similar titles or albums.
+	NL	Eén exact nummer per regel als Artiest - Titel. Blokkeert alleen dat exacte nummer zonder andere titels of albums te raken.
+	DE	Ein exakter Titel pro Zeile als Interpret - Titel. Sperrt nur genau diesen Titel ohne andere Titel oder Alben zu treffen.
+	FR	Un titre exact par ligne au format Artiste - Titre. Bloque uniquement ce morceau exact sans toucher aux autres titres ou albums.
+	ES	Una pista exacta por línea como Artista - Título. Bloquea solo esa pista exacta sin afectar otros títulos o álbumes.
+	IT	Un brano esatto per riga come Artista - Titolo. Blocca solo quel brano esatto senza colpire altri titoli o album.
+
 PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS
 	EN	Exclude compilations
 	NL	Compilaties uitsluiten
@@ -1693,6 +1709,430 @@ PLUGIN_OMNIFLOW_TEST_EMPTY
 	FR	Aucune piste ne correspond aux filtres de ce profil.
 	ES	Ninguna pista cumplió los filtros del perfil.
 	IT	Nessun brano ha soddisfatto i filtri del profilo.
+
+PLUGIN_OMNIFLOW_TEST_COL_SCORE
+	EN	Score & route
+	NL	Score & route
+	DE	Score & Route
+	FR	Score & route
+	ES	Puntuación y ruta
+	IT	Punteggio e percorso
+
+PLUGIN_OMNIFLOW_TEST_COL_ACTIONS
+	EN	Actions
+	NL	Acties
+	DE	Aktionen
+	FR	Actions
+	ES	Acciones
+	IT	Azioni
+
+PLUGIN_OMNIFLOW_TEST_BTN_REPLACE
+	EN	Replace
+	NL	Vervang
+	DE	Ersetzen
+	FR	Remplacer
+	ES	Reemplazar
+	IT	Sostituisci
+
+PLUGIN_OMNIFLOW_TEST_BTN_REMOVE
+	EN	Remove
+	NL	Weg
+	DE	Entfernen
+	FR	Retirer
+	ES	Quitar
+	IT	Rimuovi
+
+PLUGIN_OMNIFLOW_TEST_BTN_EXCL_ARTIST
+	EN	Block artist
+	NL	Blokkeer artiest
+	DE	Interpret sperren
+	FR	Bloquer l’artiste
+	ES	Bloquear artista
+	IT	Blocca artista
+
+PLUGIN_OMNIFLOW_TEST_BTN_EXCL_TITLE
+	EN	Block track
+	NL	Blokkeer nummer
+	DE	Titel sperren
+	FR	Bloquer ce titre
+	ES	Bloquear pista
+	IT	Blocca brano
+
+PLUGIN_OMNIFLOW_BTN_BLOCKED
+	EN	Blocked
+	NL	Geblokkeerd
+	DE	Gesperrt
+	FR	Bloqué
+	ES	Bloqueado
+	IT	Bloccato
+
+PLUGIN_OMNIFLOW_TIP_BLOCK_ARTIST
+	EN	Exclude artist {value} in profile {profile}.
+	NL	Sluit artiest {value} uit in profiel {profile}.
+	DE	Interpret {value} im Profil {profile} ausschließen.
+	FR	Exclure l’artiste {value} du profil {profile}.
+	ES	Excluir al artista {value} en el perfil {profile}.
+	IT	Escludi l’artista {value} nel profilo {profile}.
+
+PLUGIN_OMNIFLOW_TIP_BLOCK_TRACK
+	EN	Exclude only exact track {value} in profile {profile} (does not block other songs with similar words).
+	NL	Sluit alleen exact nummer {value} uit in profiel {profile} (raakt geen andere nummers met dezelfde woorden).
+	DE	Nur den exakten Titel {value} im Profil {profile} ausschließen (trifft keine anderen Songs).
+	FR	Exclure uniquement le titre exact {value} du profil {profile} (sans bloquer d’autres morceaux).
+	ES	Excluir solo la pista exacta {value} en el perfil {profile} (no afecta a otros temas).
+	IT	Escludi solo il brano esatto {value} nel profilo {profile} (non blocca altri brani).
+
+PLUGIN_OMNIFLOW_TIP_BLOCKED
+	EN	Already excluded in profile {profile}.
+	NL	Al uitgesloten in profiel {profile}.
+	DE	Bereits im Profil {profile} ausgeschlossen.
+	FR	Déjà exclu dans le profil {profile}.
+	ES	Ya excluido en el perfil {profile}.
+	IT	Già escluso nel profilo {profile}.
+
+PLUGIN_OMNIFLOW_TIP_TEST_SAVE_HINT
+	EN	Click Apply at the bottom to save.
+	NL	Klik onderaan op Apply om op te slaan.
+	DE	Unten Übernehmen klicken zum Speichern.
+	FR	Cliquez sur Appliquer en bas pour enregistrer.
+	ES	Pulsa Aplicar abajo para guardar.
+	IT	Clicca Applica in basso per salvare.
+
+PLUGIN_OMNIFLOW_TEST_NO_ALT
+	EN	No alternative left in this round.
+	NL	Geen alternatief meer beschikbaar in deze ronde.
+	DE	Keine Alternative mehr in dieser Runde.
+	FR	Plus d’alternative dans ce tour.
+	ES	No queda ninguna alternativa en esta ronda.
+	IT	Nessuna alternativa disponibile in questo round.
+
+PLUGIN_OMNIFLOW_TEST_REPLACED
+	EN	Track replaced.
+	NL	Nummer vervangen.
+	DE	Titel ersetzt.
+	FR	Piste remplacée.
+	ES	Pista reemplazada.
+	IT	Brano sostituito.
+
+PLUGIN_OMNIFLOW_TEST_REMOVED
+	EN	Track removed from preview.
+	NL	Nummer verwijderd uit proeflijst.
+	DE	Titel aus Vorschau entfernt.
+	FR	Piste retirée de l’aperçu.
+	ES	Pista eliminada de la vista previa.
+	IT	Brano rimosso dall’anteprima.
+
+PLUGIN_OMNIFLOW_TEST_EXCL_ADDED
+	EN	Added to profile exclusions (click Apply to save permanently).
+	NL	Toegevoegd aan profieluitsluitingen (klik op Apply om definitief op te slaan).
+	DE	Zu Profilausschlüssen hinzugefügt (Übernehmen klicken zum dauerhaften Speichern).
+	FR	Ajouté aux exclusions du profil (cliquez sur Appliquer pour enregistrer).
+	ES	Añadido a las exclusiones del perfil (pulsa Aplicar para guardar).
+	IT	Aggiunto alle esclusioni del profilo (clicca Applica per salvare).
+
+PLUGIN_OMNIFLOW_TEST_REJECTED_TITLE
+	EN	Rejected candidate examples
+	NL	Voorbeelden van afvallers
+	DE	Beispiele abgelehnter Titel
+	FR	Exemples de pistes rejetées
+	ES	Ejemplos de pistas descartadas
+	IT	Esempi di brani scartati
+
+PLUGIN_OMNIFLOW_SCORE_AC
+	EN	Acoustic
+	NL	Akoestiek
+	DE	Akustik
+	FR	Acoustique
+	ES	Acústica
+	IT	Acustica
+
+PLUGIN_OMNIFLOW_SCORE_TASTE
+	EN	Taste
+	NL	Smaak
+	DE	Geschmack
+	FR	Goût
+	ES	Gusto
+	IT	Gusto
+
+PLUGIN_OMNIFLOW_SCORE_POP
+	EN	Popularity
+	NL	Populariteit
+	DE	Beliebtheit
+	FR	Popularité
+	ES	Popularidad
+	IT	Popolarità
+
+PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK
+	EN	track
+	NL	liedje
+	DE	Titel
+	FR	titre
+	ES	pista
+	IT	brano
+
+PLUGIN_OMNIFLOW_TASTE_BASIS_FALLBACK
+	EN	artist fallback
+	NL	artiest-terugval
+	DE	Interpret-Fallback
+	FR	repli artiste
+	ES	respaldo artista
+	IT	fallback artista
+
+PLUGIN_OMNIFLOW_TASTE_BASIS_ARTIST
+	EN	artist
+	NL	artiest
+	DE	Interpret
+	FR	artiste
+	ES	artista
+	IT	artista
+
+PLUGIN_OMNIFLOW_ROUTE_RATED
+	EN	rated
+	NL	beoordeeld
+	DE	bewertet
+	FR	noté
+	ES	puntuado
+	IT	valutato
+
+PLUGIN_OMNIFLOW_ROUTE_RATIO
+	EN	unrated ratio
+	NL	onbeoordeeld (ratio)
+	DE	unbewertet (Quote)
+	FR	non noté (ratio)
+	ES	sin puntuar (ratio)
+	IT	senza voto (rapporto)
+
+PLUGIN_OMNIFLOW_ROUTE_FALLBACK
+	EN	unrated fallback
+	NL	onbeoordeeld (terugval)
+	DE	unbewertet (Fallback)
+	FR	non noté (repli)
+	ES	sin puntuar (respaldo)
+	IT	senza voto (fallback)
+
+PLUGIN_OMNIFLOW_ROUTE_LV
+	EN	Library View
+	NL	Library View
+	DE	Library View
+	FR	Library View
+	ES	Library View
+	IT	Library View
+
+PLUGIN_OMNIFLOW_LIVE_TITLE
+	EN	Live DSTM feed
+	NL	Live DSTM-keuzes
+	DE	Live-DSTM-Verlauf
+	FR	Flux DSTM en direct
+	ES	Registro DSTM en directo
+	IT	Feed DSTM live
+
+PLUGIN_OMNIFLOW_LIVE_DESC
+	EN	Inspect recent DSTM rounds for a player and block unwanted artists or exact tracks immediately.
+	NL	Bekijk recente DSTM-rondes van een speler en blokkeer ongewenste artiesten of exacte nummers direct.
+	DE	Zeigt die letzten DSTM-Runden eines Players und sperrt unerwünschte Interpreten oder exakte Titel sofort.
+	FR	Consultez les derniers tours DSTM d’un lecteur et bloquez immédiatement artistes ou titres exacts.
+	ES	Consulta las últimas rondas DSTM de un reproductor y bloquea artistas o pistas exactas al instante.
+	IT	Controlla gli ultimi round DSTM di un lettore e blocca subito artisti o brani esatti.
+
+PLUGIN_OMNIFLOW_LIVE_REFRESH
+	EN	Refresh
+	NL	Ververs
+	DE	Aktualisieren
+	FR	Actualiser
+	ES	Actualizar
+	IT	Aggiorna
+
+PLUGIN_OMNIFLOW_LIVE_AUTO
+	EN	Auto-refresh (5s)
+	NL	Auto-verversen (5s)
+	DE	Auto-Aktualisierung (5 s)
+	FR	Actualisation auto (5 s)
+	ES	Autoactualizar (5 s)
+	IT	Aggiornamento auto (5 s)
+
+PLUGIN_OMNIFLOW_LIVE_EMPTY
+	EN	No recent DSTM rounds recorded for this player yet.
+	NL	Nog geen recente DSTM-rondes voor deze speler geregistreerd.
+	DE	Noch keine DSTM-Runden für diesen Player aufgezeichnet.
+	FR	Aucun tour DSTM récent enregistré pour ce lecteur.
+	ES	Aún no hay rondas DSTM recientes para este reproductor.
+	IT	Nessun round DSTM recente registrato per questo lettore.
+
+PLUGIN_OMNIFLOW_LIVE_EXCL_SAVED
+	EN	Blocked in profile and saved.
+	NL	Geblokkeerd in profiel en opgeslagen.
+	DE	Im Profil gesperrt und gespeichert.
+	FR	Bloqué dans le profil et enregistré.
+	ES	Bloqueado en el perfil y guardado.
+	IT	Bloccato nel profilo e salvato.
+
+PLUGIN_OMNIFLOW_LIVE_UNDO
+	EN	Undo
+	NL	Ongedaan maken
+	DE	Rückgängig
+	FR	Annuler
+	ES	Deshacer
+	IT	Annulla
+
+PLUGIN_OMNIFLOW_LIVE_UNDONE
+	EN	Exclusion undone.
+	NL	Blokkering ongedaan gemaakt.
+	DE	Sperre rückgängig gemacht.
+	FR	Blocage annulé.
+	ES	Bloqueo deshecho.
+	IT	Blocco annullato.
+
+PLUGIN_OMNIFLOW_LIVE_ROUNDS
+	EN	Recent rounds
+	NL	Recente rondes
+	DE	Letzte Runden
+	FR	Tours récents
+	ES	Rondas recientes
+	IT	Round recenti
+
+PLUGIN_OMNIFLOW_LIVE_SEED
+	EN	Seed
+	NL	Seed
+	DE	Start
+	FR	Source
+	ES	Semilla
+	IT	Seed
+
+PLUGIN_OMNIFLOW_LIVE_TOP5_TITLE
+	EN	Top 5 alternative candidates
+	NL	Top 5 alternatieve nummers
+	DE	Top 5 alternative Titel
+	FR	Top 5 des pistes alternatives
+	ES	Top 5 de pistas alternativas
+	IT	Top 5 brani alternativi
+
+PLUGIN_OMNIFLOW_LIVE_REPLACE_TARGET
+	EN	Replace in playlist
+	NL	Vervang in afspeellijst
+	DE	In Wiedergabeliste ersetzen
+	FR	Remplacer dans la liste
+	ES	Reemplazar en la lista
+	IT	Sostituisci in playlist
+
+PLUGIN_OMNIFLOW_LIVE_BTN_USE
+	EN	Use in playlist
+	NL	Gebruik in afspeellijst
+	DE	In Liste verwenden
+	FR	Utiliser dans la liste
+	ES	Usar en la lista
+	IT	Usa in playlist
+
+PLUGIN_OMNIFLOW_LIVE_REPLACED_OK
+	EN	Replaced track in active playlist.
+	NL	Nummer in actieve afspeellijst vervangen.
+	DE	Titel in aktiver Wiedergabeliste ersetzt.
+	FR	Piste remplacée dans la liste active.
+	ES	Pista reemplazada en la lista activa.
+	IT	Brano sostituito nella playlist attiva.
+
+PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST
+	EN	Track is no longer in the player playlist.
+	NL	Nummer staat niet meer in de afspeellijst.
+	DE	Titel ist nicht mehr in der Wiedergabeliste.
+	FR	Cette piste n’est plus dans la liste.
+	ES	La pista ya no está en la lista.
+	IT	Il brano non è più nella playlist.
+
+PLUGIN_OMNIFLOW_REASON_LIBRARY_VIEW
+	EN	Outside Library View
+	NL	Buiten bibliotheekweergave
+	DE	Außerhalb Bibliotheksansicht
+	FR	Hors vue bibliothèque
+	ES	Fuera de vista de biblioteca
+	IT	Fuori vista libreria
+
+PLUGIN_OMNIFLOW_REASON_GENRE
+	EN	Different genre
+	NL	Ander genre
+	DE	Anderes Genre
+	FR	Genre différent
+	ES	Otro género
+	IT	Genere diverso
+
+PLUGIN_OMNIFLOW_REASON_EXCLUDED
+	EN	Excluded by rule
+	NL	Uitgesloten door regel
+	DE	Durch Regel ausgeschlossen
+	FR	Exclu par règle
+	ES	Excluido por regla
+	IT	Escluso da regola
+
+PLUGIN_OMNIFLOW_REASON_DURATION
+	EN	Track length
+	NL	Nummerduur
+	DE	Titellänge
+	FR	Durée du titre
+	ES	Duración de pista
+	IT	Durata brano
+
+PLUGIN_OMNIFLOW_REASON_YEAR
+	EN	Release year
+	NL	Uitgavejaar
+	DE	Erscheinungsjahr
+	FR	Année de sortie
+	ES	Año de lanzamiento
+	IT	Anno di uscita
+
+PLUGIN_OMNIFLOW_REASON_REPEAT_DAYS
+	EN	Played too recently
+	NL	Onlangs afgespeeld
+	DE	Kürzlich gespielt
+	FR	Écouté récemment
+	ES	Reproducido recientemente
+	IT	Ascoltato di recente
+
+PLUGIN_OMNIFLOW_REASON_SONG_VERSION
+	EN	Same song played recently
+	NL	Zelfde lied onlangs gespeeld
+	DE	Gleicher Song kürzlich gespielt
+	FR	Même chanson écoutée récemment
+	ES	Misma canción reciente
+	IT	Stesso brano recente
+
+PLUGIN_OMNIFLOW_REASON_RATING_LOW
+	EN	Rating too low
+	NL	Beoordeling te laag
+	DE	Bewertung zu niedrig
+	FR	Note trop basse
+	ES	Valoración muy baja
+	IT	Voto troppo basso
+
+PLUGIN_OMNIFLOW_REASON_NOT_POPULAR
+	EN	Popularity too low
+	NL	Te weinig populair
+	DE	Zu wenig bekannt
+	FR	Popularité trop faible
+	ES	Popularidad muy baja
+	IT	Popolarità troppo bassa
+
+PLUGIN_OMNIFLOW_REASON_UNRATED
+	EN	Unrated excluded
+	NL	Onbeoordeeld uitgesloten
+	DE	Ohne Bewertung ausgeschlossen
+	FR	Non noté exclu
+	ES	Sin valorar excluido
+	IT	Senza voto escluso
+
+PLUGIN_OMNIFLOW_REASON_COOLDOWN
+	EN	Artist/album/track cooldown
+	NL	Artiest/album/nummer-cooldown
+	DE	Interpret/Album/Titel-Abklingzeit
+	FR	Pause artiste/album/titre
+	ES	Espera artista/álbum/pista
+	IT	Pausa artista/album/brano
+
+PLUGIN_OMNIFLOW_REASON_DUPS
+	EN	Duplicate candidate
+	NL	Dubbel nummer
+	DE	Doppelter Titel
+	FR	Piste en double
+	ES	Pista duplicada
+	IT	Brano duplicato
 
 PLUGIN_OMNIFLOW_SEC_BACKUP
 	EN	Backup & restore

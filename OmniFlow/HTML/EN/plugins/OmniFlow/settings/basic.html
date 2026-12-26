@@ -232,6 +232,211 @@
     font-weight: 600;
     color: #334155;
   }
+  .of-score-line {
+    font-size: 11px;
+    color: #1e293b;
+    line-height: 1.35;
+  }
+  .of-route-tag {
+    display: inline-block;
+    margin-top: 2px;
+    padding: 1px 5px;
+    font-size: 10px;
+    border-radius: 3px;
+    background: #e2e8f0;
+    color: #334155;
+  }
+  .of-mini-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .of-mini-btn {
+    padding: 2px 6px;
+    font-size: 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    background: #ffffff;
+    color: #1e293b;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .of-mini-btn:hover:not(:disabled) {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+  }
+  .of-mini-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .of-mini-btn-blocked,
+  .of-mini-btn-blocked:disabled {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
+    opacity: 0.9;
+    cursor: default;
+  }
+  .of-undo-btn {
+    margin-left: 8px;
+    padding: 2px 7px;
+    font-size: 11px;
+    border: 1px solid #93c5fd;
+    border-radius: 3px;
+    background: #ffffff;
+    color: #1e3a8a;
+    cursor: pointer;
+  }
+  .of-undo-btn:hover {
+    background: #dbeafe;
+  }
+  .of-status-inline {
+    margin: 8px 0;
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 4px;
+    border: 1px solid #bfdbfe;
+    background: #eff6ff;
+    color: #1e3a8a;
+  }
+  .of-rejected-box {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    background: #f8fafc;
+    font-size: 12px;
+  }
+  .of-rejected-box summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #334155;
+  }
+  .of-rejected-list {
+    list-style: none;
+    margin: 6px 0 0 0;
+    padding: 0;
+    font-size: 11px;
+    color: #475569;
+    line-height: 1.45;
+  }
+  .of-rejected-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0;
+    border-top: 1px solid #e2e8f0;
+  }
+  .of-rejected-track {
+    flex: 1 1 220px;
+    color: #0f172a;
+    font-weight: 500;
+  }
+  .of-rejected-reason {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #fee2e2;
+    color: #991b1b;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .of-top5-box {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid #bfdbfe;
+    border-radius: 4px;
+    background: #eff6ff;
+    font-size: 12px;
+  }
+  .of-top5-box summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #1e3a8a;
+  }
+  .of-top5-target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 4px 0;
+    font-size: 11px;
+    color: #1e293b;
+  }
+  .of-top5-list {
+    margin-top: 6px;
+  }
+  .of-top5-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0;
+    border-top: 1px solid #dbeafe;
+    font-size: 12px;
+  }
+  .of-live-panel {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 2px solid #cbd5e1;
+  }
+  .of-live-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 12px 0;
+  }
+  details.of-live-round {
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #ffffff;
+  }
+  details.of-live-round[open] {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+  }
+  summary.of-live-round-head {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f172a;
+    margin: 0;
+  }
+  details.of-live-round[open] > summary.of-live-round-head {
+    margin-bottom: 6px;
+  }
+  .of-live-round-picks {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: #475569;
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  details.of-live-round[open] .of-live-round-picks {
+    display: none;
+  }
+  .of-live-track {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0;
+    border-top: 1px solid #f1f5f9;
+    font-size: 12px;
+  }
+  .of-live-track-main {
+    flex: 1 1 280px;
+  }
 </style>
 
   <input type="hidden" name="pref_defaultProfileId" id="defaultProfileId" value="[% prefs.defaultProfileId | html %]">
@@ -269,7 +474,54 @@
     data-test-not-ready="[% "PLUGIN_OMNIFLOW_TEST_NOT_READY" | string | html %]"
     data-test-empty-tracks="[% "PLUGIN_OMNIFLOW_TEST_EMPTY_TRACKS" | string | html %]"
     data-test-play-failed="[% "PLUGIN_OMNIFLOW_TEST_PLAY_FAILED" | string | html %]"
-    data-test-empty="[% "PLUGIN_OMNIFLOW_TEST_EMPTY" | string | html %]">
+    data-test-empty="[% "PLUGIN_OMNIFLOW_TEST_EMPTY" | string | html %]"
+    data-test-btn-replace="[% "PLUGIN_OMNIFLOW_TEST_BTN_REPLACE" | string | html %]"
+    data-test-btn-remove="[% "PLUGIN_OMNIFLOW_TEST_BTN_REMOVE" | string | html %]"
+    data-test-btn-excl-artist="[% "PLUGIN_OMNIFLOW_TEST_BTN_EXCL_ARTIST" | string | html %]"
+    data-test-btn-excl-title="[% "PLUGIN_OMNIFLOW_TEST_BTN_EXCL_TITLE" | string | html %]"
+    data-btn-blocked="[% "PLUGIN_OMNIFLOW_BTN_BLOCKED" | string | html %]"
+    data-tip-block-artist="[% "PLUGIN_OMNIFLOW_TIP_BLOCK_ARTIST" | string | html %]"
+    data-tip-block-track="[% "PLUGIN_OMNIFLOW_TIP_BLOCK_TRACK" | string | html %]"
+    data-tip-blocked="[% "PLUGIN_OMNIFLOW_TIP_BLOCKED" | string | html %]"
+    data-tip-test-save-hint="[% "PLUGIN_OMNIFLOW_TIP_TEST_SAVE_HINT" | string | html %]"
+    data-test-no-alt="[% "PLUGIN_OMNIFLOW_TEST_NO_ALT" | string | html %]"
+    data-test-replaced="[% "PLUGIN_OMNIFLOW_TEST_REPLACED" | string | html %]"
+    data-test-removed="[% "PLUGIN_OMNIFLOW_TEST_REMOVED" | string | html %]"
+    data-test-excl-added="[% "PLUGIN_OMNIFLOW_TEST_EXCL_ADDED" | string | html %]"
+    data-test-rejected-title="[% "PLUGIN_OMNIFLOW_TEST_REJECTED_TITLE" | string | html %]"
+    data-score-ac="[% "PLUGIN_OMNIFLOW_SCORE_AC" | string | html %]"
+    data-score-taste="[% "PLUGIN_OMNIFLOW_SCORE_TASTE" | string | html %]"
+    data-score-pop="[% "PLUGIN_OMNIFLOW_SCORE_POP" | string | html %]"
+    data-taste-basis-track="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK" | string | html %]"
+    data-taste-basis-fallback="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_FALLBACK" | string | html %]"
+    data-taste-basis-artist="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_ARTIST" | string | html %]"
+    data-route-rated="[% "PLUGIN_OMNIFLOW_ROUTE_RATED" | string | html %]"
+    data-route-ratio="[% "PLUGIN_OMNIFLOW_ROUTE_RATIO" | string | html %]"
+    data-route-fallback="[% "PLUGIN_OMNIFLOW_ROUTE_FALLBACK" | string | html %]"
+    data-route-lv="[% "PLUGIN_OMNIFLOW_ROUTE_LV" | string | html %]"
+    data-live-empty="[% "PLUGIN_OMNIFLOW_LIVE_EMPTY" | string | html %]"
+    data-live-excl-saved="[% "PLUGIN_OMNIFLOW_LIVE_EXCL_SAVED" | string | html %]"
+    data-live-undo="[% "PLUGIN_OMNIFLOW_LIVE_UNDO" | string | html %]"
+    data-live-undone="[% "PLUGIN_OMNIFLOW_LIVE_UNDONE" | string | html %]"
+    data-live-rounds="[% "PLUGIN_OMNIFLOW_LIVE_ROUNDS" | string | html %]"
+    data-live-seed="[% "PLUGIN_OMNIFLOW_LIVE_SEED" | string | html %]"
+    data-live-top5-title="[% "PLUGIN_OMNIFLOW_LIVE_TOP5_TITLE" | string | html %]"
+    data-live-replace-target="[% "PLUGIN_OMNIFLOW_LIVE_REPLACE_TARGET" | string | html %]"
+    data-live-btn-use="[% "PLUGIN_OMNIFLOW_LIVE_BTN_USE" | string | html %]"
+    data-live-replaced-ok="[% "PLUGIN_OMNIFLOW_LIVE_REPLACED_OK" | string | html %]"
+    data-live-not-in-playlist="[% "PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST" | string | html %]"
+    data-reason-library-view="[% "PLUGIN_OMNIFLOW_REASON_LIBRARY_VIEW" | string | html %]"
+    data-reason-genre="[% "PLUGIN_OMNIFLOW_REASON_GENRE" | string | html %]"
+    data-reason-excluded="[% "PLUGIN_OMNIFLOW_REASON_EXCLUDED" | string | html %]"
+    data-reason-duration="[% "PLUGIN_OMNIFLOW_REASON_DURATION" | string | html %]"
+    data-reason-year="[% "PLUGIN_OMNIFLOW_REASON_YEAR" | string | html %]"
+    data-reason-repeat-days="[% "PLUGIN_OMNIFLOW_REASON_REPEAT_DAYS" | string | html %]"
+    data-reason-song-version="[% "PLUGIN_OMNIFLOW_REASON_SONG_VERSION" | string | html %]"
+    data-reason-rating-low="[% "PLUGIN_OMNIFLOW_REASON_RATING_LOW" | string | html %]"
+    data-reason-not-popular="[% "PLUGIN_OMNIFLOW_REASON_NOT_POPULAR" | string | html %]"
+    data-reason-unrated="[% "PLUGIN_OMNIFLOW_REASON_UNRATED" | string | html %]"
+    data-reason-cooldown="[% "PLUGIN_OMNIFLOW_REASON_COOLDOWN" | string | html %]"
+    data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]">
   </div>
 
   <div class="of-topbar">
@@ -414,6 +666,10 @@
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS" desc="PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS_DESC" %]
       <input type="text" class="stdedit" id="pf_excludedTitleKeywords" size="40">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDED_TRACKS" desc="PLUGIN_OMNIFLOW_EXCLUDED_TRACKS_DESC" %]
+      <textarea class="stdedit" id="pf_excludedTracks" rows="3" cols="40"></textarea>
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS" desc="PLUGIN_OMNIFLOW_EXCLUDE_COMPILATIONS_DESC" %]
@@ -590,6 +846,8 @@
       <span id="ofTestPlayStatus" class="of-hint"></span>
     </div>
 
+    <div id="ofTestActionStatus" class="of-status-inline" style="display:none;"></div>
+
     <table id="ofTestTable" class="of-test-table" style="display:none;">
       <thead>
         <tr>
@@ -599,10 +857,38 @@
           <th>[% "PLUGIN_OMNIFLOW_TEST_COL_GENRE" | string %]</th>
           <th>[% "PLUGIN_OMNIFLOW_TEST_COL_RATING" | string %]</th>
           <th>[% "PLUGIN_OMNIFLOW_TEST_COL_ROUND" | string %]</th>
+          <th>[% "PLUGIN_OMNIFLOW_TEST_COL_SCORE" | string %]</th>
+          <th>[% "PLUGIN_OMNIFLOW_TEST_COL_ACTIONS" | string %]</th>
         </tr>
       </thead>
       <tbody id="ofTestBody"></tbody>
     </table>
+
+    <div id="ofTestRejectedBox" class="of-rejected-box" style="display:none;"></div>
+
+    <div id="ofLivePanel" class="of-live-panel">
+      <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_LIVE_TITLE" | string %]</h2>
+      <p class="of-hint">[% "PLUGIN_OMNIFLOW_LIVE_DESC" | string %]</p>
+      <div class="of-live-toolbar">
+        <select class="stdedit" id="ofLivePlayerSelect">
+          [% IF players && players.size %]
+            [% FOREACH pl = players %]
+              <option value="[% pl.id | html %]"[% IF pl.id == activePlayerId %] selected="selected"[% END %]>[% pl.name | html %]</option>
+            [% END %]
+          [% ELSE %]
+            <option value="">--</option>
+          [% END %]
+        </select>
+        <button type="button" class="stdclick" id="ofLiveRefreshBtn">[% "PLUGIN_OMNIFLOW_LIVE_REFRESH" | string %]</button>
+        <label style="font-size:12px;color:#334155;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="ofLiveAutoToggle">
+          [% "PLUGIN_OMNIFLOW_LIVE_AUTO" | string %]
+        </label>
+        <span id="ofLiveStatus" class="of-hint" style="display:inline-block;margin-top:0;"></span>
+      </div>
+      <div id="ofLiveActionStatus" class="of-status-inline" style="display:none;"></div>
+      <div id="ofLiveFeedList"></div>
+    </div>
   </div>
 
   <script type="text/javascript">
@@ -643,7 +929,54 @@
       testNotReady: (i18nEl && i18nEl.getAttribute('data-test-not-ready')) || 'Preview playlist is still building. Wait a moment and try again.',
       testEmptyTracks: (i18nEl && i18nEl.getAttribute('data-test-empty-tracks')) || 'Preview playlist is empty. Nothing to play.',
       testPlayFailed: (i18nEl && i18nEl.getAttribute('data-test-play-failed')) || 'Failed to start playback on the selected player. Check server.log.',
-      testEmpty: (i18nEl && i18nEl.getAttribute('data-test-empty')) || 'No tracks matched your profile filters.'
+      testEmpty: (i18nEl && i18nEl.getAttribute('data-test-empty')) || 'No tracks matched your profile filters.',
+      testBtnReplace: (i18nEl && i18nEl.getAttribute('data-test-btn-replace')) || 'Replace',
+      testBtnRemove: (i18nEl && i18nEl.getAttribute('data-test-btn-remove')) || 'Remove',
+      testBtnExclArtist: (i18nEl && i18nEl.getAttribute('data-test-btn-excl-artist')) || 'Block artist',
+      testBtnExclTitle: (i18nEl && i18nEl.getAttribute('data-test-btn-excl-title')) || 'Block track',
+      btnBlocked: (i18nEl && i18nEl.getAttribute('data-btn-blocked')) || 'Blocked',
+      tipBlockArtist: (i18nEl && i18nEl.getAttribute('data-tip-block-artist')) || 'Exclude artist {value} in profile {profile}.',
+      tipBlockTrack: (i18nEl && i18nEl.getAttribute('data-tip-block-track')) || 'Exclude only exact track {value} in profile {profile} (does not block other songs with similar words).',
+      tipBlocked: (i18nEl && i18nEl.getAttribute('data-tip-blocked')) || 'Already excluded in profile {profile}.',
+      tipTestSaveHint: (i18nEl && i18nEl.getAttribute('data-tip-test-save-hint')) || 'Click Apply at the bottom to save.',
+      testNoAlt: (i18nEl && i18nEl.getAttribute('data-test-no-alt')) || 'No alternative left in this round.',
+      testReplaced: (i18nEl && i18nEl.getAttribute('data-test-replaced')) || 'Track replaced.',
+      testRemoved: (i18nEl && i18nEl.getAttribute('data-test-removed')) || 'Track removed from preview.',
+      testExclAdded: (i18nEl && i18nEl.getAttribute('data-test-excl-added')) || 'Added to profile exclusions (click Apply to save permanently).',
+      testRejectedTitle: (i18nEl && i18nEl.getAttribute('data-test-rejected-title')) || 'Rejected candidate examples',
+      scoreAc: (i18nEl && i18nEl.getAttribute('data-score-ac')) || 'Acoustic',
+      scoreTaste: (i18nEl && i18nEl.getAttribute('data-score-taste')) || 'Taste',
+      scorePop: (i18nEl && i18nEl.getAttribute('data-score-pop')) || 'Popularity',
+      tasteBasisTrack: (i18nEl && i18nEl.getAttribute('data-taste-basis-track')) || 'track',
+      tasteBasisFallback: (i18nEl && i18nEl.getAttribute('data-taste-basis-fallback')) || 'artist fallback',
+      tasteBasisArtist: (i18nEl && i18nEl.getAttribute('data-taste-basis-artist')) || 'artist',
+      routeRated: (i18nEl && i18nEl.getAttribute('data-route-rated')) || 'rated',
+      routeRatio: (i18nEl && i18nEl.getAttribute('data-route-ratio')) || 'unrated ratio',
+      routeFallback: (i18nEl && i18nEl.getAttribute('data-route-fallback')) || 'unrated fallback',
+      routeLv: (i18nEl && i18nEl.getAttribute('data-route-lv')) || 'Library View',
+      liveEmpty: (i18nEl && i18nEl.getAttribute('data-live-empty')) || 'No recent DSTM rounds recorded for this player yet.',
+      liveExclSaved: (i18nEl && i18nEl.getAttribute('data-live-excl-saved')) || 'Blocked in profile and saved.',
+      liveUndo: (i18nEl && i18nEl.getAttribute('data-live-undo')) || 'Undo',
+      liveUndone: (i18nEl && i18nEl.getAttribute('data-live-undone')) || 'Exclusion undone.',
+      liveRounds: (i18nEl && i18nEl.getAttribute('data-live-rounds')) || 'Recent rounds',
+      liveSeed: (i18nEl && i18nEl.getAttribute('data-live-seed')) || 'Seed',
+      liveTop5Title: (i18nEl && i18nEl.getAttribute('data-live-top5-title')) || 'Top 5 alternative candidates',
+      liveReplaceTarget: (i18nEl && i18nEl.getAttribute('data-live-replace-target')) || 'Replace in playlist',
+      liveBtnUse: (i18nEl && i18nEl.getAttribute('data-live-btn-use')) || 'Use in playlist',
+      liveReplacedOk: (i18nEl && i18nEl.getAttribute('data-live-replaced-ok')) || 'Replaced track in active playlist.',
+      liveNotInPlaylist: (i18nEl && i18nEl.getAttribute('data-live-not-in-playlist')) || 'Track is no longer in the player playlist.',
+      reasonLibraryView: (i18nEl && i18nEl.getAttribute('data-reason-library-view')) || 'Outside Library View',
+      reasonGenre: (i18nEl && i18nEl.getAttribute('data-reason-genre')) || 'Different genre',
+      reasonExcluded: (i18nEl && i18nEl.getAttribute('data-reason-excluded')) || 'Excluded by rule',
+      reasonDuration: (i18nEl && i18nEl.getAttribute('data-reason-duration')) || 'Track length',
+      reasonYear: (i18nEl && i18nEl.getAttribute('data-reason-year')) || 'Release year',
+      reasonRepeatDays: (i18nEl && i18nEl.getAttribute('data-reason-repeat-days')) || 'Played too recently',
+      reasonSongVersion: (i18nEl && i18nEl.getAttribute('data-reason-song-version')) || 'Same song played recently',
+      reasonRatingLow: (i18nEl && i18nEl.getAttribute('data-reason-rating-low')) || 'Rating too low',
+      reasonNotPopular: (i18nEl && i18nEl.getAttribute('data-reason-not-popular')) || 'Popularity too low',
+      reasonUnrated: (i18nEl && i18nEl.getAttribute('data-reason-unrated')) || 'Unrated excluded',
+      reasonCooldown: (i18nEl && i18nEl.getAttribute('data-reason-cooldown')) || 'Artist/album/track cooldown',
+      reasonDups: (i18nEl && i18nEl.getAttribute('data-reason-dups')) || 'Duplicate candidate'
     };
     var testTabActive = false;
     var testPollTimer = null;
@@ -654,6 +987,13 @@
     var testLastFound = 0;
     var testLastTarget = 50;
     var lastTestJobId = '';
+    var lastTestProfileId = '';
+    var testRejectedOpen = false;
+    var liveAutoTimer = null;
+    var liveOpenRounds = {};
+    var liveOpenRejected = {};
+    var liveOpenTop5 = {};
+    var lastLiveFeedSig = '';
 
     var defaults = {
       id: 'default',
@@ -669,6 +1009,7 @@
       excludedArtists: '',
       excludedPathPatterns: '',
       excludedTitleKeywords: '',
+      excludedTracks: '',
       excludeCompilations: false,
       minDurationSec: 0,
       maxDurationSec: 0,
@@ -784,6 +1125,7 @@
       'excludedArtists',
       'excludedPathPatterns',
       'excludedTitleKeywords',
+      'excludedTracks',
       'rejectType',
       'fallbackBehavior',
       'tasteSource',
@@ -1115,6 +1457,7 @@
         renderTabs();
         syncTestProfileSelect();
         updateViewVisibility();
+        fetchLiveFeed();
       };
       tabBar.appendChild(testBtn);
     }
@@ -1155,6 +1498,321 @@
       });
     }
 
+    function formatTasteBasis(basis) {
+      if (basis === 'track') return i18n.tasteBasisTrack;
+      if (basis === 'artist_fallback') return i18n.tasteBasisFallback;
+      if (basis === 'artist') return i18n.tasteBasisArtist;
+      return '';
+    }
+
+    function formatRouteLabel(route) {
+      if (route === 'unrated_ratio') return i18n.routeRatio;
+      if (route === 'fallback_unrated') return i18n.routeFallback;
+      if (route === 'library_view') return i18n.routeLv;
+      return i18n.routeRated;
+    }
+
+    function createScoreBadgeNode(scoreInfo) {
+      var wrap = document.createElement('div');
+      var si = scoreInfo || {};
+      var parts = [];
+      parts.push(i18n.scoreAc + ' ' + (si.acoustic != null ? si.acoustic : 0));
+      var basisLabel = formatTasteBasis(si.tasteBasis);
+      if (basisLabel || (si.taste && si.taste > 0)) {
+        parts.push(i18n.scoreTaste + ' ' + (si.taste != null ? si.taste : 0) + (basisLabel ? ' (' + basisLabel + ')' : ''));
+      }
+      if (si.pop && si.pop > 0) {
+        parts.push(i18n.scorePop + ' ' + si.pop);
+      }
+      parts.push('= ' + (si.total != null ? si.total : 0));
+
+      var line = document.createElement('div');
+      line.className = 'of-score-line';
+      line.textContent = parts.join(' | ');
+      wrap.appendChild(line);
+
+      var routeTag = document.createElement('span');
+      routeTag.className = 'of-route-tag';
+      routeTag.textContent = formatRouteLabel(si.route);
+      wrap.appendChild(routeTag);
+      return wrap;
+    }
+
+    function formatRejectReason(code) {
+      var map = {
+        libraryView: i18n.reasonLibraryView,
+        genre: i18n.reasonGenre,
+        excluded: i18n.reasonExcluded,
+        duration: i18n.reasonDuration,
+        year: i18n.reasonYear,
+        repeatDays: i18n.reasonRepeatDays,
+        songVersion: i18n.reasonSongVersion,
+        ratingLow: i18n.reasonRatingLow,
+        notPopular: i18n.reasonNotPopular,
+        unrated: i18n.reasonUnrated,
+        cooldown: i18n.reasonCooldown,
+        dups: i18n.reasonDups
+      };
+      return map[code] || code || '';
+    }
+
+    function renderRejectedSamples(samples, container, isOpen, onToggle) {
+      if (!container) return;
+      container.innerHTML = '';
+      if (!samples || !samples.length) {
+        container.style.display = 'none';
+        return;
+      }
+      var details = document.createElement('details');
+      details.open = !!isOpen;
+      details.addEventListener('toggle', function () {
+        if (typeof onToggle === 'function') onToggle(!!details.open);
+      });
+      var summary = document.createElement('summary');
+      summary.textContent = i18n.testRejectedTitle + ' (' + samples.length + ')';
+      details.appendChild(summary);
+      var ul = document.createElement('ul');
+      ul.className = 'of-rejected-list';
+      samples.forEach(function (s) {
+        var li = document.createElement('li');
+        li.className = 'of-rejected-item';
+        var trSpan = document.createElement('span');
+        trSpan.className = 'of-rejected-track';
+        trSpan.textContent = (s.artist ? s.artist + ' - ' : '') + (s.title || '');
+        var rSpan = document.createElement('span');
+        rSpan.className = 'of-rejected-reason';
+        rSpan.textContent = formatRejectReason(s.reason) + (s.detail ? ' (' + s.detail + ')' : '');
+        li.appendChild(trSpan);
+        li.appendChild(rSpan);
+        ul.appendChild(li);
+      });
+      details.appendChild(ul);
+      container.appendChild(details);
+      container.style.display = 'block';
+    }
+
+    function renderStatusBanner(elId, msg, undoLabel, onUndo) {
+      var el = document.getElementById(elId);
+      if (!el) return;
+      el.innerHTML = '';
+      if (!msg) {
+        el.style.display = 'none';
+        return;
+      }
+      el.appendChild(document.createTextNode(msg));
+      if (typeof onUndo === 'function' && undoLabel) {
+        var uBtn = document.createElement('button');
+        uBtn.type = 'button';
+        uBtn.className = 'of-undo-btn';
+        uBtn.textContent = undoLabel;
+        uBtn.onclick = function () {
+          uBtn.disabled = true;
+          onUndo();
+        };
+        el.appendChild(uBtn);
+      }
+      el.style.display = 'block';
+    }
+
+    function showTestActionStatus(msg, onUndo) {
+      renderStatusBanner('ofTestActionStatus', msg, i18n.liveUndo, onUndo);
+    }
+
+    function showLiveActionStatus(msg, onUndo) {
+      renderStatusBanner('ofLiveActionStatus', msg, i18n.liveUndo, onUndo);
+    }
+
+    function formatTip(tpl, vars) {
+      var out = String(tpl || '');
+      if (!vars) return out;
+      out = out.replace(/\{value\}/g, vars.value != null ? String(vars.value) : '');
+      out = out.replace(/\{profile\}/g, vars.profile != null ? String(vars.profile) : '');
+      return out;
+    }
+
+    function findProfileById(targetProfileId) {
+      var tid = targetProfileId || activeId;
+      for (var i = 0; i < profiles.length; i++) {
+        if (profiles[i].id === tid) return profiles[i];
+      }
+      return profiles.length ? profiles[0] : null;
+    }
+
+    function getProfileLabel(targetProfileId) {
+      var p = findProfileById(targetProfileId);
+      return p ? (p.name || p.id || '') : (targetProfileId || '');
+    }
+
+    function normalizeArtistJs(name) {
+      var s = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      while (s.indexOf('the ') === 0 && s.length > 4) {
+        s = s.slice(4);
+      }
+      return s;
+    }
+
+    function normalizeExactTextJs(val) {
+      return String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function buildExactTrackToken(artist, title) {
+      var a = String(artist || '').trim();
+      var t = String(title || '').trim();
+      if (a && t) return a + ' - ' + t;
+      return t || a;
+    }
+
+    function trackEntryKeyJs(line) {
+      var clean = String(line || '').trim();
+      if (!clean) return '';
+      var m = clean.match(/^(.+?)\s+-\s+(.+)$/);
+      if (m) {
+        return normalizeArtistJs(m[1]) + '::' + normalizeExactTextJs(m[2]);
+      }
+      return '::' + normalizeExactTextJs(clean);
+    }
+
+    function isExcludedInProfile(targetProfileId, fieldKey, value) {
+      var target = findProfileById(targetProfileId);
+      if (!target) return false;
+      var val = String(value || '').trim();
+      if (!val) return false;
+      var raw = String(target[fieldKey] || '');
+      if (!raw) return false;
+      if (fieldKey === 'excludedTracks') {
+        var targetKey = trackEntryKeyJs(val);
+        var lines = raw.split(/[\r\n]+/).map(function (t) { return t.trim(); }).filter(function (t) { return t.length > 0; });
+        return lines.some(function (line) { return trackEntryKeyJs(line) === targetKey; });
+      }
+      var lcVal = val.toLowerCase();
+      var parts = raw.split(',').map(function (t) { return t.trim().toLowerCase(); }).filter(function (t) { return t.length > 0; });
+      return parts.some(function (part) { return part === lcVal; });
+    }
+
+    function refreshExclusionButtons() {
+      var btns = document.querySelectorAll('button.of-excl-btn');
+      for (var i = 0; i < btns.length; i++) {
+        var btn = btns[i];
+        var pid = btn.getAttribute('data-excl-profile') || activeId;
+        var fKey = btn.getAttribute('data-excl-field') || '';
+        var val = btn.getAttribute('data-excl-value') || '';
+        var mode = btn.getAttribute('data-excl-mode') || 'live';
+        var pName = getProfileLabel(pid);
+        var blocked = isExcludedInProfile(pid, fKey, val);
+        var baseCls = 'of-mini-btn of-excl-btn' + (blocked ? ' of-mini-btn-blocked' : '');
+        btn.className = baseCls;
+        btn.disabled = blocked;
+        if (blocked) {
+          btn.textContent = i18n.btnBlocked;
+          btn.title = formatTip(i18n.tipBlocked, { value: val, profile: pName });
+        } else {
+          var isTrack = (fKey === 'excludedTracks' || fKey === 'excludedTitleKeywords');
+          btn.textContent = isTrack ? i18n.testBtnExclTitle : i18n.testBtnExclArtist;
+          var tip = formatTip(isTrack ? i18n.tipBlockTrack : i18n.tipBlockArtist, { value: val, profile: pName });
+          if (mode === 'test' && i18n.tipTestSaveHint) {
+            tip = tip + ' ' + i18n.tipTestSaveHint;
+          }
+          btn.title = tip;
+        }
+      }
+    }
+
+    function appendLocalProfileExclusion(targetProfileId, fieldKey, value, exactUpdatedValue) {
+      var val = String(value || '').replace(/[\r\n]+/g, ' ').trim();
+      if (!val) return false;
+      var target = findProfileById(targetProfileId);
+      if (!target) return false;
+
+      if (typeof exactUpdatedValue === 'string') {
+        target[fieldKey] = exactUpdatedValue;
+      } else if (fieldKey === 'excludedTracks') {
+        var lines = String(target[fieldKey] || '').split(/[\r\n]+/).map(function (t) { return t.trim(); }).filter(function (t) { return t.length > 0; });
+        var tKey = trackEntryKeyJs(val);
+        var hasLine = lines.some(function (line) { return trackEntryKeyJs(line) === tKey; });
+        if (!hasLine) lines.push(val);
+        target[fieldKey] = lines.join('\n');
+      } else {
+        var existing = String(target[fieldKey] || '');
+        var parts = existing.split(',').map(function (t) { return t.trim(); }).filter(function (t) { return t.length > 0; });
+        var lcVal = val.toLowerCase();
+        var exists = parts.some(function (t) { return t.toLowerCase() === lcVal; });
+        if (!exists) parts.push(val);
+        target[fieldKey] = parts.join(', ');
+      }
+
+      if (target.id === activeId) {
+        var inp = document.getElementById('pf_' + fieldKey);
+        if (inp) inp.value = target[fieldKey];
+      }
+      syncHidden();
+      refreshExclusionButtons();
+      return true;
+    }
+
+    function removeLocalProfileExclusion(targetProfileId, fieldKey, value, exactUpdatedValue) {
+      var val = String(value || '').replace(/[\r\n]+/g, ' ').trim();
+      if (!val) return false;
+      var target = findProfileById(targetProfileId);
+      if (!target) return false;
+
+      if (typeof exactUpdatedValue === 'string') {
+        target[fieldKey] = exactUpdatedValue;
+      } else if (fieldKey === 'excludedTracks') {
+        var lines = String(target[fieldKey] || '').split(/[\r\n]+/).map(function (t) { return t.trim(); }).filter(function (t) { return t.length > 0; });
+        var tKey = trackEntryKeyJs(val);
+        target[fieldKey] = lines.filter(function (line) { return trackEntryKeyJs(line) !== tKey; }).join('\n');
+      } else {
+        var existing = String(target[fieldKey] || '');
+        var parts = existing.split(',').map(function (t) { return t.trim(); }).filter(function (t) { return t.length > 0; });
+        var lcVal = val.toLowerCase();
+        target[fieldKey] = parts.filter(function (t) { return t.toLowerCase() !== lcVal; }).join(', ');
+      }
+
+      if (target.id === activeId) {
+        var inp = document.getElementById('pf_' + fieldKey);
+        if (inp) inp.value = target[fieldKey];
+      }
+      syncHidden();
+      refreshExclusionButtons();
+      return true;
+    }
+
+    function mutateTestTrack(action, idx) {
+      if (!lastTestJobId) return;
+      var bodyParts = [
+        'jobId=' + encodeURIComponent(lastTestJobId),
+        'action=' + encodeURIComponent(action),
+        'index=' + encodeURIComponent(String(idx))
+      ];
+      var csrfToken = getCsrfToken();
+      if (csrfToken) {
+        bodyParts.push('pageAntiCSRFToken=' + encodeURIComponent(csrfToken));
+      }
+
+      fetch('/plugins/OmniFlow/test/mutate.json', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: bodyParts.join('&')
+      })
+        .then(parseJsonSafe)
+        .then(function (data) {
+          if (data && data.status === 'error' && data.error === 'no_alternative') {
+            showTestActionStatus(i18n.testNoAlt);
+            return;
+          }
+          if (data && (data.status === 'done' || data.status === 'not_found' || data.status === 'error')) {
+            renderTestResult(data);
+            if (data.status === 'done') {
+              showTestActionStatus(action === 'replace' ? i18n.testReplaced : i18n.testRemoved);
+            }
+          }
+        })
+        .catch(function () {
+          showTestActionStatus(i18n.testError);
+        });
+    }
+
     function renderTestResult(data) {
       var statusEl = document.getElementById('ofTestStatus');
       var summaryEl = document.getElementById('ofTestSummary');
@@ -1162,12 +1820,15 @@
       var playStatusEl = document.getElementById('ofTestPlayStatus');
       var tableEl = document.getElementById('ofTestTable');
       var bodyEl = document.getElementById('ofTestBody');
+      var rejectedBox = document.getElementById('ofTestRejectedBox');
       if (!summaryEl || !tableEl || !bodyEl) return;
 
       if (data && data.status === 'not_found') {
         lastTestJobId = '';
         if (statusEl) statusEl.textContent = i18n.testNotFound;
         if (playBarEl) playBarEl.style.display = 'none';
+        if (rejectedBox) rejectedBox.style.display = 'none';
+        showTestActionStatus('');
         summaryEl.style.display = 'none';
         tableEl.style.display = 'none';
         return;
@@ -1180,12 +1841,15 @@
           statusEl.textContent = (errCode === 'no_seed_match') ? i18n.testNoSeed : ((errCode === 'job_failed') ? i18n.testJobFailed : ((errCode === 'not_ready') ? i18n.testNotReady : i18n.testError));
         }
         if (playBarEl) playBarEl.style.display = 'none';
+        if (rejectedBox) rejectedBox.style.display = 'none';
+        showTestActionStatus('');
         summaryEl.style.display = 'none';
         tableEl.style.display = 'none';
         return;
       }
 
       lastTestJobId = data.id || lastTestJobId;
+      if (data.profileId) lastTestProfileId = data.profileId;
 
       if (statusEl) {
         statusEl.textContent = data.foundCount + '/' + data.targetCount + ' (' + (data.elapsedMs || 0) + ' ms)';
@@ -1237,7 +1901,7 @@
       if (!tracks.length) {
         var trEmpty = document.createElement('tr');
         var tdEmpty = document.createElement('td');
-        tdEmpty.colSpan = 6;
+        tdEmpty.colSpan = 8;
         tdEmpty.textContent = i18n.testEmpty;
         trEmpty.appendChild(tdEmpty);
         bodyEl.appendChild(trEmpty);
@@ -1257,10 +1921,88 @@
             td.textContent = val;
             tr.appendChild(td);
           });
+
+          var tdScore = document.createElement('td');
+          tdScore.appendChild(createScoreBadgeNode(item.scoreInfo));
+          tr.appendChild(tdScore);
+
+          var tdAct = document.createElement('td');
+          var actWrap = document.createElement('div');
+          actWrap.className = 'of-mini-actions';
+
+          var btnRep = document.createElement('button');
+          btnRep.type = 'button';
+          btnRep.className = 'of-mini-btn';
+          btnRep.disabled = !(item.altCount && item.altCount > 0);
+          btnRep.title = btnRep.disabled ? i18n.testNoAlt : i18n.testBtnReplace;
+          btnRep.textContent = i18n.testBtnReplace + (item.altCount ? ' (' + item.altCount + ')' : '');
+          btnRep.onclick = function () { mutateTestTrack('replace', idx); };
+          actWrap.appendChild(btnRep);
+
+          var btnRem = document.createElement('button');
+          btnRem.type = 'button';
+          btnRem.className = 'of-mini-btn';
+          btnRem.textContent = i18n.testBtnRemove;
+          btnRem.onclick = function () { mutateTestTrack('remove', idx); };
+          actWrap.appendChild(btnRem);
+
+          if (item.artist) {
+            var btnExclA = document.createElement('button');
+            btnExclA.type = 'button';
+            btnExclA.className = 'of-mini-btn of-excl-btn';
+            btnExclA.setAttribute('data-excl-profile', lastTestProfileId || activeId);
+            btnExclA.setAttribute('data-excl-field', 'excludedArtists');
+            btnExclA.setAttribute('data-excl-value', item.artist);
+            btnExclA.setAttribute('data-excl-mode', 'test');
+            btnExclA.onclick = (function (pid, artistVal) {
+              return function () {
+                appendLocalProfileExclusion(pid, 'excludedArtists', artistVal);
+                showTestActionStatus(
+                  i18n.testExclAdded + ' (' + artistVal + ')',
+                  function () {
+                    removeLocalProfileExclusion(pid, 'excludedArtists', artistVal);
+                    showTestActionStatus(i18n.liveUndone + ' (' + artistVal + ')');
+                  }
+                );
+              };
+            })(lastTestProfileId || activeId, item.artist);
+            actWrap.appendChild(btnExclA);
+          }
+
+          if (item.title) {
+            var exactTrackVal = buildExactTrackToken(item.artist, item.title);
+            var btnExclT = document.createElement('button');
+            btnExclT.type = 'button';
+            btnExclT.className = 'of-mini-btn of-excl-btn';
+            btnExclT.setAttribute('data-excl-profile', lastTestProfileId || activeId);
+            btnExclT.setAttribute('data-excl-field', 'excludedTracks');
+            btnExclT.setAttribute('data-excl-value', exactTrackVal);
+            btnExclT.setAttribute('data-excl-mode', 'test');
+            btnExclT.onclick = (function (pid, trackVal) {
+              return function () {
+                appendLocalProfileExclusion(pid, 'excludedTracks', trackVal);
+                showTestActionStatus(
+                  i18n.testExclAdded + ' (' + trackVal + ')',
+                  function () {
+                    removeLocalProfileExclusion(pid, 'excludedTracks', trackVal);
+                    showTestActionStatus(i18n.liveUndone + ' (' + trackVal + ')');
+                  }
+                );
+              };
+            })(lastTestProfileId || activeId, exactTrackVal);
+            actWrap.appendChild(btnExclT);
+          }
+
+          tdAct.appendChild(actWrap);
+          tr.appendChild(tdAct);
           bodyEl.appendChild(tr);
         });
       }
       tableEl.style.display = 'table';
+      refreshExclusionButtons();
+      renderRejectedSamples(data.rejectedSamples || [], rejectedBox, testRejectedOpen, function (openState) {
+        testRejectedOpen = openState;
+      });
     }
 
     function stopTestTimers() {
@@ -1319,14 +2061,19 @@
     function startProfileTest() {
       readFormIntoActive();
       stopTestTimers();
+      showTestActionStatus('');
       lastTestJobId = '';
+      testRejectedOpen = false;
       var playBarEl = document.getElementById('ofTestPlayBar');
       var playStatusEl = document.getElementById('ofTestPlayStatus');
+      var rejectedBox = document.getElementById('ofTestRejectedBox');
       if (playBarEl) playBarEl.style.display = 'none';
       if (playStatusEl) playStatusEl.textContent = '';
+      if (rejectedBox) rejectedBox.style.display = 'none';
 
       var sel = document.getElementById('ofTestProfileSelect');
       var targetId = (sel && sel.value) || activeId;
+      lastTestProfileId = targetId || activeId;
       var chosen = profiles[0];
       for (var i = 0; i < profiles.length; i++) {
         if (profiles[i].id === targetId) {
@@ -1447,6 +2194,352 @@
         });
     }
 
+    function excludeFromLiveFeed(profileId, playerId, fieldName, value, action) {
+      var act = action === 'remove' ? 'remove' : 'add';
+      var bodyParts = [
+        'profileId=' + encodeURIComponent(profileId || ''),
+        'player=' + encodeURIComponent(playerId || ''),
+        'field=' + encodeURIComponent(fieldName),
+        'action=' + encodeURIComponent(act),
+        'value=' + encodeURIComponent(value || '')
+      ];
+      var csrfToken = getCsrfToken();
+      if (csrfToken) {
+        bodyParts.push('pageAntiCSRFToken=' + encodeURIComponent(csrfToken));
+      }
+
+      fetch('/plugins/OmniFlow/profile/exclude.json', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: bodyParts.join('&')
+      })
+        .then(parseJsonSafe)
+        .then(function (data) {
+          if (data && data.status === 'ok') {
+            var resolvedPid = data.profileId || profileId;
+            var fallbackKey = fieldName === 'artist' ? 'excludedArtists' : (fieldName === 'track' ? 'excludedTracks' : 'excludedTitleKeywords');
+            var resolvedField = data.field || fallbackKey;
+            var resolvedVal = data.value || value;
+            var pLabel = data.profileName || resolvedPid || '';
+            if (act === 'remove') {
+              removeLocalProfileExclusion(resolvedPid, resolvedField, resolvedVal, data.updatedValue);
+              showLiveActionStatus(i18n.liveUndone + ' (' + pLabel + ': ' + resolvedVal + ')');
+            } else {
+              appendLocalProfileExclusion(resolvedPid, resolvedField, resolvedVal, data.updatedValue);
+              showLiveActionStatus(
+                i18n.liveExclSaved + ' (' + pLabel + ': ' + resolvedVal + ')',
+                function () {
+                  excludeFromLiveFeed(resolvedPid, playerId, fieldName, resolvedVal, 'remove');
+                }
+              );
+            }
+          } else {
+            showLiveActionStatus(i18n.testError);
+          }
+        })
+        .catch(function () {
+          showLiveActionStatus(i18n.testError);
+        });
+    }
+
+    function replaceLiveCandidate(seqVal, replaceIndex, candidateUrl, playerId) {
+      var liveStatusEl = document.getElementById('ofLiveStatus');
+      var bodyParts = [
+        'player=' + encodeURIComponent(playerId || ''),
+        'seq=' + encodeURIComponent(String(seqVal)),
+        'replaceIndex=' + encodeURIComponent(String(replaceIndex || 0)),
+        'candidateUrl=' + encodeURIComponent(candidateUrl || '')
+      ];
+      var csrfToken = getCsrfToken();
+      if (csrfToken) {
+        bodyParts.push('pageAntiCSRFToken=' + encodeURIComponent(csrfToken));
+      }
+
+      fetch('/plugins/OmniFlow/live/replace.json', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: bodyParts.join('&')
+      })
+        .then(parseJsonSafe)
+        .then(function (data) {
+          if (data && data.status === 'ok') {
+            renderLiveFeed(data, true);
+            if (liveStatusEl) liveStatusEl.textContent = i18n.liveReplacedOk;
+            return;
+          }
+          if (liveStatusEl) {
+            if (data && data.error === 'not_in_playlist') {
+              liveStatusEl.textContent = i18n.liveNotInPlaylist;
+            } else if (data && data.error === 'no_player') {
+              liveStatusEl.textContent = i18n.testNoPlayer;
+            } else {
+              liveStatusEl.textContent = i18n.testError;
+            }
+          }
+        })
+        .catch(function () {
+          if (liveStatusEl) liveStatusEl.textContent = i18n.testError;
+        });
+    }
+
+    function buildLiveFeedSignature(data) {
+      var playersSig = (data && Array.isArray(data.players))
+        ? data.players.map(function (p) { return p.id + ':' + (p.name || ''); }).join(',')
+        : '';
+      var roundsSig = (data && Array.isArray(data.rounds))
+        ? data.rounds.map(function (r) {
+          var selS = (r.selected || []).map(function (t) { return t.url || ''; }).join(',');
+          var topS = (r.topCandidates || []).map(function (c) { return c.url || ''; }).join(',');
+          var rejS = (r.rejectedSamples || []).length;
+          return String(r.seq || 0) + '[' + selS + '][' + topS + '][' + rejS + ']';
+        }).join(';')
+        : '';
+      return (data && data.playerId ? data.playerId : '') + '|' + playersSig + '|' + roundsSig;
+    }
+
+    function renderLiveFeed(data, forceRender) {
+      var playerSel = document.getElementById('ofLivePlayerSelect');
+      var listEl = document.getElementById('ofLiveFeedList');
+      var liveStatusEl = document.getElementById('ofLiveStatus');
+      if (!listEl) return;
+
+      var nextSig = buildLiveFeedSignature(data);
+      if (!forceRender && nextSig === lastLiveFeedSig && listEl.childNodes.length > 0) {
+        return;
+      }
+      lastLiveFeedSig = nextSig;
+
+      if (data && Array.isArray(data.players) && playerSel) {
+        var curPid = (data.playerId || playerSel.value || '');
+        if (data.players.length) {
+          playerSel.innerHTML = '';
+          data.players.forEach(function (pl) {
+            var opt = document.createElement('option');
+            opt.value = pl.id;
+            opt.textContent = pl.name || pl.id;
+            if (pl.id === curPid) opt.selected = true;
+            playerSel.appendChild(opt);
+          });
+        }
+      }
+
+      listEl.innerHTML = '';
+      var rounds = (data && data.rounds) || [];
+      var activeSeqSet = {};
+      rounds.forEach(function (r) {
+        if (r && r.seq != null) activeSeqSet[String(r.seq)] = true;
+      });
+      Object.keys(liveOpenRounds).forEach(function (k) {
+        if (!activeSeqSet[k]) delete liveOpenRounds[k];
+      });
+      Object.keys(liveOpenRejected).forEach(function (k) {
+        if (!activeSeqSet[k]) delete liveOpenRejected[k];
+      });
+      Object.keys(liveOpenTop5).forEach(function (k) {
+        if (!activeSeqSet[k]) delete liveOpenTop5[k];
+      });
+
+      if (liveStatusEl) {
+        liveStatusEl.textContent = rounds.length ? (i18n.liveRounds + ': ' + rounds.length) : '';
+      }
+      if (!rounds.length) {
+        var emptyDiv = document.createElement('div');
+        emptyDiv.className = 'of-hint';
+        emptyDiv.textContent = i18n.liveEmpty;
+        listEl.appendChild(emptyDiv);
+        return;
+      }
+
+      var activePlayerVal = (playerSel && playerSel.value) || (data && data.playerId) || '';
+      rounds.forEach(function (r, rIdx) {
+        var seqKey = String(r.seq || '');
+        var card = document.createElement('details');
+        card.className = 'of-live-round';
+        var hasOpenPref = Object.prototype.hasOwnProperty.call(liveOpenRounds, seqKey);
+        card.open = hasOpenPref ? !!liveOpenRounds[seqKey] : (rIdx === 0);
+
+        var head = document.createElement('summary');
+        head.className = 'of-live-round-head';
+        var ts = r.timestamp ? new Date(r.timestamp * 1000).toLocaleTimeString() : '';
+        var seedTxt = r.seedTitle ? ((r.seedArtist ? r.seedArtist + ' - ' : '') + r.seedTitle) : '-';
+        var headLine = document.createElement('span');
+        headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') + ') | ' + i18n.liveSeed + ': ' + seedTxt;
+        head.appendChild(headLine);
+
+        var selTracks = r.selected || [];
+        if (selTracks.length) {
+          var picksSpan = document.createElement('span');
+          picksSpan.className = 'of-live-round-picks';
+          picksSpan.textContent = selTracks.map(function (tr, idx) {
+            return '#' + (idx + 1) + ' ' + (tr.artist ? tr.artist + ' - ' : '') + (tr.title || tr.url || '');
+          }).join(' | ');
+          head.appendChild(picksSpan);
+        }
+
+        head.addEventListener('click', (function (sk, detEl) {
+          return function () {
+            setTimeout(function () {
+              liveOpenRounds[sk] = !!detEl.open;
+            }, 0);
+          };
+        })(seqKey, card));
+        card.appendChild(head);
+        selTracks.forEach(function (tr, selIdx) {
+          var row = document.createElement('div');
+          row.className = 'of-live-track';
+
+          var main = document.createElement('div');
+          main.className = 'of-live-track-main';
+          var titleSpan = document.createElement('strong');
+          titleSpan.textContent = '#' + (selIdx + 1) + ' ' + (tr.artist ? tr.artist + ' - ' : '') + (tr.title || tr.url || '');
+          main.appendChild(titleSpan);
+          main.appendChild(createScoreBadgeNode(tr.scoreInfo));
+          row.appendChild(main);
+
+          var btns = document.createElement('div');
+          btns.className = 'of-mini-actions';
+          var roundPid = r.profileId || activeId;
+          if (tr.artist) {
+            var bA = document.createElement('button');
+            bA.type = 'button';
+            bA.className = 'of-mini-btn of-excl-btn';
+            bA.setAttribute('data-excl-profile', roundPid);
+            bA.setAttribute('data-excl-field', 'excludedArtists');
+            bA.setAttribute('data-excl-value', tr.artist);
+            bA.setAttribute('data-excl-mode', 'live');
+            bA.onclick = (function (pid, pVal, artistVal) {
+              return function () { excludeFromLiveFeed(pid, pVal, 'artist', artistVal, 'add'); };
+            })(r.profileId || '', activePlayerVal, tr.artist);
+            btns.appendChild(bA);
+          }
+          if (tr.title) {
+            var exactLiveTrack = buildExactTrackToken(tr.artist, tr.title);
+            var bT = document.createElement('button');
+            bT.type = 'button';
+            bT.className = 'of-mini-btn of-excl-btn';
+            bT.setAttribute('data-excl-profile', roundPid);
+            bT.setAttribute('data-excl-field', 'excludedTracks');
+            bT.setAttribute('data-excl-value', exactLiveTrack);
+            bT.setAttribute('data-excl-mode', 'live');
+            bT.onclick = (function (pid, pVal, trackVal) {
+              return function () { excludeFromLiveFeed(pid, pVal, 'track', trackVal, 'add'); };
+            })(r.profileId || '', activePlayerVal, exactLiveTrack);
+            btns.appendChild(bT);
+          }
+          row.appendChild(btns);
+          card.appendChild(row);
+        });
+
+        var topCands = r.topCandidates || [];
+        if (topCands.length && selTracks.length) {
+          var topBox = document.createElement('div');
+          topBox.className = 'of-top5-box';
+          var topDetails = document.createElement('details');
+          topDetails.open = !!liveOpenTop5[seqKey];
+          topDetails.addEventListener('toggle', function () {
+            liveOpenTop5[seqKey] = !!topDetails.open;
+          });
+          var topSum = document.createElement('summary');
+          topSum.textContent = i18n.liveTop5Title + ' (' + topCands.length + ')';
+          topDetails.appendChild(topSum);
+
+          var targetSel = null;
+          if (selTracks.length > 1) {
+            var targetWrap = document.createElement('div');
+            targetWrap.className = 'of-top5-target';
+            var targetLbl = document.createElement('span');
+            targetLbl.textContent = i18n.liveReplaceTarget + ':';
+            targetWrap.appendChild(targetLbl);
+            targetSel = document.createElement('select');
+            targetSel.className = 'stdedit';
+            selTracks.forEach(function (tr, idx) {
+              var opt = document.createElement('option');
+              opt.value = String(idx);
+              opt.textContent = '#' + (idx + 1) + ' - ' + (tr.artist ? tr.artist + ' - ' : '') + (tr.title || tr.url || '');
+              if (idx === 0) opt.selected = true;
+              targetSel.appendChild(opt);
+            });
+            targetWrap.appendChild(targetSel);
+            topDetails.appendChild(targetWrap);
+          }
+
+          var topList = document.createElement('div');
+          topList.className = 'of-top5-list';
+          topCands.forEach(function (cand, cIdx) {
+            var cRow = document.createElement('div');
+            cRow.className = 'of-top5-item';
+            var cMain = document.createElement('div');
+            cMain.className = 'of-live-track-main';
+            var cTitle = document.createElement('strong');
+            cTitle.textContent = (cIdx + 1) + '. ' + (cand.artist ? cand.artist + ' - ' : '') + (cand.title || cand.url || '');
+            cMain.appendChild(cTitle);
+            cMain.appendChild(createScoreBadgeNode(cand.scoreInfo));
+            cRow.appendChild(cMain);
+
+            var cActs = document.createElement('div');
+            cActs.className = 'of-mini-actions';
+            var bUse = document.createElement('button');
+            bUse.type = 'button';
+            bUse.className = 'of-mini-btn';
+            bUse.textContent = i18n.liveBtnUse;
+            bUse.onclick = function () {
+              var tIdx = targetSel ? parseInt(targetSel.value, 10) || 0 : 0;
+              replaceLiveCandidate(r.seq, tIdx, cand.url, activePlayerVal);
+            };
+            cActs.appendChild(bUse);
+            cRow.appendChild(cActs);
+            topList.appendChild(cRow);
+          });
+          topDetails.appendChild(topList);
+          topBox.appendChild(topDetails);
+          card.appendChild(topBox);
+        }
+
+        var rejWrap = document.createElement('div');
+        rejWrap.className = 'of-rejected-box';
+        renderRejectedSamples(r.rejectedSamples || [], rejWrap, !!liveOpenRejected[seqKey], function (openState) {
+          liveOpenRejected[seqKey] = openState;
+        });
+        if (rejWrap.style.display !== 'none') {
+          card.appendChild(rejWrap);
+        }
+
+        listEl.appendChild(card);
+      });
+      refreshExclusionButtons();
+    }
+
+    function fetchLiveFeed(forceRender) {
+      var playerSel = document.getElementById('ofLivePlayerSelect');
+      var pid = (playerSel && playerSel.value) || '';
+      var url = '/plugins/OmniFlow/live/feed.json' + (pid ? ('?player=' + encodeURIComponent(pid)) : '');
+      fetch(url, { credentials: 'same-origin' })
+        .then(parseJsonSafe)
+        .then(function (data) {
+          if (data && data.status === 'ok') {
+            renderLiveFeed(data, !!forceRender);
+          }
+        })
+        .catch(function () {});
+    }
+
+    function syncLiveAutoTimer() {
+      if (liveAutoTimer) {
+        clearInterval(liveAutoTimer);
+        liveAutoTimer = null;
+      }
+      var autoEl = document.getElementById('ofLiveAutoToggle');
+      if (autoEl && autoEl.checked) {
+        liveAutoTimer = setInterval(function () {
+          if (testTabActive && !document.hidden) {
+            fetchLiveFeed();
+          }
+        }, 5000);
+      }
+    }
+
     function duplicateActiveProfile() {
       readFormIntoActive();
       var p = getActive();
@@ -1491,6 +2584,9 @@
         if (e.target && (e.target.id === 'pf_minYear' || e.target.id === 'pf_maxYear')) {
           updateYearSourceWarning();
           updateDependentRowStates();
+        }
+        if (e.target && (e.target.id === 'pf_excludedArtists' || e.target.id === 'pf_excludedTracks' || e.target.id === 'pf_excludedTitleKeywords')) {
+          refreshExclusionButtons();
         }
       });
     }
@@ -1567,6 +2663,32 @@
     if (testPlayBtn) {
       testPlayBtn.onclick = playTestPlaylist;
     }
+
+    var liveRefreshBtn = document.getElementById('ofLiveRefreshBtn');
+    if (liveRefreshBtn) {
+      liveRefreshBtn.onclick = function () { fetchLiveFeed(true); };
+    }
+
+    var livePlayerSel = document.getElementById('ofLivePlayerSelect');
+    if (livePlayerSel) {
+      livePlayerSel.onchange = function () {
+        lastLiveFeedSig = '';
+        showLiveActionStatus('');
+        fetchLiveFeed(true);
+      };
+    }
+
+    var liveAutoToggle = document.getElementById('ofLiveAutoToggle');
+    if (liveAutoToggle) {
+      liveAutoToggle.onchange = syncLiveAutoTimer;
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      var autoEl = document.getElementById('ofLiveAutoToggle');
+      if (!document.hidden && testTabActive && autoEl && autoEl.checked) {
+        fetchLiveFeed();
+      }
+    });
 
     syncHidden();
     renderTabs();
