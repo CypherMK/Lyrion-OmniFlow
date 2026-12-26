@@ -1,4 +1,5 @@
 [% PROCESS settings/header.html %]
+<input type="hidden" name="pageAntiCSRFToken" value="[% pageAntiCSRFToken | html %]" />
 
 <style type="text/css">
   .of-gen-bar {
@@ -455,7 +456,10 @@
     fetch('/plugins/OmniFlow/backup/export.json', {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
       body: parts.join('&')
     })
       .then(function (r) { return r.json(); })
@@ -577,7 +581,10 @@
       fetch('/plugins/OmniFlow/backup/import.json', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
         body: parts.join('&')
       })
         .then(function (r) { return r.json(); })

@@ -173,6 +173,9 @@ sub initPlugin {
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/export.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/import.json");
             }
+            if (Slim::Web::HTTP::CSRF->can('protectCommand')) {
+                Slim::Web::HTTP::CSRF->protectCommand(['omniflow']);
+            }
         };
     }
 
@@ -2026,7 +2029,7 @@ sub _trackInfoLiveMenu {
 sub setMode {
     my ($class, $client, $method) = @_;
     if (($method || '') eq 'pop') {
-        eval { Slim::Buttons::Common::popMode($client) };
+        # LMS already popped the previous mode before calling setMode('pop').
         return;
     }
     my $profiles = _getProfiles();
@@ -7124,14 +7127,8 @@ sub _handleWebLivePage {
     my ($client, $params, $callback, $httpClient, $response) = @_;
     $params ||= {};
     my $profiles = _getProfiles();
-    my $globalTasteSource = $prefs->get('tasteSource') || 'off';
-    my $globalTasteRange  = $prefs->get('tasteRange') || 'year';
-    my $globalTasteLevel  = $prefs->get('tasteLevel') || 'artist';
     $params->{profilesJson}      = to_json($profiles);
     $params->{defaultProfileId}  = $prefs->get('defaultProfileId') || ($profiles->[0]{id} || 'default');
-    $params->{globalTasteSource} = $globalTasteSource;
-    $params->{globalTasteRange}  = $globalTasteRange;
-    $params->{globalTasteLevel}  = $globalTasteLevel;
     $params->{selectedPlayer}    = defined $params->{player} && length($params->{player})
         ? $params->{player}
         : (($client && $client->can('id')) ? $client->id : '');

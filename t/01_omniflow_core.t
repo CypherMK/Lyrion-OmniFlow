@@ -215,6 +215,8 @@ is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (2017 Remaster)'), 'he
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes - Live at Wembley'), 'heroes', 'strips live dash suffix');
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (Acoustic) [Bonus Track]'), 'heroes', 'strips multiple version tags');
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes - Radio Edit'), 'heroes', 'strips radio edit suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle("Heroes \x{2013} Live at Wembley"), 'heroes', 'strips en-dash live suffix');
+is(Plugins::OmniFlow::Plugin::_normalizeSongTitle("Heroes \x{2014} Radio Edit"), 'heroes', 'strips em-dash radio edit suffix');
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Heroes (feat. Someone)'), 'heroes', 'strips feat suffix');
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle("(Don't Fear) The Reaper"), 'don t fear the reaper', 'preserves leading non-version parens');
 is(Plugins::OmniFlow::Plugin::_normalizeSongTitle('Shine On You Crazy Diamond (Part I)'), 'shine on you crazy diamond part i', 'preserves Part I marker');
@@ -2544,6 +2546,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     # 8. initPlugin registers Extras link, live.html, CSRF routes, CLI/Jive/TrackInfo
     local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
     local @main::PROTECTED_URIS = ();
+    local @main::PROTECTED_COMMANDS = ();
     local %main::REGISTERED_PAGES = ();
     local %main::PAGE_LINKS = ();
     local @main::DISPATCH_RULES = ();
@@ -2555,7 +2558,21 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     ok(scalar(grep { $_ =~ m{live\\.html} } keys %main::REGISTERED_PAGES) > 0, 'initPlugin registers live.html web route');
     ok(scalar(grep { $_ =~ m{profile/switch\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on profile/switch.json');
     ok(scalar(grep { $_ =~ m{live/mixfromhere\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/mixfromhere.json');
+    ok(scalar(grep { $_ eq 'omniflow' } @main::PROTECTED_COMMANDS) == 1, 'initPlugin registers CSRF protectCommand for omniflow CLI commands');
     is(scalar(@main::DISPATCH_RULES), 11, 'initPlugin registers 11 CLI/JSON-RPC quick-control commands');
+    my $badDispatch = 0;
+    for my $rule (@main::DISPATCH_RULES) {
+        my $spec = $rule->{spec};
+        my $info = $rule->{info};
+        if (ref($spec) ne 'ARRAY' || @$spec < 2 || ref($info) ne 'ARRAY' || @$info != 4 || ref($info->[3]) ne 'CODE') {
+            $badDispatch++;
+            next;
+        }
+        for my $pi (2 .. $#$spec) {
+            $badDispatch++ unless defined($spec->[$pi]) && $spec->[$pi] =~ /^_/;
+        }
+    }
+    is($badDispatch, 0, 'all 11 addDispatch rules match LMS 4-element validator contract');
     is(scalar(@main::JIVE_MENUS), 2, 'initPlugin registers Jive menu entries under extras and settings');
     ok(scalar(grep { $_->{node} eq 'extras' } @main::JIVE_MENUS) == 1, 'Jive menu registers extras node for SqueezeCtrl/Touch');
     ok(scalar(grep { $_->{node} eq 'settings' } @main::JIVE_MENUS) == 1, 'Jive menu keeps settings node');

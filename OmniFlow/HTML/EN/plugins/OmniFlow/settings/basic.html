@@ -441,6 +441,7 @@
 
   <input type="hidden" name="pref_defaultProfileId" id="defaultProfileId" value="[% prefs.defaultProfileId | html %]">
   <textarea name="pref_profilesJson" id="profilesJson" style="display:none;">[% prefs.profilesJson | html %]</textarea>
+  <input type="hidden" name="pageAntiCSRFToken" value="[% pageAntiCSRFToken | html %]" />
 
   <div id="ofI18n" style="display:none;"
     data-add="[% "PLUGIN_OMNIFLOW_PROFILES_ADD" | string | html %]"
@@ -1794,7 +1795,10 @@
       fetch('/plugins/OmniFlow/test/mutate.json', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
         body: bodyParts.join('&')
       })
         .then(parseJsonSafe)
@@ -2111,7 +2115,10 @@
       fetch('/plugins/OmniFlow/test/start.json', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
         body: bodyParts.join('&')
       })
         .then(parseJsonSafe)
@@ -2160,7 +2167,10 @@
       fetch('/plugins/OmniFlow/test/play.json', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
         body: bodyParts.join('&')
       })
         .then(parseJsonSafe)

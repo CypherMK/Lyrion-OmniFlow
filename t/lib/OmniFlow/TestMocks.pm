@@ -40,6 +40,7 @@ our %MOCK_PERSISTENT;
 our $USE_MOCK_DBH = 0;
 our @EXECUTED_COMMANDS;
 our @PROTECTED_URIS;
+our @PROTECTED_COMMANDS;
 our %REGISTERED_PAGES;
 our %PAGE_LINKS;
 our @SHOW_BRIEFLY;
@@ -74,6 +75,7 @@ sub reset_state {
     $USE_MOCK_DBH = 0;
     @EXECUTED_COMMANDS = ();
     @PROTECTED_URIS = ();
+    @PROTECTED_COMMANDS = ();
     %REGISTERED_PAGES = ();
     %PAGE_LINKS = ();
     @SHOW_BRIEFLY = ();
@@ -111,6 +113,7 @@ sub reset_state {
     *main::USE_MOCK_DBH = \$USE_MOCK_DBH;
     *main::EXECUTED_COMMANDS = \@EXECUTED_COMMANDS;
     *main::PROTECTED_URIS = \@PROTECTED_URIS;
+    *main::PROTECTED_COMMANDS = \@PROTECTED_COMMANDS;
     *main::REGISTERED_PAGES = \%REGISTERED_PAGES;
     *main::PAGE_LINKS = \%PAGE_LINKS;
     *main::SHOW_BRIEFLY = \@SHOW_BRIEFLY;
@@ -532,8 +535,9 @@ BEGIN {
     sub handler { return $_[2]; }
 
     package Slim::Web::HTTP::CSRF;
-    sub protectName { return $_[1]; }
-    sub protectURI  { my ($c, $u) = @_; push @main::PROTECTED_URIS, $u; return $u; }
+    sub protectName    { return $_[1]; }
+    sub protectURI     { my ($c, $u) = @_; push @main::PROTECTED_URIS, $u; return $u; }
+    sub protectCommand { my ($c, $cmd) = @_; push @main::PROTECTED_COMMANDS, (ref $cmd eq 'ARRAY' ? @$cmd : $cmd); return $cmd; }
 
     package Slim::Schema;
     sub objectForUrl {
