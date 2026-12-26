@@ -185,7 +185,7 @@ PLUGIN_OMNIFLOW_BLISS_HOST
 PLUGIN_OMNIFLOW_BLISS_HOST_DESC
 	EN	Only needed for a standalone/remote bliss-mixer HTTP server (default 127.0.0.1:12000). When the Bliss Mixer plugin is installed in LMS on this server, leave this at 127.0.0.1 and OmniFlow uses it automatically.
 	NL	Alleen nodig voor een losse of externe bliss-mixer HTTP-server (standaard 127.0.0.1:12000). Als de Bliss Mixer-plugin in LMS draait, laat dit op 127.0.0.1 staan; OmniFlow gebruikt die dan automatisch.
-	DE	Nur für einen separaten/externen bliss-mixer HTTP-Server nötig (Standard 127.0.0.1:12000). Wenn das Bliss Mixer-Plugin in LMS aktiv ist, auf 127.0.0.1 lassen – OmniFlow nutzt es automatisch.
+	DE	Nur für einen separaten/externen bliss-mixer HTTP-Server nötig (Standard 127.0.0.1:12000). Wenn das Bliss Mixer-Plugin in LMS aktiv ist, auf 127.0.0.1 lassen - OmniFlow nutzt es automatisch.
 	FR	Uniquement requis pour un serveur HTTP bliss-mixer autonome ou distant (127.0.0.1:12000 par défaut). Si le plugin Bliss Mixer est installé dans LMS, laissez 127.0.0.1 : OmniFlow l'utilisera automatiquement.
 	ES	Solo necesario para un servidor HTTP bliss-mixer independiente o remoto (por defecto 127.0.0.1:12000). Si el plugin Bliss Mixer está instalado en LMS, déjelo en 127.0.0.1 y OmniFlow lo usará automáticamente.
 	IT	Necessario solo per un server HTTP bliss-mixer autonomo o remoto (predefinito 127.0.0.1:12000). Se il plugin Bliss Mixer è installato in LMS, lascia 127.0.0.1: OmniFlow lo userà automaticamente.
@@ -218,7 +218,7 @@ PLUGIN_OMNIFLOW_MIN_RATING_DESC
 	EN	Minimum track rating on the LMS 0-100 scale (0 = no minimum).
 	NL	Minimale trackrating op de LMS-schaal 0-100 (0 = geen minimum).
 	DE	Mindestbewertung auf der LMS-Skala 0-100 (0 = kein Minimum).
-	FR	Note minimale sur l’échelle LMS 0-100 (0 = aucun minimum).
+	FR	Note minimale sur l'échelle LMS 0-100 (0 = aucun minimum).
 	ES	Puntuación mínima en la escala LMS 0-100 (0 = sin mínimo).
 	IT	Valutazione minima sulla scala LMS 0-100 (0 = nessun minimo).
 
@@ -290,7 +290,7 @@ PLUGIN_OMNIFLOW_UNRATED_RATIO_INTERVAL
 	EN	Interval length
 	NL	Intervalgrootte
 	DE	Intervalllänge
-	FR	Taille d’intervalle
+	FR	Taille d'intervalle
 	ES	Tamaño de intervalo
 	IT	Ampiezza intervallo
 
@@ -442,9 +442,9 @@ PLUGIN_OMNIFLOW_EXCLUDED_KEYWORDS_DESC
 	EN	Comma-separated words matched against track title or album name.
 	NL	Komma-gescheiden trefwoorden die op titel of albumnaam worden gecontroleerd.
 	DE	Kommagetrennte Wörter, die im Titel oder Albumnamen geprüft werden.
-	FR	Mots séparés par des virgules recherchés dans le titre ou l’album.
+	FR	Mots séparés par des virgules recherchés dans le titre ou l'album.
 	ES	Palabras separadas por comas buscadas en el título o álbum.
-	IT	Parole separate da virgole cercate nel titolo o nell’album.
+	IT	Parole separate da virgole cercate nel titolo o nell'album.
 
 PLUGIN_OMNIFLOW_EXCLUDED_TRACKS
 	EN	Excluded tracks (exact)
@@ -618,7 +618,7 @@ PLUGIN_OMNIFLOW_REJECT_SIZE_DESC
 	EN	How many recent items MusicIP excludes from repeating (used with rejecttype).
 	NL	Hoeveel recente items MusicIP uitsluit van herhaling (gecombineerd met rejecttype).
 	DE	Wie viele aktuelle Einträge MusicIP von Wiederholungen ausschließt.
-	FR	Nombre d’éléments récents exclus par MusicIP (utilisé avec rejecttype).
+	FR	Nombre d'éléments récents exclus par MusicIP (utilisé avec rejecttype).
 	ES	Cuántos elementos recientes excluye MusicIP (junto con rejecttype).
 	IT	Quanti elementi recenti MusicIP esclude dalle ripetizioni (con rejecttype).
 
@@ -836,7 +836,7 @@ PLUGIN_OMNIFLOW_TASTE_CACHE_HOURS_DESC
 	DE	Wie lange abgerufene Top-Künstler-Listen im LMS-Cache bleiben.
 	FR	Durée de conservation en cache des listes de top artistes dans LMS.
 	ES	Tiempo que las listas de artistas se mantienen en caché antes de actualizarse.
-	IT	Per quanto tempo i top artisti restano in cache in LMS prima dell’aggiornamento.
+	IT	Per quanto tempo i top artisti restano in cache in LMS prima dell'aggiornamento.
 
 PLUGIN_OMNIFLOW_LB_USERNAME
 	EN	ListenBrainz username
@@ -866,7 +866,7 @@ PLUGIN_OMNIFLOW_LFM_USERNAME_DESC
 	EN	Your Last.fm username (combine with a Last.fm API key).
 	NL	Je Last.fm-gebruikersnaam (in combinatie met een Last.fm API-key).
 	DE	Ihr Last.fm-Benutzername (zusammen mit einem Last.fm-API-Key).
-	FR	Votre nom d’utilisateur Last.fm (avec une clé API Last.fm).
+	FR	Votre nom d'utilisateur Last.fm (avec une clé API Last.fm).
 	ES	Tu usuario de Last.fm (junto con una clave API de Last.fm).
 	IT	Il tuo username Last.fm (con una chiave API Last.fm).
 
@@ -1394,7 +1394,7 @@ PLUGIN_OMNIFLOW_HTTP_TIMEOUT_DESC
 	EN	Maximum time in seconds to wait for a response from the mixer server.
 	NL	Maximale wachttijd in seconden op antwoord van de mixserver.
 	DE	Maximale Wartezeit in Sekunden auf eine Antwort des Mix-Servers.
-	FR	Délai maximal d’attente en secondes pour la réponse du serveur de mix.
+	FR	Délai maximal d'attente en secondes pour la réponse du serveur de mix.
 	ES	Tiempo máximo de espera en segundos para la respuesta del servidor de mezcla.
 	IT	Tempo massimo di attesa in secondi per la risposta del server mix.
 
@@ -1506,9 +1506,9 @@ PLUGIN_OMNIFLOW_TEST_DESC
 	EN	Build a preview list of up to 50 tracks (30-second limit) using the selected profile without changing your active playlist.
 	NL	Maak een proeflijst van maximaal 50 nummers (tijdlimiet 30 seconden) met het gekozen profiel zonder je actieve afspeellijst aan te passen.
 	DE	Erstellt eine Vorschau mit bis zu 50 Titeln (30s-Limit) für das gewählte Profil, ohne die laufende Wiedergabeliste zu ändern.
-	FR	Génère un aperçu allant jusqu’à 50 pistes (limite 30 s) avec le profil sélectionné sans modifier la liste de lecture active.
+	FR	Génère un aperçu allant jusqu'à 50 pistes (limite 30 s) avec le profil sélectionné sans modifier la liste de lecture active.
 	ES	Genera una vista previa de hasta 50 pistas (límite 30 s) con el perfil seleccionado sin modificar la lista activa.
-	IT	Genera un’anteprima fino a 50 brani (limite 30 s) con il profilo selezionato senza modificare la playlist attiva.
+	IT	Genera un'anteprima fino a 50 brani (limite 30 s) con il profilo selezionato senza modificare la playlist attiva.
 
 PLUGIN_OMNIFLOW_TEST_PROFILE
 	EN	Profile
@@ -1562,7 +1562,7 @@ PLUGIN_OMNIFLOW_TEST_RUNNING
 	EN	Building preview playlist...
 	NL	Proeflijst wordt opgebouwd...
 	DE	Vorschau wird erstellt...
-	FR	Génération de l’aperçu...
+	FR	Génération de l'aperçu...
 	ES	Generando vista previa...
 	IT	Creazione anteprima...
 
@@ -1578,7 +1578,7 @@ PLUGIN_OMNIFLOW_TEST_PLAYING
 	EN	Playing preview list on
 	NL	Proeflijst wordt afgespeeld op
 	DE	Vorschau wird abgespielt auf
-	FR	Lecture de l’aperçu sur
+	FR	Lecture de l'aperçu sur
 	ES	Reproduciendo vista previa en
 	IT	Riproduzione anteprima su
 
@@ -1586,7 +1586,7 @@ PLUGIN_OMNIFLOW_TEST_NO_PLAYER
 	EN	No LMS player found. Connect or select a player first.
 	NL	Geen LMS-speler gevonden. Verbind of selecteer eerst een speler.
 	DE	Kein LMS-Player gefunden. Bitte zuerst einen Player verbinden.
-	FR	Aucun lecteur LMS trouvé. Connectez d’abord un lecteur.
+	FR	Aucun lecteur LMS trouvé. Connectez d'abord un lecteur.
 	ES	No se encontró ningún reproductor LMS. Conecta un reproductor primero.
 	IT	Nessun lettore LMS trovato. Collega prima un lettore.
 
@@ -1642,17 +1642,17 @@ PLUGIN_OMNIFLOW_TEST_NOT_READY
 	EN	Preview playlist is still building. Wait a moment and try again.
 	NL	De proeflijst wordt nog opgebouwd. Wacht even en probeer opnieuw.
 	DE	Vorschau wird noch erstellt. Bitte kurz warten und erneut versuchen.
-	FR	L’aperçu est encore en cours de création. Patientez un instant.
+	FR	L'aperçu est encore en cours de création. Patientez un instant.
 	ES	La vista previa aún se está generando. Espera un momento.
-	IT	L’anteprima è ancora in creazione. Attendi un attimo e riprova.
+	IT	L'anteprima è ancora in creazione. Attendi un attimo e riprova.
 
 PLUGIN_OMNIFLOW_TEST_EMPTY_TRACKS
 	EN	Preview playlist is empty. Nothing to play.
 	NL	De proeflijst is leeg. Niets om af te spelen.
 	DE	Vorschau ist leer. Nichts zum Abspielen.
-	FR	La liste d’aperçu est vide. Rien à lire.
+	FR	La liste d'aperçu est vide. Rien à lire.
 	ES	La vista previa está vacía. Nada que reproducir.
-	IT	L’anteprima è vuota. Niente da riprodurre.
+	IT	L'anteprima è vuota. Niente da riprodurre.
 
 PLUGIN_OMNIFLOW_TEST_PLAY_FAILED
 	EN	Failed to start playback on the selected player. Check server.log.
@@ -1746,7 +1746,7 @@ PLUGIN_OMNIFLOW_TEST_BTN_EXCL_ARTIST
 	EN	Block artist
 	NL	Blokkeer artiest
 	DE	Interpret sperren
-	FR	Bloquer l’artiste
+	FR	Bloquer l'artiste
 	ES	Bloquear artista
 	IT	Blocca artista
 
@@ -1770,15 +1770,15 @@ PLUGIN_OMNIFLOW_TIP_BLOCK_ARTIST
 	EN	Exclude artist {value} in profile {profile}.
 	NL	Sluit artiest {value} uit in profiel {profile}.
 	DE	Interpret {value} im Profil {profile} ausschließen.
-	FR	Exclure l’artiste {value} du profil {profile}.
+	FR	Exclure l'artiste {value} du profil {profile}.
 	ES	Excluir al artista {value} en el perfil {profile}.
-	IT	Escludi l’artista {value} nel profilo {profile}.
+	IT	Escludi l'artista {value} nel profilo {profile}.
 
 PLUGIN_OMNIFLOW_TIP_BLOCK_TRACK
 	EN	Exclude only exact track {value} in profile {profile} (does not block other songs with similar words).
 	NL	Sluit alleen exact nummer {value} uit in profiel {profile} (raakt geen andere nummers met dezelfde woorden).
 	DE	Nur den exakten Titel {value} im Profil {profile} ausschließen (trifft keine anderen Songs).
-	FR	Exclure uniquement le titre exact {value} du profil {profile} (sans bloquer d’autres morceaux).
+	FR	Exclure uniquement le titre exact {value} du profil {profile} (sans bloquer d'autres morceaux).
 	ES	Excluir solo la pista exacta {value} en el perfil {profile} (no afecta a otros temas).
 	IT	Escludi solo il brano esatto {value} nel profilo {profile} (non blocca altri brani).
 
@@ -1802,7 +1802,7 @@ PLUGIN_OMNIFLOW_TEST_NO_ALT
 	EN	No alternative left in this round.
 	NL	Geen alternatief meer beschikbaar in deze ronde.
 	DE	Keine Alternative mehr in dieser Runde.
-	FR	Plus d’alternative dans ce tour.
+	FR	Plus d'alternative dans ce tour.
 	ES	No queda ninguna alternativa en esta ronda.
 	IT	Nessuna alternativa disponibile in questo round.
 
@@ -1818,9 +1818,9 @@ PLUGIN_OMNIFLOW_TEST_REMOVED
 	EN	Track removed from preview.
 	NL	Nummer verwijderd uit proeflijst.
 	DE	Titel aus Vorschau entfernt.
-	FR	Piste retirée de l’aperçu.
+	FR	Piste retirée de l'aperçu.
 	ES	Pista eliminada de la vista previa.
-	IT	Brano rimosso dall’anteprima.
+	IT	Brano rimosso dall'anteprima.
 
 PLUGIN_OMNIFLOW_TEST_EXCL_ADDED
 	EN	Added to profile exclusions (click Apply to save permanently).
@@ -1930,7 +1930,7 @@ PLUGIN_OMNIFLOW_LIVE_DESC
 	EN	Inspect recent DSTM rounds for a player and block unwanted artists or exact tracks immediately.
 	NL	Bekijk recente DSTM-rondes van een speler en blokkeer ongewenste artiesten of exacte nummers direct.
 	DE	Zeigt die letzten DSTM-Runden eines Players und sperrt unerwünschte Interpreten oder exakte Titel sofort.
-	FR	Consultez les derniers tours DSTM d’un lecteur et bloquez immédiatement artistes ou titres exacts.
+	FR	Consultez les derniers tours DSTM d'un lecteur et bloquez immédiatement artistes ou titres exacts.
 	ES	Consulta las últimas rondas DSTM de un reproductor y bloquea artistas o pistas exactas al instante.
 	IT	Controlla gli ultimi round DSTM di un lettore e blocca subito artisti o brani esatti.
 
@@ -2034,7 +2034,7 @@ PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST
 	EN	Track is no longer in the player playlist.
 	NL	Nummer staat niet meer in de afspeellijst.
 	DE	Titel ist nicht mehr in der Wiedergabeliste.
-	FR	Cette piste n’est plus dans la liste.
+	FR	Cette piste n'est plus dans la liste.
 	ES	La pista ya no está en la lista.
 	IT	Il brano non è più nella playlist.
 
@@ -2338,6 +2338,150 @@ PLUGIN_OMNIFLOW_BACKUP_ERROR
 	EN	Backup request failed. Check server.log for details.
 	NL	Back-upactie mislukt. Zie server.log voor details.
 	DE	Backup-Vorgang fehlgeschlagen. Details siehe server.log.
-	FR	Échec de l’opération de sauvegarde. Consultez server.log.
+	FR	Échec de l'opération de sauvegarde. Consultez server.log.
 	ES	Error en la copia de seguridad. Revisa server.log.
 	IT	Operazione di backup non riuscita. Controlla server.log.
+
+PLUGIN_OMNIFLOW_LIVE_MENU
+	EN	OmniFlow Live
+	NL	OmniFlow Live
+	DE	OmniFlow Live
+	FR	OmniFlow Live
+	ES	OmniFlow Live
+	IT	OmniFlow Live
+
+PLUGIN_OMNIFLOW_MENU_SWITCH_PROFILE
+	EN	Switch profile
+	NL	Wissel profiel
+	DE	Profil wechseln
+	FR	Changer de profil
+	ES	Cambiar perfil
+	IT	Cambia profilo
+
+PLUGIN_OMNIFLOW_MENU_MIX_FROM_HERE
+	EN	Start OmniFlow mix from here
+	NL	Start OmniFlow-mix vanaf hier
+	DE	OmniFlow-Mix ab hier starten
+	FR	Lancer un mix OmniFlow ici
+	ES	Iniciar mezcla OmniFlow desde aquí
+	IT	Avvia mix OmniFlow da qui
+
+PLUGIN_OMNIFLOW_MENU_MIX_FROM_PLAYING
+	EN	Start OmniFlow mix from playing track
+	NL	Start OmniFlow-mix vanaf spelend nummer
+	DE	OmniFlow-Mix vom laufenden Titel starten
+	FR	Lancer un mix OmniFlow depuis le titre en cours
+	ES	Iniciar mezcla OmniFlow desde la pista actual
+	IT	Avvia mix OmniFlow dal brano in riproduzione
+
+PLUGIN_OMNIFLOW_MENU_PROFILE_OFF
+	EN	Off (disable OmniFlow)
+	NL	Uit (OmniFlow uitschakelen)
+	DE	Aus (OmniFlow deaktivieren)
+	FR	Désactivé (couper OmniFlow)
+	ES	Desactivado (apagar OmniFlow)
+	IT	Disattivato (spegni OmniFlow)
+
+PLUGIN_OMNIFLOW_PROFILE_ACTIVE_LABEL
+	EN	Active profile
+	NL	Actief profiel
+	DE	Aktives Profil
+	FR	Profil actif
+	ES	Perfil activo
+	IT	Profilo attivo
+
+PLUGIN_OMNIFLOW_PROFILE_SWITCH_BTN
+	EN	Switch
+	NL	Wissel
+	DE	Wechseln
+	FR	Changer
+	ES	Cambiar
+	IT	Cambia
+
+PLUGIN_OMNIFLOW_PROFILE_SWITCHED
+	EN	Active profile switched to
+	NL	Actief profiel gewisseld naar
+	DE	Aktives Profil gewechselt zu
+	FR	Profil actif changé vers
+	ES	Perfil activo cambiado a
+	IT	Profilo attivo cambiato in
+
+PLUGIN_OMNIFLOW_PROFILE_DISABLED_OK
+	EN	OmniFlow disabled on this player.
+	NL	OmniFlow uitgeschakeld op deze speler.
+	DE	OmniFlow auf diesem Player deaktiviert.
+	FR	OmniFlow désactivé sur ce lecteur.
+	ES	OmniFlow desactivado en este reproductor.
+	IT	OmniFlow disattivato su questo lettore.
+
+PLUGIN_OMNIFLOW_MIX_STARTED
+	EN	OmniFlow mix started.
+	NL	OmniFlow-mix gestart.
+	DE	OmniFlow-Mix gestartet.
+	FR	Mix OmniFlow démarré.
+	ES	Mezcla OmniFlow iniciada.
+	IT	Mix OmniFlow avviato.
+
+PLUGIN_OMNIFLOW_MIX_FAILED
+	EN	Could not start OmniFlow mix.
+	NL	Kon OmniFlow-mix niet starten.
+	DE	OmniFlow-Mix konnte nicht gestartet werden.
+	FR	Impossible de démarrer le mix OmniFlow.
+	ES	No se pudo iniciar la mezcla OmniFlow.
+	IT	Impossibile avviare il mix OmniFlow.
+
+PLUGIN_OMNIFLOW_MIX_NON_LOCAL
+	EN	Only local library tracks can seed an acoustic mix.
+	NL	Alleen lokale nummers uit je bibliotheek kunnen een mix starten.
+	DE	Nur lokale Bibliothekstitel können einen Mix starten.
+	FR	Seules les pistes locales peuvent démarrer un mix.
+	ES	Solo pistas locales pueden iniciar una mezcla.
+	IT	Solo i brani locali possono avviare un mix.
+
+PLUGIN_OMNIFLOW_MIX_NO_SEED
+	EN	No playing track found to start the mix from.
+	NL	Geen spelend nummer gevonden om de mix mee te starten.
+	DE	Kein laufender Titel gefunden, um den Mix zu starten.
+	FR	Aucun titre en cours pour démarrer le mix.
+	ES	No se encontró ninguna pista en reproducción.
+	IT	Nessun brano in riproduzione trovato.
+
+PLUGIN_OMNIFLOW_OPEN_SETTINGS
+	EN	Settings
+	NL	Instellingen
+	DE	Einstellungen
+	FR	Paramètres
+	ES	Ajustes
+	IT	Impostazioni
+
+PLUGIN_OMNIFLOW_LIVE_PLAYER
+	EN	Player
+	NL	Speler
+	DE	Player
+	FR	Lecteur
+	ES	Reproductor
+	IT	Lettore
+
+PLUGIN_OMNIFLOW_MENU_TOP5_ALTS
+	EN	Top 5 alternatives
+	NL	Top 5 alternatieven
+	DE	Top 5 Alternativen
+	FR	Top 5 alternatives
+	ES	Top 5 alternativas
+	IT	Top 5 alternative
+
+PLUGIN_OMNIFLOW_MENU_NO_ALTS
+	EN	No alternative candidates recorded.
+	NL	Geen alternatieve nummers beschikbaar.
+	DE	Keine alternativen Titel verfügbar.
+	FR	Aucune piste alternative disponible.
+	ES	No hay pistas alternativas disponibles.
+	IT	Nessun brano alternativo disponibile.
+
+PLUGIN_OMNIFLOW_MENU_TRACK_ACTIONS
+	EN	Actions for this track
+	NL	Acties voor dit nummer
+	DE	Aktionen für diesen Titel
+	FR	Actions pour ce titre
+	ES	Acciones para esta pista
+	IT	Azioni per questo brano

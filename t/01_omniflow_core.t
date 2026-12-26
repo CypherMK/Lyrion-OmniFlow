@@ -2227,5 +2227,342 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is($liveRepPostErr->code, 400, '_handleWebLiveReplace returns HTTP 400 when candidate not found');
 }
 
+# v1.3.0: Quick controls outside Settings (Extras page, player menu, TrackInfo, CLI/Jive)
+{
+    local $main::PREFS{defaultProfileId} = 'default';
+    local $main::PREFS{profilesJson} = '[{"id":"default","name":"Hit Mix","mixSource":"musicip","minRating":60,"unratedMode":"exclude","libraryViewMode":"all","tracksToAdd":2},{"id":"focus","name":"Focus Flow","mixSource":"musicip","minRating":80,"unratedMode":"exclude","libraryViewMode":"all","tracksToAdd":2}]';
+    my $qcClient = MockClient->new('qc_player', 'Kitchen');
+    local @main::CLIENTS = ($qcClient);
+    local $main::CLIENT_PREFS{$qcClient->id}{provider} = '';
+    local @main::SHOW_BRIEFLY = ();
+    local @main::REGISTERED_HANDLERS = ();
+
+    # 1. _getClientProfileState across disabled, profile token, and legacy token
+    my $stOff = Plugins::OmniFlow::Plugin::_getClientProfileState($qcClient);
+    is($stOff->{enabled}, 0, '_getClientProfileState reports enabled=0 when disabled');
+    is($stOff->{activeProfileId}, '', '_getClientProfileState leaves activeProfileId empty when disabled');
+
+    local $main::CLIENT_PREFS{$qcClient->id}{provider} = 'PLUGIN_OMNIFLOW_PROFILE_FOCUS';
+    my $stFocus = Plugins::OmniFlow::Plugin::_getClientProfileState($qcClient);
+    is($stFocus->{enabled}, 1, '_getClientProfileState detects active profile token');
+    is($stFocus->{activeProfileId}, 'focus', '_getClientProfileState resolves active profile id');
+    is($stFocus->{activeProfileName}, 'Focus Flow', '_getClientProfileState resolves active profile name');
+
+    local $main::CLIENT_PREFS{$qcClient->id}{provider} = 'PLUGIN_OMNIFLOW_DSTM';
+    my $stLegacy = Plugins::OmniFlow::Plugin::_getClientProfileState($qcClient);
+    is($stLegacy->{enabled}, 1, '_getClientProfileState detects legacy DSTM token');
+    is($stLegacy->{activeProfileId}, 'default', '_getClientProfileState maps legacy token to defaultProfileId');
+
+    # 2. setPlayerProfile: valid switch, off, invalid
+    my $swOk = Plugins::OmniFlow::Plugin::setPlayerProfile({ player => $qcClient->id, profileId => 'focus' });
+    is($swOk->{status}, 'ok', 'setPlayerProfile switches to valid profile');
+    is($swOk->{activeProfileId}, 'focus', 'setPlayerProfile returns activeProfileId=focus');
+    is($main::CLIENT_PREFS{$qcClient->id}{provider}, 'PLUGIN_OMNIFLOW_PROFILE_FOCUS', 'setPlayerProfile updates player DSTM provider pref');
+    ok(scalar(@main::SHOW_BRIEFLY) >= 1, 'setPlayerProfile triggers showBriefly notification');
+
+    my $swOff = Plugins::OmniFlow::Plugin::setPlayerProfile({ player => $qcClient->id, profileId => 'off' });
+    is($swOff->{status}, 'ok', 'setPlayerProfile supports off');
+    is($swOff->{enabled}, 0, 'setPlayerProfile sets enabled=0 for off');
+    is($main::CLIENT_PREFS{$qcClient->id}{provider}, 0, 'setPlayerProfile clears provider pref on off');
+
+    my $swBad = Plugins::OmniFlow::Plugin::setPlayerProfile({ player => $qcClient->id, profileId => 'nonexistent' });
+    is($swBad->{status}, 'error', 'setPlayerProfile rejects unknown profile id');
+    is($swBad->{error}, 'profile_not_found', 'setPlayerProfile returns profile_not_found');
+
+    # 3. getLiveDstmFeed exposes profiles & active player profile state
+    Plugins::OmniFlow::Plugin::setPlayerProfile({ player => $qcClient->id, profileId => 'focus' });
+    my $qcFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($qcClient->id);
+    is($qcFeed->{activeProfileId}, 'focus', 'getLiveDstmFeed exposes activeProfileId');
+    is($qcFeed->{activeProfileName}, 'Focus Flow', 'getLiveDstmFeed exposes activeProfileName');
+    is($qcFeed->{dstmEnabled}, 1, 'getLiveDstmFeed exposes dstmEnabled=1');
+    is(scalar(@{$qcFeed->{profiles}}), 2, 'getLiveDstmFeed exposes profiles list');
+
+    # 4. startMixFromHere: non-local rejected, no seed rejected, by track_id, by url, from playing track
+    my $qcSeed = MockTrack->new(id => 9801, url => 'file:///music/QC/seed.flac', title => 'QC Seed', artist => 'QC Artist', album => 'QC Alb', genre => 'Rock', secs => 200);
+    my $qcCand1 = MockTrack->new(id => 9802, url => 'file:///music/QC/c1.flac', title => 'QC One', artist => 'QC Band 1', album => 'A1', genre => 'Rock', secs => 210);
+    my $qcCand2 = MockTrack->new(id => 9803, url => 'file:///music/QC/c2.flac', title => 'QC Two', artist => 'QC Band 2', album => 'A2', genre => 'Rock', secs => 215);
+    my $qcStream = MockTrack->new(id => 9804, url => 'http://radio.example/stream.mp3', title => 'Radio Stream', artist => 'FM', album => '', genre => 'Radio', secs => 0);
+    local $main::TRACKS_BY_ID{9801} = $qcSeed;
+    local $main::TRACKS_BY_URL{$qcSeed->url} = $qcSeed;
+    local $main::TRACKS_BY_URL{$qcCand1->url} = $qcCand1;
+    local $main::TRACKS_BY_URL{$qcCand2->url} = $qcCand2;
+    local $main::TRACKS_BY_URL{$qcStream->url} = $qcStream;
+    local $main::MOCK_PERSISTENT{$qcCand1->url} = { rating => 90 };
+    local $main::MOCK_PERSISTENT{$qcCand2->url} = { rating => 90 };
+
+    local $main::CURRENT_TRACK = undef;
+    local $main::CURRENT_SONG = undef;
+    my $mixNoSeed = Plugins::OmniFlow::Plugin::startMixFromHere({ player => $qcClient->id });
+    is($mixNoSeed->{error}, 'no_seed', 'startMixFromHere returns no_seed when nothing is playing');
+
+    my $mixStream = Plugins::OmniFlow::Plugin::startMixFromHere({ player => $qcClient->id, url => $qcStream->url });
+    is($mixStream->{error}, 'non_local_track', 'startMixFromHere rejects remote stream URLs');
+
+    local $main::CLIENT_PREFS{$qcClient->id}{provider} = 0;
+    local $main::SYNC_PLAYLIST_ON_EXECUTE = 1;
+    local $main::NEXT_HTTP_BODY = "/music/QC/c1.flac\n/music/QC/c2.flac\n";
+    @main::EXECUTED_COMMANDS = ();
+    my $mixById = Plugins::OmniFlow::Plugin::startMixFromHere({ player => $qcClient->id, track_id => 9801 });
+    is($mixById->{status}, 'ok', 'startMixFromHere succeeds by track_id');
+    is($mixById->{profileId}, 'default', 'startMixFromHere enables default profile when player had DSTM disabled');
+    is($main::CLIENT_PREFS{$qcClient->id}{provider}, 'PLUGIN_OMNIFLOW_PROFILE_DEFAULT', 'startMixFromHere persists enabled profile pref');
+    ok(scalar(grep { $_->{cmd}[0] eq 'playlist' && $_->{cmd}[1] eq 'clear' } @main::EXECUTED_COMMANDS) == 1, 'startMixFromHere clears playlist');
+    ok(scalar(grep { $_->{cmd}[0] eq 'playlist' && $_->{cmd}[1] eq 'play' && $_->{cmd}[2] eq $qcSeed->url } @main::EXECUTED_COMMANDS) == 1, 'startMixFromHere plays seed track');
+    ok(scalar(grep { $_->{cmd}[0] eq 'playlist' && $_->{cmd}[1] eq 'add' && $_->{cmd}[2] eq $qcCand1->url } @main::EXECUTED_COMMANDS) == 1, 'startMixFromHere appends DSTM result #1');
+    ok(scalar(grep { $_->{cmd}[0] eq 'playlist' && $_->{cmd}[1] eq 'add' && $_->{cmd}[2] eq $qcCand2->url } @main::EXECUTED_COMMANDS) == 1, 'startMixFromHere appends DSTM result #2');
+
+    local $main::CURRENT_TRACK = $qcSeed;
+    @main::EXECUTED_COMMANDS = ();
+    my $mixPlaying = Plugins::OmniFlow::Plugin::startMixFromHere({ player => $qcClient->id, profile_id => 'focus' });
+    is($mixPlaying->{status}, 'ok', 'startMixFromHere falls back to currently playing track');
+    is($mixPlaying->{profileId}, 'focus', 'startMixFromHere respects explicit profile_id override');
+
+    # 5. TrackInfo menu provider (local link + jive nowPlaying, undef for stream)
+    my $tiStream = Plugins::OmniFlow::Plugin::_trackInfoMixFromHere($qcClient, $qcStream->url, $qcStream);
+    ok(!defined $tiStream, '_trackInfoMixFromHere hides item for non-local streams');
+
+    my $tiLocal = Plugins::OmniFlow::Plugin::_trackInfoMixFromHere($qcClient, $qcSeed->url, $qcSeed);
+    is($tiLocal->{type}, 'link', '_trackInfoMixFromHere returns link item for local track');
+    is($tiLocal->{jive}{actions}{go}{nextWindow}, 'nowPlaying', '_trackInfoMixFromHere sets jive nextWindow=nowPlaying');
+    is($tiLocal->{jive}{actions}{go}{cmd}[1], 'mixfromhere', '_trackInfoMixFromHere dispatches mixfromhere command');
+    my $tiCbFeed;
+    $tiLocal->{url}->($qcClient, sub { $tiCbFeed = $_[0]; });
+    is($tiCbFeed->{type}, 'opml', '_trackInfoMixFromHere web callback returns OPML status feed');
+
+    # 6. CLI/JSON-RPC handlers (_cliMenu, _cliProfiles, _cliSetProfile, _cliMixFromHere)
+    my $makeReq = sub {
+        my ($c, $params) = @_;
+        my $r = { client => $c, params => ($params || {}), results => {}, loops => {}, status => '' };
+        bless $r, 'MockCliReq';
+        return $r;
+    };
+    {
+        package MockCliReq;
+        sub client            { return $_[0]->{client}; }
+        sub getParam          { return $_[0]->{params}{$_[1]}; }
+        sub addResult         { $_[0]->{results}{$_[1]} = $_[2]; }
+        sub setResultLoopHash { my ($s, $l, $i, $h) = @_; $s->{loops}{$l}[$i] = $h; }
+        sub setStatusDone     { $_[0]->{status} = 'done'; }
+        sub setStatusBadParams   { $_[0]->{status} = 'bad_params'; }
+        sub setStatusNeedsClient { $_[0]->{status} = 'needs_client'; }
+    }
+    my $rMenu = $makeReq->($qcClient);
+    Plugins::OmniFlow::Plugin::_cliMenu($rMenu);
+    is($rMenu->{status}, 'done', '_cliMenu completes cleanly');
+    is($rMenu->{results}{count}, 3, '_cliMenu returns 3 actions (switch profile + mix from playing + live feed)');
+
+    my $rProfs = $makeReq->($qcClient);
+    Plugins::OmniFlow::Plugin::_cliProfiles($rProfs);
+    is($rProfs->{status}, 'done', '_cliProfiles completes cleanly');
+    is($rProfs->{results}{count}, 3, '_cliProfiles includes Off + 2 profiles');
+    is($rProfs->{loops}{item_loop}[2]{radio}, 1, '_cliProfiles marks active profile with radio=1');
+
+    my $rSet = $makeReq->($qcClient, { _profileId => 'default' });
+    Plugins::OmniFlow::Plugin::_cliSetProfile($rSet);
+    is($rSet->{status}, 'done', '_cliSetProfile completes cleanly');
+    is($rSet->{results}{profileId}, 'default', '_cliSetProfile updates active profile');
+
+    my $rSetBad = $makeReq->($qcClient, { _profileId => 'nope' });
+    Plugins::OmniFlow::Plugin::_cliSetProfile($rSetBad);
+    is($rSetBad->{status}, 'bad_params', '_cliSetProfile rejects invalid profile id');
+
+    my $rMix = $makeReq->($qcClient, { track_id => 9801 });
+    Plugins::OmniFlow::Plugin::_cliMixFromHere($rMix);
+    is($rMix->{status}, 'done', '_cliMixFromHere completes cleanly');
+    is($rMix->{results}{seedUrl}, $qcSeed->url, '_cliMixFromHere returns seedUrl');
+
+    # 6b. Native Live DSTM menu for SqueezeCtrl / Jive / TrackInfo (Now Playing & Playlist)
+    Plugins::OmniFlow::Plugin::shutdownPlugin();
+    my $qcLiveClient = MockClient->new('qc_live_player', 'Study');
+    local @main::CLIENTS = ($qcClient, $qcLiveClient);
+    local $main::CLIENT_PREFS{$qcLiveClient->id}{provider} = '';
+    my $rLiveEmpty = $makeReq->($qcLiveClient);
+    Plugins::OmniFlow::Plugin::_cliLive($rLiveEmpty);
+    is($rLiveEmpty->{status}, 'done', '_cliLive handles empty feed cleanly');
+    is($rLiveEmpty->{results}{count}, 1, '_cliLive displays empty hint item when no rounds recorded');
+
+    my $qcAlt = MockTrack->new(id => 9805, url => 'file:///music/QC/alt1.flac', title => 'QC Alt', artist => 'QC Alt Band', album => 'Alt', genre => 'Rock', secs => 205);
+    my $qcAlt2 = MockTrack->new(id => 9806, url => 'file:///music/QC/alt2.flac', title => 'QC Alt 2', artist => 'QC Alt Band 2', album => 'Alt2', genre => 'Rock', secs => 212);
+    local $main::TRACKS_BY_URL{$qcAlt->url} = $qcAlt;
+    local $main::TRACKS_BY_URL{$qcAlt2->url} = $qcAlt2;
+    local $main::MOCK_PERSISTENT{$qcAlt->url} = { rating => 85 };
+    local $main::MOCK_PERSISTENT{$qcAlt2->url} = { rating => 80 };
+    local $main::NEXT_HTTP_BODY = "/music/QC/c1.flac\n/music/QC/c2.flac\n/music/QC/alt1.flac\n/music/QC/alt2.flac\n";
+    Plugins::OmniFlow::Plugin::startMixFromHere({ player => $qcLiveClient->id, track_id => 9801 });
+    my $qcLiveFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($qcLiveClient->id);
+    my $qcRound = $qcLiveFeed->{rounds}[0];
+    ok($qcRound && defined $qcRound->{seq}, 'startMixFromHere populates native live feed round');
+    my $qcSel0 = $qcRound->{selected}[0];
+    my $qcCand0 = $qcRound->{topCandidates}[0];
+    ok($qcCand0 && defined $qcCand0->{url}, 'startMixFromHere records Top 5 alternative candidate for native menu');
+
+    my $rMenuCtx = $makeReq->($qcLiveClient, { track_url => $qcSel0->{url} });
+    Plugins::OmniFlow::Plugin::_cliMenu($rMenuCtx);
+    is($rMenuCtx->{results}{count}, 4, '_cliMenu adds matched track actions shortcut at top when opened from Now Playing/Playlist');
+    is($rMenuCtx->{loops}{item_loop}[0]{actions}{go}{cmd}[1], 'trackactions', '_cliMenu context shortcut opens trackactions');
+    is($rMenuCtx->{loops}{item_loop}[0]{actions}{go}{cmd}[2], "$qcRound->{seq}_0", '_cliMenu context shortcut uses compact positional token');
+    ok(!exists $rMenuCtx->{loops}{item_loop}[0]{actions}{go}{params}, '_cliMenu context shortcut omits fragile params hash');
+
+    my $rLive = $makeReq->($qcLiveClient);
+    Plugins::OmniFlow::Plugin::_cliLive($rLive);
+    is($rLive->{status}, 'done', '_cliLive lists recorded rounds');
+    ok(($rLive->{loops}{item_loop}[0]{text} || '') =~ /MusicIP.*Seed:/, '_cliLive header mirrors Live DSTM Feed (source and seed)');
+    is($rLive->{loops}{item_loop}[0]{actions}{go}{cmd}[1], 'liveround', '_cliLive opens liveround submenu');
+    is($rLive->{loops}{item_loop}[0]{actions}{go}{cmd}[2], "$qcRound->{seq}", '_cliLive passes round seq as positional token');
+    ok(!exists $rLive->{loops}{item_loop}[0]{actions}{go}{params}, '_cliLive omits fragile params hash');
+
+    my $rRound = $makeReq->($qcLiveClient, { _token => "$qcRound->{seq}" });
+    Plugins::OmniFlow::Plugin::_cliLiveRound($rRound);
+    is($rRound->{status}, 'done', '_cliLiveRound completes cleanly with positional _token');
+    ok($rRound->{results}{count} >= 2, '_cliLiveRound lists selected track(s) plus Top 5 section');
+    is($rRound->{loops}{item_loop}[0]{actions}{go}{cmd}[2], "$qcRound->{seq}_0", '_cliLiveRound passes trackactions token');
+    ok(!exists $rRound->{loops}{item_loop}[0]{actions}{go}{params}, '_cliLiveRound omits fragile params hash');
+    ok(scalar(grep { ($_->{actions}{go}{cmd}[1] || '') eq 'top5' && ($_->{actions}{go}{cmd}[2] || '') eq "$qcRound->{seq}" } @{$rRound->{loops}{item_loop}}) == 1, '_cliLiveRound exposes grouped Top 5 section');
+
+    my $rActs = $makeReq->($qcLiveClient, { _token => "$qcRound->{seq}_0" });
+    Plugins::OmniFlow::Plugin::_cliTrackActions($rActs);
+    is($rActs->{status}, 'done', '_cliTrackActions completes cleanly with positional _token');
+    is($rActs->{results}{count}, 3, '_cliTrackActions stays clean with 3 grouped items (block artist, block track, Top 5)');
+    ok(scalar(grep { ($_->{actions}{go}{cmd}[1] || '') eq 'exclude' && ($_->{actions}{go}{cmd}[2] || '') eq "$qcRound->{seq}_0_artist" && !exists $_->{actions}{go}{params} } @{$rActs->{loops}{item_loop}}) == 1, '_cliTrackActions exposes go-based Block artist token action without params hash');
+    ok(scalar(grep { ($_->{actions}{go}{cmd}[1] || '') eq 'exclude' && ($_->{actions}{go}{cmd}[2] || '') eq "$qcRound->{seq}_0_track" && !exists $_->{actions}{go}{params} } @{$rActs->{loops}{item_loop}}) == 1, '_cliTrackActions exposes go-based Block track token action without params hash');
+    ok(scalar(grep { ($_->{actions}{go}{cmd}[1] || '') eq 'top5' && ($_->{actions}{go}{cmd}[2] || '') eq "$qcRound->{seq}_0" && !exists $_->{actions}{go}{params} } @{$rActs->{loops}{item_loop}}) == 1, '_cliTrackActions opens grouped Top 5 submenu for this slot');
+
+    my $rTopRound = $makeReq->($qcLiveClient, { _token => "$qcRound->{seq}" });
+    Plugins::OmniFlow::Plugin::_cliTop5($rTopRound);
+    is($rTopRound->{status}, 'done', '_cliTop5 completes cleanly for round-level token');
+    if (scalar(@{$qcRound->{selected} || []}) > 1) {
+        is($rTopRound->{loops}{item_loop}[0]{actions}{go}{cmd}[1], 'top5', '_cliTop5 asks which playlist slot to replace first when round has multiple tracks');
+        is($rTopRound->{loops}{item_loop}[0]{actions}{go}{cmd}[2], "$qcRound->{seq}_0", '_cliTop5 slot picker routes to seq_idx token');
+    }
+    else {
+        is($rTopRound->{loops}{item_loop}[0]{actions}{go}{cmd}[1], 'replace', '_cliTop5 jumps straight to replace when round has 1 track');
+    }
+
+    my $rTop = $makeReq->($qcLiveClient, { _token => "$qcRound->{seq}_0" });
+    Plugins::OmniFlow::Plugin::_cliTop5($rTop);
+    is($rTop->{status}, 'done', '_cliTop5 completes cleanly with seq_idx token');
+    my $cand0Tok = Plugins::OmniFlow::Plugin::_shortUrlToken($qcCand0->{url});
+    ok($cand0Tok =~ /^[0-9a-f]{8}$/, '_shortUrlToken returns 8-char hex ASCII token');
+    is($cand0Tok, Plugins::OmniFlow::Plugin::_shortUrlToken($qcCand0->{url}), '_shortUrlToken is deterministic');
+    ok(($rTop->{loops}{item_loop}[0]{text} || '') =~ /^1\. /, '_cliTop5 numbers candidates cleanly without repetitive prefix');
+    ok(scalar(grep { ($_->{actions}{go}{cmd}[1] || '') eq 'replace' && ($_->{actions}{go}{cmd}[2] || '') eq ($qcRound->{seq} . "_0_$cand0Tok") && !exists $_->{actions}{go}{params} && !exists $_->{actions}{go}{nextWindow} } @{$rTop->{loops}{item_loop}}) == 1, '_cliTop5 exposes go-based replace token action without params/nextWindow');
+
+    my $rExTok = $makeReq->($qcLiveClient, { _token => "$qcRound->{seq}_0_artist" });
+    Plugins::OmniFlow::Plugin::_cliExclude($rExTok);
+    is($rExTok->{status}, 'done', '_cliExclude completes cleanly via positional token');
+    is($rExTok->{results}{count}, 1, '_cliExclude returns confirmation item_loop for Material Skin and SqueezeCtrl');
+
+    my $rEx = $makeReq->($qcLiveClient, { field => 'artist', value => $qcSel0->{artist}, profile_id => $qcRound->{profileId} });
+    Plugins::OmniFlow::Plugin::_cliExclude($rEx);
+    is($rEx->{status}, 'done', '_cliExclude keeps legacy named params fallback');
+
+    my $rRep = $makeReq->($qcLiveClient, { _token => ($qcRound->{seq} . "_0_$cand0Tok") });
+    Plugins::OmniFlow::Plugin::_cliReplace($rRep);
+    is($rRep->{status}, 'done', '_cliReplace swaps track via compact positional token');
+    is($rRep->{results}{count}, 1, '_cliReplace returns confirmation item_loop for Material Skin and SqueezeCtrl');
+
+    # Idempotent repeat of already-swapped token avoids candidate_not_found / Bad params! spam
+    my $rRepAgain = $makeReq->($qcLiveClient, { _token => ($qcRound->{seq} . "_0_$cand0Tok") });
+    Plugins::OmniFlow::Plugin::_cliReplace($rRepAgain);
+    is($rRepAgain->{status}, 'done', '_cliReplace handles repeated/double-fired token cleanly');
+    is($rRepAgain->{results}{alreadyReplaced}, 1, '_cliReplace marks repeated token as alreadyReplaced');
+
+    my $rTrackMenu = $makeReq->($qcLiveClient, { _token => "$qcRound->{seq}_0" });
+    Plugins::OmniFlow::Plugin::_cliTrackMenu($rTrackMenu);
+    is($rTrackMenu->{status}, 'done', '_cliTrackMenu completes cleanly with positional _token');
+    is($rTrackMenu->{loops}{item_loop}[0]{actions}{go}{cmd}[1], 'exclude', '_cliTrackMenu puts Block artist directly at top without redundant wrapper');
+    ok(scalar(grep { ($_->{actions}{go}{cmd}[1] || '') eq 'top5' && ($_->{actions}{go}{cmd}[2] || '') eq "$qcRound->{seq}_0" } @{$rTrackMenu->{loops}{item_loop}}) == 1, '_cliTrackMenu puts grouped Top 5 submenu directly in track menu');
+
+    # Material Skin style paging (_index=0, _quantity=25000) and URL-encoding tolerance
+    my $rLivePaged = $makeReq->($qcLiveClient, { _index => 0, _quantity => 25000 });
+    Plugins::OmniFlow::Plugin::_cliLive($rLivePaged);
+    is($rLivePaged->{status}, 'done', '_cliLive accepts Material Skin _index/_quantity paging');
+    is($rLivePaged->{results}{offset}, 0, '_cliLive returns offset=0 for full page');
+    ok(Plugins::OmniFlow::Plugin::_urlsMatch('file:///music/I%27m%20Fine.flac', "file:///music/I'm Fine.flac"), '_urlsMatch matches percent-encoded and decoded URLs');
+    ok(!Plugins::OmniFlow::Plugin::_urlsMatch('file:///music/a.flac', 'file:///music/b.flac'), '_urlsMatch rejects distinct URLs');
+    my $qcAltUrl = $qcRound->{selected}[0]{url};
+    my $rRoundSlice = $makeReq->($qcLiveClient, { _token => "$qcRound->{seq}", _index => 1, _quantity => 1 });
+    Plugins::OmniFlow::Plugin::_cliLiveRound($rRoundSlice);
+    is($rRoundSlice->{results}{offset}, 1, '_cliLiveRound honors _index offset');
+    is(scalar(@{$rRoundSlice->{loops}{item_loop} || []}), ($qcRound->{selected}[1] ? 1 : 0), '_cliLiveRound slices item_loop by _quantity');
+
+    # Runtime error (shuffle_enabled) should complete cleanly without JSON-RPC Bad params! spam
+    local $main::MOCK_SHUFFLE_MODE = 1;
+    my $rRepShuffle = $makeReq->($qcLiveClient, { seq => $qcRound->{seq}, replace_index => 0, candidate_url => $qcRound->{topCandidates}[0]{url} });
+    Plugins::OmniFlow::Plugin::_cliReplace($rRepShuffle);
+    is($rRepShuffle->{status}, 'done', '_cliReplace avoids Bad params! on runtime shuffle_enabled state');
+    is($rRepShuffle->{results}{error}, 'shuffle_enabled', '_cliReplace reports shuffle_enabled in results');
+    is($rRepShuffle->{results}{count}, 1, '_cliReplace returns readable message item on shuffle_enabled');
+    local $main::MOCK_SHUFFLE_MODE = 0;
+
+    my $rRepStale = $makeReq->($qcLiveClient, { _token => ($qcRound->{seq} . '_0_deadbeef') });
+    Plugins::OmniFlow::Plugin::_cliReplace($rRepStale);
+    is($rRepStale->{status}, 'done', '_cliReplace avoids Bad params! on stale candidate token');
+    is($rRepStale->{results}{error}, 'candidate_not_found', '_cliReplace reports candidate_not_found on stale token');
+
+    my $rRepBad = $makeReq->($qcLiveClient, { _token => '99999_0_deadbeef' });
+    Plugins::OmniFlow::Plugin::_cliReplace($rRepBad);
+    is($rRepBad->{status}, 'done', '_cliReplace avoids Bad params! on expired round token');
+    is($rRepBad->{results}{error}, 'not_found', '_cliReplace reports not_found on expired round token');
+    ok(defined $qcAltUrl, 'round selected[0] url remains defined after swap');
+
+    my $tiLive = Plugins::OmniFlow::Plugin::_trackInfoLiveMenu($qcLiveClient, $qcAltUrl, $main::TRACKS_BY_URL{$qcAltUrl});
+    is($tiLive->{type}, 'link', '_trackInfoLiveMenu returns link item');
+    is($tiLive->{jive}{actions}{go}{cmd}[1], 'trackmenu', '_trackInfoLiveMenu opens trackmenu via positional token automatically');
+    is($tiLive->{jive}{actions}{go}{cmd}[2], "$qcRound->{seq}_0", '_trackInfoLiveMenu passes seq_idx token without params hash');
+    ok(!exists $tiLive->{jive}{actions}{go}{params}, '_trackInfoLiveMenu omits fragile params hash');
+    my $tiLiveOpml;
+    $tiLive->{url}->($qcLiveClient, sub { $tiLiveOpml = $_[0]; });
+    is($tiLiveOpml->{type}, 'opml', '_trackInfoLiveMenu web callback returns OPML feed');
+    ok(scalar(@{$tiLiveOpml->{items}}) >= 2, '_trackInfoLiveMenu OPML feed includes track block/alternative actions');
+
+    # 7. Web endpoints: _handleWebProfileSwitch & _handleWebLiveMixFromHere
+    my $swGet = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebProfileSwitch($qcClient, { profileId => 'focus' }, undef, MockHttpConn->new('GET'), $swGet);
+    is($swGet->code, 405, '_handleWebProfileSwitch rejects GET with HTTP 405');
+
+    my $swBadHttp = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebProfileSwitch($qcClient, { profileId => 'missing' }, undef, MockHttpConn->new('POST'), $swBadHttp);
+    is($swBadHttp->code, 400, '_handleWebProfileSwitch returns HTTP 400 on invalid profile');
+
+    my $swOkHttp = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebProfileSwitch($qcClient, { profileId => 'focus' }, undef, MockHttpConn->new('POST'), $swOkHttp);
+    is($swOkHttp->code, 200, '_handleWebProfileSwitch returns HTTP 200 on valid POST');
+
+    my $mixGet = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebLiveMixFromHere($qcClient, { track_id => 9801 }, undef, MockHttpConn->new('GET'), $mixGet);
+    is($mixGet->code, 405, '_handleWebLiveMixFromHere rejects GET with HTTP 405');
+
+    my $mixBadHttp = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebLiveMixFromHere($qcClient, { url => $qcStream->url }, undef, MockHttpConn->new('POST'), $mixBadHttp);
+    is($mixBadHttp->code, 400, '_handleWebLiveMixFromHere returns HTTP 400 on non-local stream');
+
+    my $mixOkHttp = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebLiveMixFromHere($qcClient, { track_id => 9801 }, undef, MockHttpConn->new('POST'), $mixOkHttp);
+    is($mixOkHttp->code, 200, '_handleWebLiveMixFromHere returns HTTP 200 on valid POST');
+
+    # 8. initPlugin registers Extras link, live.html, CSRF routes, CLI/Jive/TrackInfo
+    local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
+    local @main::PROTECTED_URIS = ();
+    local %main::REGISTERED_PAGES = ();
+    local %main::PAGE_LINKS = ();
+    local @main::DISPATCH_RULES = ();
+    local @main::JIVE_MENUS = ();
+    local %main::TRACKINFO_PROVIDERS = ();
+    Plugins::OmniFlow::Plugin->initPlugin();
+    is($main::PAGE_LINKS{plugins}{'PLUGIN_OMNIFLOW_LIVE_MENU'}, 'plugins/OmniFlow/live.html', 'initPlugin adds OmniFlow Live link under Extras (plugins)');
+    is($main::PAGE_LINKS{icons}{'PLUGIN_OMNIFLOW_LIVE_MENU'}, 'plugins/DontStopTheMusic/html/images/icon.png', 'initPlugin registers Extras icon');
+    ok(scalar(grep { $_ =~ m{live\\.html} } keys %main::REGISTERED_PAGES) > 0, 'initPlugin registers live.html web route');
+    ok(scalar(grep { $_ =~ m{profile/switch\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on profile/switch.json');
+    ok(scalar(grep { $_ =~ m{live/mixfromhere\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/mixfromhere.json');
+    is(scalar(@main::DISPATCH_RULES), 11, 'initPlugin registers 11 CLI/JSON-RPC quick-control commands');
+    is(scalar(@main::JIVE_MENUS), 2, 'initPlugin registers Jive menu entries under extras and settings');
+    ok(scalar(grep { $_->{node} eq 'extras' } @main::JIVE_MENUS) == 1, 'Jive menu registers extras node for SqueezeCtrl/Touch');
+    ok(scalar(grep { $_->{node} eq 'settings' } @main::JIVE_MENUS) == 1, 'Jive menu keeps settings node');
+    ok(exists $main::TRACKINFO_PROVIDERS{'omniflowMixFromHere'}, 'initPlugin registers TrackInfo MixFromHere provider');
+    ok(exists $main::TRACKINFO_PROVIDERS{'omniflowLiveMenu'}, 'initPlugin registers TrackInfo LiveMenu provider for Now Playing/Playlist');
+    is(Plugins::OmniFlow::Plugin->playerMenu(), 'PLUGINS', 'playerMenu returns PLUGINS for Classic SB Extras menu');
+}
+
 print "1..$tests\n";
 exit($failures ? 1 : 0);

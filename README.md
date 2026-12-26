@@ -19,6 +19,10 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 - Fast candidate filtering: batches `tracks_persistent` `rating` and `lastPlayed` lookups into a single SQL query per response and builds the cooldown snapshot once per attempt
 - **Library Views (Virtual Libraries)**: restrict DSTM mixes to the entire library, the player's active Library View (`Slim::Music::VirtualLibraries->getLibraryIdForClient`), or a fixed Library View ID via SQL lookup on `library_track`
 - **Multiple Mix Profiles**: define multiple named profiles (default: Default Flow, Focus, Discovery); manage them from tabs at the top of the settings page with `+` to add and a quick Duplicate button. New profiles inherit global taste defaults and show an inline warning if required account details are missing
+- **Quick Controls outside Settings (v1.3.0)**:
+  - **Extras -> OmniFlow Live** (`plugins/OmniFlow/live.html`): standalone responsive page reachable from **Default skin**, **Material Skin**, and **iPeng** Extras with player switcher, active profile switcher, **Start mix from playing track**, and the full Live DSTM feed (Top 5 swap + 1-click Block artist/track + Undo).
+  - **Native app menu (SqueezeCtrl, Touch, Radio, Duet, Squeezer, OrangeSqueeze, JSON-RPC)**: registered under both **Extras** and **Settings** with profile switching, **Start mix from playing track**, and a native **Live DSTM feed** mirroring the Settings live view (round headers with source and seed, readable localized scores, grouped **Top 5 alternatives** submenu with playlist slot picker, compact positional action tokens, and confirmation feedback: `omniflow live`, `omniflow liveround`, `omniflow trackactions`, `omniflow top5`, `omniflow trackmenu`, `omniflow replace`, `omniflow exclude`).
+  - **Now Playing & Playlist Context Menu**: click **More -> Start OmniFlow mix from here** on any local track, or **More -> OmniFlow Live** from Now Playing / Playlist to jump directly to profile switching, Live DSTM rounds, and that track's block/alternative actions automatically across Material Skin, SqueezeCtrl, and SqueezePlay clients.
 - **Test Profile tab (dry run, score breakdown, steering & Live DSTM Feed)**: preview up to **50 tracks** (30-second time limit) for any profile with per-track acoustic/taste/popularity score breakdowns, localized rejected candidate examples, one-click **Replace** / **Remove** / **Exclude artist or title** steering before clicking **Play now**, plus a **Live DSTM feed** showing recent real playback rounds per player, their **Top 5 alternative candidates** with one-click replacement directly into the active player playlist, and instant profile exclusions
 - **Separate General Settings page**: MusicIP and Bliss Mixer server hosts/ports, HTTP timeout, rating source, path mapping, taste cache & accounts, and debug logging live on their own **General Settings** page under **Settings -> Advanced** (also linked directly from the Mix Profiles tab bar)
 - Path mapping between MusicIP (`/mnt/music`) and LMS (`/music`)
@@ -44,7 +48,7 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 
 Before tagging a release, run `prove -q t/` locally so broken builds are never tagged (tip: add it to `.git/hooks/pre-push` for tag pushes).
 
-Pushing a version tag (e.g. `git tag v1.2.9 && git push origin v1.2.9`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.2.9.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
+Pushing a version tag (e.g. `git tag v1.3.0 && git push origin v1.3.0`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.3.0.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
 
 # OmniFlow Quick Manual
 

@@ -41,6 +41,11 @@ our $USE_MOCK_DBH = 0;
 our @EXECUTED_COMMANDS;
 our @PROTECTED_URIS;
 our %REGISTERED_PAGES;
+our %PAGE_LINKS;
+our @SHOW_BRIEFLY;
+our @DISPATCH_RULES;
+our @JIVE_MENUS;
+our %TRACKINFO_PROVIDERS;
 
 sub reset_state {
     %PREFS = ();
@@ -70,6 +75,11 @@ sub reset_state {
     @EXECUTED_COMMANDS = ();
     @PROTECTED_URIS = ();
     %REGISTERED_PAGES = ();
+    %PAGE_LINKS = ();
+    @SHOW_BRIEFLY = ();
+    @DISPATCH_RULES = ();
+    @JIVE_MENUS = ();
+    %TRACKINFO_PROVIDERS = ();
 }
 
 # Sync main::* aliases so tests can read/write $main::* directly
@@ -102,6 +112,11 @@ sub reset_state {
     *main::EXECUTED_COMMANDS = \@EXECUTED_COMMANDS;
     *main::PROTECTED_URIS = \@PROTECTED_URIS;
     *main::REGISTERED_PAGES = \%REGISTERED_PAGES;
+    *main::PAGE_LINKS = \%PAGE_LINKS;
+    *main::SHOW_BRIEFLY = \@SHOW_BRIEFLY;
+    *main::DISPATCH_RULES = \@DISPATCH_RULES;
+    *main::JIVE_MENUS = \@JIVE_MENUS;
+    *main::TRACKINFO_PROVIDERS = \%TRACKINFO_PROVIDERS;
 }
 
 {
@@ -162,14 +177,28 @@ sub reset_state {
         my ($class, $id, $name) = @_;
         return bless { id => $id, name => ($name || $id) }, $class;
     }
-    sub id   { return $_[0]->{id}; }
-    sub name { return $_[0]->{name}; }
+    sub id          { return $_[0]->{id}; }
+    sub name        { return $_[0]->{name}; }
+    sub master      { return $_[0]; }
+    sub showBriefly {
+        my ($self, $msg, $dur) = @_;
+        push @main::SHOW_BRIEFLY, { clientId => $self->{id}, msg => $msg, dur => $dur };
+    }
     sub execute {
         my ($self, $cmd) = @_;
         push @main::EXECUTED_COMMANDS, { clientId => $self->{id}, cmd => $cmd };
         if ($main::SYNC_PLAYLIST_ON_EXECUTE && ref $cmd eq 'ARRAY' && ($cmd->[0] || '') eq 'playlist') {
             my $subcmd = $cmd->[1] || '';
-            if ($subcmd eq 'add' && defined $cmd->[2]) {
+            if ($subcmd eq 'clear') {
+                @main::PLAYLIST_ITEMS = ();
+                $main::CURRENT_SONG = undef;
+            }
+            elsif ($subcmd eq 'play' && defined $cmd->[2]) {
+                my $tr = $main::TRACKS_BY_URL{$cmd->[2]} || MockTrack->new(id => 9998, url => $cmd->[2], title => $cmd->[2]);
+                @main::PLAYLIST_ITEMS = ($tr);
+                $main::CURRENT_SONG = $tr;
+            }
+            elsif ($subcmd eq 'add' && defined $cmd->[2]) {
                 my $tr = $main::TRACKS_BY_URL{$cmd->[2]} || MockTrack->new(id => 9999, url => $cmd->[2], title => $cmd->[2]);
                 push @main::PLAYLIST_ITEMS, $tr;
             }
@@ -475,6 +504,28 @@ BEGIN {
         my ($class, $rx, $fn) = @_;
         $main::REGISTERED_PAGES{"$rx"} = $fn;
     }
+    sub addPageLinks {
+        my ($class, $menu, $href) = @_;
+        $main::PAGE_LINKS{$menu} = { %{$main::PAGE_LINKS{$menu} || {}}, %{$href || {}} };
+    }
+
+    package Slim::Control::Request;
+    sub addDispatch {
+        my ($spec, $info) = @_;
+        push @main::DISPATCH_RULES, { spec => $spec, info => $info };
+    }
+
+    package Slim::Control::Jive;
+    sub registerPluginMenu {
+        my ($menu, $node) = @_;
+        push @main::JIVE_MENUS, { node => $node, menu => $menu };
+    }
+
+    package Slim::Menu::TrackInfo;
+    sub registerInfoProvider {
+        my ($class, $name, %args) = @_;
+        $main::TRACKINFO_PROVIDERS{$name} = \%args;
+    }
 
     package Slim::Web::Settings;
     sub new { return bless {}, $_[0]; }
@@ -720,6 +771,9 @@ require "OmniFlow/Settings.pm";
 require "OmniFlow/GeneralSettings.pm";
 $INC{"Plugins/OmniFlow/Settings.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/GeneralSettings.pm"} = __FILE__;
+$INC{"Slim/Control/Request.pm"} = __FILE__;
+$INC{"Slim/Control/Jive.pm"} = __FILE__;
+$INC{"Slim/Menu/TrackInfo.pm"} = __FILE__;
 require OmniFlow::Plugin;
 
 1;

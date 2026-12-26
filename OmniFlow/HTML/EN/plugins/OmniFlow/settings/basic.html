@@ -2213,7 +2213,10 @@
       fetch('/plugins/OmniFlow/profile/exclude.json', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
         body: bodyParts.join('&')
       })
         .then(parseJsonSafe)
@@ -2261,7 +2264,10 @@
       fetch('/plugins/OmniFlow/live/replace.json', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
         body: bodyParts.join('&')
       })
         .then(parseJsonSafe)

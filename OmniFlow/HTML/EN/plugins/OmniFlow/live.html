@@ -1,0 +1,787 @@
+[%- IF !ajaxUpdate %][% pagetitle = 'PLUGIN_OMNIFLOW_LIVE_MENU' | string %][% PROCESS pageheader.html %][% END %]
+
+<style type="text/css">
+  .of-live-page { max-width: 980px; margin: 0 auto; padding: 12px 14px 28px; box-sizing: border-box; font-size: 13px; line-height: 1.45; }
+  .of-live-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .of-live-heading { margin: 0; font-size: 19px; font-weight: 600; }
+  .of-live-sub { margin: 2px 0 0; opacity: 0.78; font-size: 12px; }
+  .of-live-settings-link { display: inline-block; padding: 5px 10px; border: 1px solid rgba(128,128,128,0.45); border-radius: 5px; text-decoration: none; color: inherit; font-size: 12px; }
+  .of-live-settings-link:hover { background: rgba(128,128,128,0.12); }
+  .of-live-card { border: 1px solid rgba(128,128,128,0.28); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; background: rgba(128,128,128,0.05); }
+  .of-live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .of-live-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .of-live-field label { font-size: 12px; font-weight: 600; opacity: 0.85; }
+  .of-live-select { padding: 4px 8px; border: 1px solid rgba(128,128,128,0.45); border-radius: 4px; font-size: 12px; max-width: 260px; }
+  .of-live-btn { padding: 5px 11px; border: 1px solid rgba(128,128,128,0.5); border-radius: 4px; background: rgba(128,128,128,0.12); color: inherit; cursor: pointer; font-size: 12px; font-weight: 600; }
+  .of-live-btn:hover:not(:disabled) { background: rgba(128,128,128,0.22); }
+  .of-live-btn-primary { border-color: #1f5c99; background: #1f5c99; color: #fff; }
+  .of-live-btn-primary:hover:not(:disabled) { background: #18497a; }
+  .of-live-btn:disabled { opacity: 0.55; cursor: default; }
+  .of-live-status { margin-top: 8px; min-height: 18px; font-size: 12px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .of-live-status:empty { display: none; }
+  .of-live-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+  .of-live-meta { font-size: 12px; opacity: 0.78; }
+  .of-live-round { border: 1px solid rgba(128,128,128,0.28); border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; background: rgba(128,128,128,0.03); }
+  .of-live-round-head { cursor: pointer; list-style-position: outside; font-weight: 600; font-size: 12px; padding: 2px 0; }
+  .of-live-round[open] > .of-live-round-head { margin-bottom: 6px; }
+  .of-live-round-picks { display: block; font-weight: 400; opacity: 0.78; font-size: 11px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .of-live-track { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 10px; padding: 6px 0; border-top: 1px solid rgba(128,128,128,0.18); }
+  .of-live-track-main { flex: 1 1 240px; min-width: 0; font-size: 12px; word-break: break-word; }
+  .of-live-score { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+  .of-route-badge { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; border: 1px solid rgba(128,128,128,0.32); background: rgba(128,128,128,0.1); }
+  .of-mini-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .of-mini-btn { padding: 3px 7px; font-size: 11px; border: 1px solid rgba(128,128,128,0.42); border-radius: 4px; background: rgba(128,128,128,0.1); color: inherit; cursor: pointer; }
+  .of-mini-btn:hover:not(:disabled) { background: rgba(128,128,128,0.2); }
+  .of-mini-btn:disabled { opacity: 0.55; cursor: default; }
+  .of-top5-box, .of-rejected-box { margin-top: 6px; border: 1px solid rgba(128,128,128,0.25); border-radius: 4px; padding: 5px 8px; background: rgba(128,128,128,0.04); }
+  .of-top5-box summary, .of-rejected-box summary { cursor: pointer; font-weight: 600; font-size: 12px; }
+  .of-top5-target { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; }
+  .of-top5-item { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 10px; padding: 5px 0; border-top: 1px solid rgba(128,128,128,0.16); }
+  .of-rejected-list { margin: 6px 0 0; padding-left: 18px; font-size: 11px; opacity: 0.88; }
+  .of-hint { font-size: 12px; opacity: 0.78; padding: 8px 0; }
+  .of-live-sr-only { display: none; }
+</style>
+
+<div class="of-live-page">
+  <div class="of-live-top">
+    <div>
+      <h2 class="of-live-heading">[% "PLUGIN_OMNIFLOW_LIVE_MENU" | string | html %]</h2>
+      <p class="of-live-sub">[% "PLUGIN_OMNIFLOW_LIVE_DESC" | string | html %]</p>
+    </div>
+    <a class="of-live-settings-link" href="/plugins/OmniFlow/settings/basic.html">[% "PLUGIN_OMNIFLOW_OPEN_SETTINGS" | string | html %]</a>
+  </div>
+
+  <div class="of-live-card">
+    <div class="of-live-controls">
+      <div class="of-live-field">
+        <label for="ofExtraPlayerSelect">[% "PLUGIN_OMNIFLOW_LIVE_PLAYER" | string | html %]:</label>
+        <select id="ofExtraPlayerSelect" class="of-live-select"></select>
+      </div>
+      <div class="of-live-field">
+        <label for="ofExtraProfileSelect">[% "PLUGIN_OMNIFLOW_PROFILE_ACTIVE_LABEL" | string | html %]:</label>
+        <select id="ofExtraProfileSelect" class="of-live-select"></select>
+        <button type="button" id="ofExtraSwitchBtn" class="of-live-btn of-live-btn-primary">[% "PLUGIN_OMNIFLOW_PROFILE_SWITCH_BTN" | string | html %]</button>
+      </div>
+      <button type="button" id="ofExtraMixBtn" class="of-live-btn">[% "PLUGIN_OMNIFLOW_MENU_MIX_FROM_PLAYING" | string | html %]</button>
+    </div>
+    <div id="ofExtraActionStatus" class="of-live-status"></div>
+  </div>
+
+  <div class="of-live-bar">
+    <button type="button" id="ofExtraRefreshBtn" class="of-live-btn">[% "PLUGIN_OMNIFLOW_LIVE_REFRESH" | string | html %]</button>
+    <label style="font-size:12px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+      <input type="checkbox" id="ofExtraAutoToggle" checked="checked" />
+      [% "PLUGIN_OMNIFLOW_LIVE_AUTO" | string | html %]
+    </label>
+    <span id="ofExtraFeedMeta" class="of-live-meta"></span>
+  </div>
+
+  <div id="ofExtraFeedList"></div>
+</div>
+
+<textarea id="ofExtraProfilesJson" class="of-live-sr-only">[% profilesJson | html %]</textarea>
+<input type="hidden" id="ofExtraSelectedPlayer" value="[% selectedPlayer | html %]" />
+<input type="hidden" id="ofExtraDefaultProfileId" value="[% defaultProfileId | html %]" />
+
+<div id="ofExtraI18n" class="of-live-sr-only"
+  data-profile-off="[% "PLUGIN_OMNIFLOW_MENU_PROFILE_OFF" | string | html %]"
+  data-profile-switched="[% "PLUGIN_OMNIFLOW_PROFILE_SWITCHED" | string | html %]"
+  data-profile-disabled="[% "PLUGIN_OMNIFLOW_PROFILE_DISABLED_OK" | string | html %]"
+  data-mix-started="[% "PLUGIN_OMNIFLOW_MIX_STARTED" | string | html %]"
+  data-mix-failed="[% "PLUGIN_OMNIFLOW_MIX_FAILED" | string | html %]"
+  data-mix-non-local="[% "PLUGIN_OMNIFLOW_MIX_NON_LOCAL" | string | html %]"
+  data-mix-no-seed="[% "PLUGIN_OMNIFLOW_MIX_NO_SEED" | string | html %]"
+  data-no-player="[% "PLUGIN_OMNIFLOW_TEST_NO_PLAYER" | string | html %]"
+  data-err-generic="[% "PLUGIN_OMNIFLOW_TEST_ERROR" | string | html %]"
+  data-live-empty="[% "PLUGIN_OMNIFLOW_LIVE_EMPTY" | string | html %]"
+  data-live-rounds="[% "PLUGIN_OMNIFLOW_LIVE_ROUNDS" | string | html %]"
+  data-live-seed="[% "PLUGIN_OMNIFLOW_LIVE_SEED" | string | html %]"
+  data-live-top5-title="[% "PLUGIN_OMNIFLOW_LIVE_TOP5_TITLE" | string | html %]"
+  data-live-replace-target="[% "PLUGIN_OMNIFLOW_LIVE_REPLACE_TARGET" | string | html %]"
+  data-live-btn-use="[% "PLUGIN_OMNIFLOW_LIVE_BTN_USE" | string | html %]"
+  data-live-replaced-ok="[% "PLUGIN_OMNIFLOW_LIVE_REPLACED_OK" | string | html %]"
+  data-live-not-in-playlist="[% "PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST" | string | html %]"
+  data-live-shuffle-enabled="[% "PLUGIN_OMNIFLOW_LIVE_SHUFFLE_ENABLED" | string | html %]"
+  data-live-excl-saved="[% "PLUGIN_OMNIFLOW_LIVE_EXCL_SAVED" | string | html %]"
+  data-live-undo="[% "PLUGIN_OMNIFLOW_LIVE_UNDO" | string | html %]"
+  data-live-undone="[% "PLUGIN_OMNIFLOW_LIVE_UNDONE" | string | html %]"
+  data-btn-block-artist="[% "PLUGIN_OMNIFLOW_TEST_BTN_EXCL_ARTIST" | string | html %]"
+  data-btn-block-track="[% "PLUGIN_OMNIFLOW_TEST_BTN_EXCL_TITLE" | string | html %]"
+  data-btn-blocked="[% "PLUGIN_OMNIFLOW_BTN_BLOCKED" | string | html %]"
+  data-tip-block-artist="[% "PLUGIN_OMNIFLOW_TIP_BLOCK_ARTIST" | string | html %]"
+  data-tip-block-track="[% "PLUGIN_OMNIFLOW_TIP_BLOCK_TRACK" | string | html %]"
+  data-tip-blocked="[% "PLUGIN_OMNIFLOW_TIP_BLOCKED" | string | html %]"
+  data-rejected-title="[% "PLUGIN_OMNIFLOW_TEST_REJECTED_TITLE" | string | html %]"
+  data-score-ac="[% "PLUGIN_OMNIFLOW_SCORE_AC" | string | html %]"
+  data-score-taste="[% "PLUGIN_OMNIFLOW_SCORE_TASTE" | string | html %]"
+  data-score-pop="[% "PLUGIN_OMNIFLOW_SCORE_POP" | string | html %]"
+  data-taste-basis-track="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK" | string | html %]"
+  data-taste-basis-fallback="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_FALLBACK" | string | html %]"
+  data-taste-basis-artist="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_ARTIST" | string | html %]"
+  data-route-rated="[% "PLUGIN_OMNIFLOW_ROUTE_RATED" | string | html %]"
+  data-route-ratio="[% "PLUGIN_OMNIFLOW_ROUTE_RATIO" | string | html %]"
+  data-route-fallback="[% "PLUGIN_OMNIFLOW_ROUTE_FALLBACK" | string | html %]"
+  data-route-lv="[% "PLUGIN_OMNIFLOW_ROUTE_LV" | string | html %]"
+  data-reason-library-view="[% "PLUGIN_OMNIFLOW_REASON_LIBRARY_VIEW" | string | html %]"
+  data-reason-genre="[% "PLUGIN_OMNIFLOW_REASON_GENRE" | string | html %]"
+  data-reason-excluded="[% "PLUGIN_OMNIFLOW_REASON_EXCLUDED" | string | html %]"
+  data-reason-duration="[% "PLUGIN_OMNIFLOW_REASON_DURATION" | string | html %]"
+  data-reason-year="[% "PLUGIN_OMNIFLOW_REASON_YEAR" | string | html %]"
+  data-reason-repeat-days="[% "PLUGIN_OMNIFLOW_REASON_REPEAT_DAYS" | string | html %]"
+  data-reason-song-version="[% "PLUGIN_OMNIFLOW_REASON_SONG_VERSION" | string | html %]"
+  data-reason-rating-low="[% "PLUGIN_OMNIFLOW_REASON_RATING_LOW" | string | html %]"
+  data-reason-not-popular="[% "PLUGIN_OMNIFLOW_REASON_NOT_POPULAR" | string | html %]"
+  data-reason-unrated="[% "PLUGIN_OMNIFLOW_REASON_UNRATED" | string | html %]"
+  data-reason-cooldown="[% "PLUGIN_OMNIFLOW_REASON_COOLDOWN" | string | html %]"
+  data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]"></div>
+
+<script type="text/javascript">
+(function () {
+  var i18nEl = document.getElementById('ofExtraI18n');
+  function t(attr) {
+    return (i18nEl && i18nEl.getAttribute(attr)) || '';
+  }
+  var i18n = {
+    profileOff: t('data-profile-off'),
+    profileSwitched: t('data-profile-switched'),
+    profileDisabled: t('data-profile-disabled'),
+    mixStarted: t('data-mix-started'),
+    mixFailed: t('data-mix-failed'),
+    mixNonLocal: t('data-mix-non-local'),
+    mixNoSeed: t('data-mix-no-seed'),
+    noPlayer: t('data-no-player'),
+    errGeneric: t('data-err-generic'),
+    liveEmpty: t('data-live-empty'),
+    liveRounds: t('data-live-rounds'),
+    liveSeed: t('data-live-seed'),
+    liveTop5Title: t('data-live-top5-title'),
+    liveReplaceTarget: t('data-live-replace-target'),
+    liveBtnUse: t('data-live-btn-use'),
+    liveReplacedOk: t('data-live-replaced-ok'),
+    liveNotInPlaylist: t('data-live-not-in-playlist'),
+    liveShuffleEnabled: t('data-live-shuffle-enabled'),
+    liveExclSaved: t('data-live-excl-saved'),
+    liveUndo: t('data-live-undo'),
+    liveUndone: t('data-live-undone'),
+    btnBlockArtist: t('data-btn-block-artist'),
+    btnBlockTrack: t('data-btn-block-track'),
+    btnBlocked: t('data-btn-blocked'),
+    tipBlockArtist: t('data-tip-block-artist'),
+    tipBlockTrack: t('data-tip-block-track'),
+    tipBlocked: t('data-tip-blocked'),
+    rejectedTitle: t('data-rejected-title'),
+    scoreAc: t('data-score-ac'),
+    scoreTaste: t('data-score-taste'),
+    scorePop: t('data-score-pop'),
+    tasteBasisTrack: t('data-taste-basis-track'),
+    tasteBasisFallback: t('data-taste-basis-fallback'),
+    tasteBasisArtist: t('data-taste-basis-artist'),
+    routeRated: t('data-route-rated'),
+    routeRatio: t('data-route-ratio'),
+    routeFallback: t('data-route-fallback'),
+    routeLv: t('data-route-lv'),
+    reasons: {
+      libraryView: t('data-reason-library-view'),
+      genre: t('data-reason-genre'),
+      excluded: t('data-reason-excluded'),
+      duration: t('data-reason-duration'),
+      year: t('data-reason-year'),
+      repeatDays: t('data-reason-repeat-days'),
+      songVersion: t('data-reason-song-version'),
+      ratingLow: t('data-reason-rating-low'),
+      notPopular: t('data-reason-not-popular'),
+      unrated: t('data-reason-unrated'),
+      cooldown: t('data-reason-cooldown'),
+      dups: t('data-reason-dups')
+    }
+  };
+
+  var profiles = [];
+  var rawProfilesEl = document.getElementById('ofExtraProfilesJson');
+  try {
+    profiles = JSON.parse((rawProfilesEl && rawProfilesEl.value) || '[]');
+  } catch (e) {
+    profiles = [];
+  }
+  if (!Array.isArray(profiles)) profiles = [];
+
+  var selectedPlayerEl = document.getElementById('ofExtraSelectedPlayer');
+  var queryMatch = (window.location.search || '').match(/[?&]player=([^&]+)/);
+  var preferredPlayer = queryMatch ? decodeURIComponent(queryMatch[1].replace(/\+/g, ' ')) : ((selectedPlayerEl && selectedPlayerEl.value) || '');
+
+  var lastSig = '';
+  var openRounds = {};
+  var openTop5 = {};
+  var openRejected = {};
+  var autoTimer = null;
+
+  function fmt(tpl, vars) {
+    return String(tpl || '').replace(/\{(\w+)\}/g, function (m, k) {
+      return Object.prototype.hasOwnProperty.call(vars || {}, k) ? String(vars[k]) : m;
+    });
+  }
+
+  function normToken(s) {
+    return String(s || '').toLowerCase().replace(/^\s+|\s+$/g, '').replace(/\s+/g, ' ');
+  }
+
+  function buildExactTrackToken(artist, title) {
+    var a = String(artist || '').replace(/^\s+|\s+$/g, '');
+    var t = String(title || '').replace(/^\s+|\s+$/g, '');
+    return a && t ? (a + ' - ' + t) : (t || a);
+  }
+
+  function getCsrfToken() {
+    if (window.pageAntiCSRFToken) return String(window.pageAntiCSRFToken);
+    var inp = document.querySelector('input[name="pageAntiCSRFToken"]');
+    return inp ? String(inp.value || '') : '';
+  }
+
+  function parseJsonSafe(resp) {
+    return resp.text().then(function (txt) {
+      try {
+        return JSON.parse(txt);
+      } catch (e) {
+        return null;
+      }
+    });
+  }
+
+  function postForm(url, params) {
+    var parts = [];
+    Object.keys(params || {}).forEach(function (k) {
+      parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k] == null ? '' : String(params[k])));
+    });
+    var csrf = getCsrfToken();
+    if (csrf) parts.push('pageAntiCSRFToken=' + encodeURIComponent(csrf));
+    return fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: parts.join('&')
+    }).then(parseJsonSafe);
+  }
+
+  function getProfile(pid) {
+    for (var i = 0; i < profiles.length; i++) {
+      if (profiles[i].id === pid) return profiles[i];
+    }
+    return null;
+  }
+
+  function isExcludedInProfile(pid, fieldKey, val) {
+    var p = getProfile(pid);
+    if (!p) return false;
+    var raw = String(p[fieldKey] || '');
+    var parts = fieldKey === 'excludedTracks' ? raw.split(/\r?\n/) : raw.split(/[,;\r\n]+/);
+    var needle = normToken(val);
+    if (!needle) return false;
+    for (var i = 0; i < parts.length; i++) {
+      if (normToken(parts[i]) === needle) return true;
+    }
+    return false;
+  }
+
+  function updateLocalExclusion(pid, fieldKey, val, updatedValue, isRemove) {
+    var p = getProfile(pid);
+    if (!p) return;
+    if (typeof updatedValue === 'string') {
+      p[fieldKey] = updatedValue;
+      return;
+    }
+    var sep = fieldKey === 'excludedTracks' ? '\n' : ', ';
+    var raw = String(p[fieldKey] || '');
+    var parts = (fieldKey === 'excludedTracks' ? raw.split(/\r?\n/) : raw.split(/[,;\r\n]+/))
+      .map(function (s) { return s.replace(/^\s+|\s+$/g, ''); })
+      .filter(Boolean);
+    var needle = normToken(val);
+    if (isRemove) {
+      parts = parts.filter(function (s) { return normToken(s) !== needle; });
+    } else if (!parts.some(function (s) { return normToken(s) === needle; })) {
+      parts.push(val);
+    }
+    p[fieldKey] = parts.join(sep);
+  }
+
+  function showStatus(text, undoFn) {
+    var el = document.getElementById('ofExtraActionStatus');
+    if (!el) return;
+    el.innerHTML = '';
+    if (!text) return;
+    var span = document.createElement('span');
+    span.textContent = text;
+    el.appendChild(span);
+    if (typeof undoFn === 'function') {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'of-mini-btn';
+      btn.textContent = i18n.liveUndo;
+      btn.onclick = undoFn;
+      el.appendChild(btn);
+    }
+  }
+
+  function createScoreNode(si) {
+    var wrap = document.createElement('div');
+    wrap.className = 'of-live-score';
+    if (!si) return wrap;
+    var parts = [];
+    if (si.acoustic != null) parts.push(i18n.scoreAc + ' ' + si.acoustic);
+    if (si.tasteActive && si.taste != null) {
+      var basisLbl = '';
+      if (si.tasteBasis === 'track') basisLbl = i18n.tasteBasisTrack;
+      else if (si.tasteBasis === 'artist_fallback') basisLbl = i18n.tasteBasisFallback;
+      else if (si.tasteBasis === 'artist') basisLbl = i18n.tasteBasisArtist;
+      parts.push(i18n.scoreTaste + ' ' + si.taste + (basisLbl ? ' (' + basisLbl + ')' : ''));
+    }
+    if (si.popActive && si.pop != null) parts.push(i18n.scorePop + ' ' + si.pop);
+    if (si.total != null) parts.push('= ' + si.total);
+    if (parts.length) {
+      var line = document.createElement('div');
+      line.textContent = parts.join(' | ');
+      wrap.appendChild(line);
+    }
+    var routeMap = {
+      rated: i18n.routeRated,
+      unrated_ratio: i18n.routeRatio,
+      fallback_unrated: i18n.routeFallback,
+      library_view: i18n.routeLv
+    };
+    if (si.route && routeMap[si.route]) {
+      var badge = document.createElement('span');
+      badge.className = 'of-route-badge';
+      badge.textContent = routeMap[si.route];
+      wrap.appendChild(badge);
+    }
+    return wrap;
+  }
+
+  function refreshExclusionButtons() {
+    var btns = document.querySelectorAll('.of-excl-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var pid = b.getAttribute('data-excl-profile') || '';
+      var fKey = b.getAttribute('data-excl-field') || '';
+      var val = b.getAttribute('data-excl-value') || '';
+      var p = getProfile(pid);
+      var pName = (p && p.name) || pid;
+      var blocked = isExcludedInProfile(pid, fKey, val);
+      b.disabled = blocked;
+      if (blocked) {
+        b.textContent = i18n.btnBlocked;
+        b.title = fmt(i18n.tipBlocked, { profile: pName });
+      } else if (fKey === 'excludedArtists') {
+        b.textContent = i18n.btnBlockArtist;
+        b.title = fmt(i18n.tipBlockArtist, { value: val, profile: pName });
+      } else {
+        b.textContent = i18n.btnBlockTrack;
+        b.title = fmt(i18n.tipBlockTrack, { value: val, profile: pName });
+      }
+    }
+  }
+
+  function syncProfileDropdown(data) {
+    var sel = document.getElementById('ofExtraProfileSelect');
+    if (!sel) return;
+    var list = (data && Array.isArray(data.profiles) && data.profiles.length) ? data.profiles : profiles;
+    var activeVal = (data && data.dstmEnabled && data.activeProfileId) ? data.activeProfileId : 'off';
+    sel.innerHTML = '';
+    var offOpt = document.createElement('option');
+    offOpt.value = 'off';
+    offOpt.textContent = i18n.profileOff;
+    if (activeVal === 'off') offOpt.selected = true;
+    sel.appendChild(offOpt);
+    list.forEach(function (p) {
+      var opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name || p.id;
+      if (p.id === activeVal) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function doExclude(pid, playerId, fieldName, val, action) {
+    var act = action === 'remove' ? 'remove' : 'add';
+    postForm('/plugins/OmniFlow/profile/exclude.json', {
+      player: playerId || '',
+      profileId: pid || '',
+      field: fieldName,
+      value: val,
+      action: act
+    }).then(function (data) {
+      if (data && data.status === 'ok') {
+        var rPid = data.profileId || pid;
+        var rField = data.field || (fieldName === 'artist' ? 'excludedArtists' : 'excludedTracks');
+        var rVal = data.value || val;
+        var pLbl = data.profileName || rPid;
+        updateLocalExclusion(rPid, rField, rVal, data.updatedValue, act === 'remove');
+        refreshExclusionButtons();
+        if (act === 'remove') {
+          showStatus(i18n.liveUndone + ' (' + pLbl + ': ' + rVal + ')');
+        } else {
+          showStatus(i18n.liveExclSaved + ' (' + pLbl + ': ' + rVal + ')', function () {
+            doExclude(rPid, playerId, fieldName, rVal, 'remove');
+          });
+        }
+      } else {
+        showStatus(i18n.errGeneric);
+      }
+    }).catch(function () {
+      showStatus(i18n.errGeneric);
+    });
+  }
+
+  function doReplace(seqVal, replaceIndex, candidateUrl, playerId) {
+    postForm('/plugins/OmniFlow/live/replace.json', {
+      player: playerId || '',
+      seq: String(seqVal),
+      replaceIndex: String(replaceIndex || 0),
+      candidateUrl: candidateUrl || ''
+    }).then(function (data) {
+      if (data && data.status === 'ok') {
+        renderFeed(data, true);
+        showStatus(i18n.liveReplacedOk);
+        return;
+      }
+      if (data && data.error === 'shuffle_enabled') showStatus(i18n.liveShuffleEnabled);
+      else if (data && data.error === 'not_in_playlist') showStatus(i18n.liveNotInPlaylist);
+      else if (data && data.error === 'no_player') showStatus(i18n.noPlayer);
+      else showStatus(i18n.errGeneric);
+    }).catch(function () {
+      showStatus(i18n.errGeneric);
+    });
+  }
+
+  function buildSig(data) {
+    var pSig = (data && Array.isArray(data.players))
+      ? data.players.map(function (p) { return p.id + ':' + (p.name || ''); }).join(',')
+      : '';
+    var profSig = (data && data.dstmEnabled ? data.activeProfileId : 'off') + ':' + ((data && Array.isArray(data.profiles)) ? data.profiles.length : 0);
+    var rSig = (data && Array.isArray(data.rounds))
+      ? data.rounds.map(function (r) {
+        var selS = (r.selected || []).map(function (t) { return t.url || ''; }).join(',');
+        var topS = (r.topCandidates || []).map(function (c) { return c.url || ''; }).join(',');
+        return String(r.seq || 0) + '[' + selS + '][' + topS + '][' + ((r.rejectedSamples || []).length) + ']';
+      }).join(';')
+      : '';
+    return ((data && data.playerId) || '') + '|' + pSig + '|' + profSig + '|' + rSig;
+  }
+
+  function renderFeed(data, force) {
+    var playerSel = document.getElementById('ofExtraPlayerSelect');
+    var listEl = document.getElementById('ofExtraFeedList');
+    var metaEl = document.getElementById('ofExtraFeedMeta');
+    if (!listEl) return;
+
+    var sig = buildSig(data);
+    if (!force && sig === lastSig && listEl.childNodes.length > 0) return;
+    lastSig = sig;
+
+    if (data && Array.isArray(data.players) && playerSel) {
+      var curPid = data.playerId || preferredPlayer || playerSel.value || '';
+      playerSel.innerHTML = '';
+      data.players.forEach(function (pl) {
+        var opt = document.createElement('option');
+        opt.value = pl.id;
+        opt.textContent = pl.name || pl.id;
+        if (pl.id === curPid) opt.selected = true;
+        playerSel.appendChild(opt);
+      });
+    }
+    syncProfileDropdown(data);
+
+    listEl.innerHTML = '';
+    var rounds = (data && data.rounds) || [];
+    var activeSeq = {};
+    rounds.forEach(function (r) { if (r && r.seq != null) activeSeq[String(r.seq)] = true; });
+    Object.keys(openRounds).forEach(function (k) { if (!activeSeq[k]) delete openRounds[k]; });
+    Object.keys(openTop5).forEach(function (k) { if (!activeSeq[k]) delete openTop5[k]; });
+    Object.keys(openRejected).forEach(function (k) { if (!activeSeq[k]) delete openRejected[k]; });
+
+    if (metaEl) metaEl.textContent = rounds.length ? (i18n.liveRounds + ': ' + rounds.length) : '';
+    if (!rounds.length) {
+      var emptyDiv = document.createElement('div');
+      emptyDiv.className = 'of-hint';
+      emptyDiv.textContent = i18n.liveEmpty;
+      listEl.appendChild(emptyDiv);
+      return;
+    }
+
+    var activePlayerVal = (playerSel && playerSel.value) || (data && data.playerId) || '';
+    rounds.forEach(function (r, rIdx) {
+      var seqKey = String(r.seq || '');
+      var card = document.createElement('details');
+      card.className = 'of-live-round';
+      card.open = Object.prototype.hasOwnProperty.call(openRounds, seqKey) ? !!openRounds[seqKey] : (rIdx === 0);
+
+      var head = document.createElement('summary');
+      head.className = 'of-live-round-head';
+      var ts = r.timestamp ? new Date(r.timestamp * 1000).toLocaleTimeString() : '';
+      var seedTxt = r.seedTitle ? ((r.seedArtist ? r.seedArtist + ' - ' : '') + r.seedTitle) : '-';
+      var headLine = document.createElement('span');
+      headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') + ') | ' + i18n.liveSeed + ': ' + seedTxt;
+      head.appendChild(headLine);
+
+      var selTracks = r.selected || [];
+      if (selTracks.length) {
+        var picksSpan = document.createElement('span');
+        picksSpan.className = 'of-live-round-picks';
+        picksSpan.textContent = selTracks.map(function (tr, idx) {
+          return '#' + (idx + 1) + ' ' + (tr.artist ? tr.artist + ' - ' : '') + (tr.title || tr.url || '');
+        }).join(' | ');
+        head.appendChild(picksSpan);
+      }
+      head.addEventListener('click', (function (sk, det) {
+        return function () { setTimeout(function () { openRounds[sk] = !!det.open; }, 0); };
+      })(seqKey, card));
+      card.appendChild(head);
+
+      selTracks.forEach(function (tr, selIdx) {
+        var row = document.createElement('div');
+        row.className = 'of-live-track';
+        var main = document.createElement('div');
+        main.className = 'of-live-track-main';
+        var titleEl = document.createElement('strong');
+        titleEl.textContent = '#' + (selIdx + 1) + ' ' + (tr.artist ? tr.artist + ' - ' : '') + (tr.title || tr.url || '');
+        main.appendChild(titleEl);
+        main.appendChild(createScoreNode(tr.scoreInfo));
+        row.appendChild(main);
+
+        var btns = document.createElement('div');
+        btns.className = 'of-mini-actions';
+        var rPid = r.profileId || '';
+        if (tr.artist) {
+          var bA = document.createElement('button');
+          bA.type = 'button';
+          bA.className = 'of-mini-btn of-excl-btn';
+          bA.setAttribute('data-excl-profile', rPid);
+          bA.setAttribute('data-excl-field', 'excludedArtists');
+          bA.setAttribute('data-excl-value', tr.artist);
+          bA.onclick = (function (pid, pVal, artistVal) {
+            return function () { doExclude(pid, pVal, 'artist', artistVal, 'add'); };
+          })(rPid, activePlayerVal, tr.artist);
+          btns.appendChild(bA);
+        }
+        if (tr.title) {
+          var exactTrack = buildExactTrackToken(tr.artist, tr.title);
+          var bT = document.createElement('button');
+          bT.type = 'button';
+          bT.className = 'of-mini-btn of-excl-btn';
+          bT.setAttribute('data-excl-profile', rPid);
+          bT.setAttribute('data-excl-field', 'excludedTracks');
+          bT.setAttribute('data-excl-value', exactTrack);
+          bT.onclick = (function (pid, pVal, trVal) {
+            return function () { doExclude(pid, pVal, 'track', trVal, 'add'); };
+          })(rPid, activePlayerVal, exactTrack);
+          btns.appendChild(bT);
+        }
+        row.appendChild(btns);
+        card.appendChild(row);
+      });
+
+      var topCands = r.topCandidates || [];
+      if (topCands.length && selTracks.length) {
+        var topDet = document.createElement('details');
+        topDet.className = 'of-top5-box';
+        topDet.open = !!openTop5[seqKey];
+        topDet.addEventListener('toggle', function () { openTop5[seqKey] = !!topDet.open; });
+        var topSum = document.createElement('summary');
+        topSum.textContent = i18n.liveTop5Title + ' (' + topCands.length + ')';
+        topDet.appendChild(topSum);
+
+        var targetSel = null;
+        if (selTracks.length > 1) {
+          var tWrap = document.createElement('div');
+          tWrap.className = 'of-top5-target';
+          var tLbl = document.createElement('span');
+          tLbl.textContent = i18n.liveReplaceTarget + ':';
+          tWrap.appendChild(tLbl);
+          targetSel = document.createElement('select');
+          targetSel.className = 'of-live-select';
+          selTracks.forEach(function (tr, idx) {
+            var opt = document.createElement('option');
+            opt.value = String(idx);
+            opt.textContent = '#' + (idx + 1) + ' - ' + (tr.artist ? tr.artist + ' - ' : '') + (tr.title || tr.url || '');
+            if (idx === 0) opt.selected = true;
+            targetSel.appendChild(opt);
+          });
+          tWrap.appendChild(targetSel);
+          topDet.appendChild(tWrap);
+        }
+
+        topCands.forEach(function (cand, cIdx) {
+          var cRow = document.createElement('div');
+          cRow.className = 'of-top5-item';
+          var cMain = document.createElement('div');
+          cMain.className = 'of-live-track-main';
+          var cTitle = document.createElement('strong');
+          cTitle.textContent = (cIdx + 1) + '. ' + (cand.artist ? cand.artist + ' - ' : '') + (cand.title || cand.url || '');
+          cMain.appendChild(cTitle);
+          cMain.appendChild(createScoreNode(cand.scoreInfo));
+          cRow.appendChild(cMain);
+          var bUse = document.createElement('button');
+          bUse.type = 'button';
+          bUse.className = 'of-mini-btn';
+          bUse.textContent = i18n.liveBtnUse;
+          bUse.onclick = function () {
+            var tIdx = targetSel ? (parseInt(targetSel.value, 10) || 0) : 0;
+            doReplace(r.seq, tIdx, cand.url, activePlayerVal);
+          };
+          cRow.appendChild(bUse);
+          topDet.appendChild(cRow);
+        });
+        card.appendChild(topDet);
+      }
+
+      var rej = r.rejectedSamples || [];
+      if (rej.length) {
+        var rDet = document.createElement('details');
+        rDet.className = 'of-rejected-box';
+        rDet.open = !!openRejected[seqKey];
+        rDet.addEventListener('toggle', function () { openRejected[seqKey] = !!rDet.open; });
+        var rSum = document.createElement('summary');
+        rSum.textContent = i18n.rejectedTitle + ' (' + rej.length + ')';
+        rDet.appendChild(rSum);
+        var ul = document.createElement('ul');
+        ul.className = 'of-rejected-list';
+        rej.forEach(function (item) {
+          var li = document.createElement('li');
+          var reasonTxt = i18n.reasons[item.reason] || item.reason || '';
+          li.textContent = (item.artist ? item.artist + ' - ' : '') + (item.title || '') + (reasonTxt ? ' - ' + reasonTxt : '') + (item.detail ? ' (' + item.detail + ')' : '');
+          ul.appendChild(li);
+        });
+        rDet.appendChild(ul);
+        card.appendChild(rDet);
+      }
+
+      listEl.appendChild(card);
+    });
+    refreshExclusionButtons();
+  }
+
+  function fetchFeed(force) {
+    var playerSel = document.getElementById('ofExtraPlayerSelect');
+    var pid = (playerSel && playerSel.value) || preferredPlayer || '';
+    var url = '/plugins/OmniFlow/live/feed.json' + (pid ? ('?player=' + encodeURIComponent(pid)) : '');
+    fetch(url, { credentials: 'same-origin' })
+      .then(parseJsonSafe)
+      .then(function (data) {
+        if (data && data.status === 'ok') {
+          preferredPlayer = data.playerId || preferredPlayer;
+          renderFeed(data, !!force);
+        }
+      })
+      .catch(function () {});
+  }
+
+  function syncTimer() {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+    var autoEl = document.getElementById('ofExtraAutoToggle');
+    if (autoEl && autoEl.checked) {
+      autoTimer = setInterval(function () {
+        if (!document.hidden) fetchFeed(false);
+      }, 5000);
+    }
+  }
+
+  var switchBtn = document.getElementById('ofExtraSwitchBtn');
+  if (switchBtn) {
+    switchBtn.onclick = function () {
+      var playerSel = document.getElementById('ofExtraPlayerSelect');
+      var profSel = document.getElementById('ofExtraProfileSelect');
+      var pid = (playerSel && playerSel.value) || '';
+      var profId = (profSel && profSel.value) || '';
+      if (!pid) {
+        showStatus(i18n.noPlayer);
+        return;
+      }
+      switchBtn.disabled = true;
+      postForm('/plugins/OmniFlow/profile/switch.json', { player: pid, profileId: profId })
+        .then(function (data) {
+          switchBtn.disabled = false;
+          if (data && data.status === 'ok') {
+            showStatus(data.enabled ? (i18n.profileSwitched + ' ' + (data.activeProfileName || data.activeProfileId)) : i18n.profileDisabled);
+            fetchFeed(true);
+          } else if (data && data.error === 'no_player') {
+            showStatus(i18n.noPlayer);
+          } else {
+            showStatus(i18n.errGeneric);
+          }
+        })
+        .catch(function () {
+          switchBtn.disabled = false;
+          showStatus(i18n.errGeneric);
+        });
+    };
+  }
+
+  var mixBtn = document.getElementById('ofExtraMixBtn');
+  if (mixBtn) {
+    mixBtn.onclick = function () {
+      var playerSel = document.getElementById('ofExtraPlayerSelect');
+      var profSel = document.getElementById('ofExtraProfileSelect');
+      var pid = (playerSel && playerSel.value) || '';
+      var profId = (profSel && profSel.value) || '';
+      if (!pid) {
+        showStatus(i18n.noPlayer);
+        return;
+      }
+      mixBtn.disabled = true;
+      postForm('/plugins/OmniFlow/live/mixfromhere.json', {
+        player: pid,
+        profileId: (profId && profId !== 'off') ? profId : ''
+      }).then(function (data) {
+        mixBtn.disabled = false;
+        if (data && data.status === 'ok') {
+          showStatus(i18n.mixStarted + (data.seedTitle ? ' (' + (data.seedArtist ? data.seedArtist + ' - ' : '') + data.seedTitle + ')' : ''));
+          setTimeout(function () { fetchFeed(true); }, 1200);
+        } else if (data && data.error === 'non_local_track') {
+          showStatus(i18n.mixNonLocal);
+        } else if (data && data.error === 'no_seed') {
+          showStatus(i18n.mixNoSeed);
+        } else if (data && data.error === 'no_player') {
+          showStatus(i18n.noPlayer);
+        } else {
+          showStatus(i18n.mixFailed);
+        }
+      }).catch(function () {
+        mixBtn.disabled = false;
+        showStatus(i18n.mixFailed);
+      });
+    };
+  }
+
+  var playerSelEl = document.getElementById('ofExtraPlayerSelect');
+  if (playerSelEl) {
+    playerSelEl.onchange = function () {
+      preferredPlayer = playerSelEl.value || '';
+      lastSig = '';
+      showStatus('');
+      fetchFeed(true);
+    };
+  }
+
+  var refreshBtn = document.getElementById('ofExtraRefreshBtn');
+  if (refreshBtn) refreshBtn.onclick = function () { fetchFeed(true); };
+
+  var autoToggle = document.getElementById('ofExtraAutoToggle');
+  if (autoToggle) autoToggle.onchange = syncTimer;
+
+  document.addEventListener('visibilitychange', function () {
+    var autoEl = document.getElementById('ofExtraAutoToggle');
+    if (!document.hidden && autoEl && autoEl.checked) fetchFeed(false);
+  });
+
+  syncProfileDropdown(null);
+  fetchFeed(true);
+  syncTimer();
+})();
+</script>
+
+[%- IF !ajaxUpdate %][% PROCESS pagefooter.html %][% END %]

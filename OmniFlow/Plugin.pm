@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.2.9';
+our $VERSION = '1.3.0';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -148,11 +148,18 @@ sub initPlugin {
             $registerPage->(qr{^plugins/OmniFlow/test/status\.json$},    \&_handleWebTestStatus);
             $registerPage->(qr{^plugins/OmniFlow/test/mutate\.json$},    \&_handleWebTestMutate);
             $registerPage->(qr{^plugins/OmniFlow/test/play\.json$},      \&_handleWebTestPlay);
+            $registerPage->(qr{^plugins/OmniFlow/live\.html$},             \&_handleWebLivePage);
             $registerPage->(qr{^plugins/OmniFlow/live/feed\.json$},      \&_handleWebLiveFeed);
             $registerPage->(qr{^plugins/OmniFlow/live/replace\.json$},   \&_handleWebLiveReplace);
+            $registerPage->(qr{^plugins/OmniFlow/live/mixfromhere\.json$}, \&_handleWebLiveMixFromHere);
             $registerPage->(qr{^plugins/OmniFlow/profile/exclude\.json$}, \&_handleWebProfileExclude);
+            $registerPage->(qr{^plugins/OmniFlow/profile/switch\.json$},  \&_handleWebProfileSwitch);
             $registerPage->(qr{^plugins/OmniFlow/backup/export\.json$}, \&_handleWebBackupExport);
             $registerPage->(qr{^plugins/OmniFlow/backup/import\.json$}, \&_handleWebBackupImport);
+            if (Slim::Web::Pages->can('addPageLinks')) {
+                Slim::Web::Pages->addPageLinks('plugins', { 'PLUGIN_OMNIFLOW_LIVE_MENU' => 'plugins/OmniFlow/live.html' });
+                Slim::Web::Pages->addPageLinks('icons',   { 'PLUGIN_OMNIFLOW_LIVE_MENU' => 'plugins/DontStopTheMusic/html/images/icon.png' });
+            }
             if (Slim::Web::HTTP::CSRF->can('protectURI')) {
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/start.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/status.json");
@@ -160,7 +167,9 @@ sub initPlugin {
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/play.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/live/feed.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/live/replace.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/live/mixfromhere.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/profile/exclude.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/profile/switch.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/export.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/import.json");
             }
@@ -168,6 +177,8 @@ sub initPlugin {
     }
 
     $class->SUPER::initPlugin(@_);
+
+    _registerQuickControlMenus($class);
 
     _applyLogLevel(1);
 
@@ -716,13 +727,1379 @@ sub _getLibraryViewTrackUrls {
     return \@urls;
 }
 
+sub playerMenu {
+    return 'PLUGINS';
+}
+
+sub modeName {
+    return 'PLUGIN_OMNIFLOW';
+}
+
+sub getFunctions {
+    return {};
+}
+
+sub _masterClient {
+    my ($client) = @_;
+    return undef unless $client;
+    if (blessed($client) && $client->can('master')) {
+        my $m = eval { $client->master };
+        return $m if $m;
+    }
+    return $client;
+}
+
+sub _getClientProfileState {
+    my ($client) = @_;
+    my $profiles = _getProfiles();
+    my $defaultId = _sanitizeProfileId($prefs->get('defaultProfileId') || ($profiles->[0]{id} || 'default'));
+    my $provider = '';
+    my $mc = _masterClient($client);
+    if ($mc) {
+        eval {
+            my $dstmPrefs = preferences('plugin.dontstopthemusic');
+            if ($dstmPrefs) {
+                my $cprefs = $dstmPrefs->client($mc);
+                $provider = ($cprefs->get('provider') || '') if $cprefs;
+            }
+        };
+    }
+
+    my $activeId = '';
+    my $activeName = '';
+    my $isEnabled = 0;
+    if ($provider =~ /^PLUGIN_OMNIFLOW_PROFILE_(.+)$/i) {
+        my $candId = _sanitizeProfileId($1);
+        for my $p (@$profiles) {
+            if ($p->{id} eq $candId) {
+                $activeId = $p->{id};
+                $activeName = $p->{name} || $p->{id};
+                $isEnabled = 1;
+                last;
+            }
+        }
+    }
+    elsif ($provider eq 'PLUGIN_OMNIFLOW_DSTM') {
+        $isEnabled = 1;
+        for my $p (@$profiles) {
+            if ($p->{id} eq $defaultId) {
+                $activeId = $p->{id};
+                $activeName = $p->{name} || $p->{id};
+                last;
+            }
+        }
+        if (!length($activeId) && @$profiles) {
+            $activeId = $profiles->[0]{id};
+            $activeName = $profiles->[0]{name} || $activeId;
+        }
+    }
+
+    return {
+        provider          => $provider,
+        enabled           => $isEnabled,
+        activeProfileId   => $activeId,
+        activeProfileName => $activeName,
+        defaultProfileId  => $defaultId,
+    };
+}
+
+sub _showBrieflySafe {
+    my ($client, $line1, $line2) = @_;
+    return unless $client && blessed($client) && $client->can('showBriefly');
+    eval {
+        $client->showBriefly({
+            line => [ $line1 || '', $line2 || '' ],
+        }, { duration => 3 });
+    };
+}
+
+sub setPlayerProfile {
+    my ($opts) = @_;
+    $opts ||= {};
+    my $targetClient = $opts->{client};
+    my $rawPid = defined $opts->{player} ? "$opts->{player}" : '';
+    $rawPid =~ s/^\s+|\s+$//g;
+    if (!$targetClient && length $rawPid) {
+        $targetClient = eval { Slim::Player::Client::getClient($rawPid) };
+    }
+    if (!$targetClient && !length $rawPid) {
+        my @all = eval { Slim::Player::Client::clients() };
+        $targetClient = $all[0] if @all;
+    }
+    return { status => 'error', error => 'no_player' }
+        unless $targetClient && blessed($targetClient) && $targetClient->can('id');
+
+    my $mc = _masterClient($targetClient);
+    my $rawProf = defined $opts->{profileId} ? "$opts->{profileId}" : '';
+    $rawProf =~ s/^\s+|\s+$//g;
+    return { status => 'error', error => 'invalid_profile' } unless length $rawProf;
+
+    my $dstmPrefs = eval { preferences('plugin.dontstopthemusic') };
+    return { status => 'error', error => 'dstm_unavailable' } unless $dstmPrefs;
+    my $cprefs = eval { $dstmPrefs->client($mc) };
+    return { status => 'error', error => 'dstm_unavailable' } unless $cprefs;
+
+    if (lc($rawProf) eq 'off' || lc($rawProf) eq 'disabled' || $rawProf eq '0') {
+        $cprefs->set('provider', 0);
+        my $msg = eval { Slim::Utils::Strings::cstring($mc, 'PLUGIN_OMNIFLOW_PROFILE_DISABLED_OK') } || 'OmniFlow disabled.';
+        _showBrieflySafe($mc, 'OmniFlow', $msg);
+        $log->info(sprintf('Disabled DSTM OmniFlow profile on player %s', $mc->id));
+        return {
+            status            => 'ok',
+            playerId          => $mc->id,
+            playerName        => ($mc->can('name') && $mc->name) ? $mc->name : $mc->id,
+            provider          => '',
+            enabled           => 0,
+            activeProfileId   => '',
+            activeProfileName => '',
+        };
+    }
+
+    my $wantId = _sanitizeProfileId($rawProf);
+    my $profiles = _getProfiles();
+    my $match;
+    for my $p (@$profiles) {
+        if ($p->{id} eq $wantId) {
+            $match = $p;
+            last;
+        }
+    }
+    return { status => 'error', error => 'profile_not_found' } unless $match;
+
+    my $token = 'PLUGIN_OMNIFLOW_PROFILE_' . uc($match->{id});
+    if (Slim::Utils::PluginManager->isEnabled('Slim::Plugin::DontStopTheMusic::Plugin')) {
+        eval {
+            require Slim::Plugin::DontStopTheMusic::Plugin;
+            Slim::Plugin::DontStopTheMusic::Plugin->registerHandler(
+                $token,
+                sub {
+                    my ($c, $cb) = @_;
+                    return dontStopTheMusic($c, $cb, $match->{id});
+                }
+            );
+        };
+    }
+    $cprefs->set('provider', $token);
+
+    my $label = (eval { Slim::Utils::Strings::cstring($mc, 'PLUGIN_OMNIFLOW_PROFILE_SWITCHED') } || 'Active profile switched to') . ' ' . ($match->{name} || $match->{id});
+    _showBrieflySafe($mc, 'OmniFlow', $match->{name} || $match->{id});
+    $log->info(sprintf('Switched player %s to DSTM profile "%s" (%s)', $mc->id, ($match->{name} || $match->{id}), $token));
+
+    return {
+        status            => 'ok',
+        playerId          => $mc->id,
+        playerName        => ($mc->can('name') && $mc->name) ? $mc->name : $mc->id,
+        provider          => $token,
+        enabled           => 1,
+        activeProfileId   => $match->{id},
+        activeProfileName => $match->{name} || $match->{id},
+        message           => $label,
+    };
+}
+
+sub startMixFromHere {
+    my ($opts) = @_;
+    $opts ||= {};
+    my $targetClient = $opts->{client};
+    my $rawPid = defined $opts->{player} ? "$opts->{player}" : '';
+    $rawPid =~ s/^\s+|\s+$//g;
+    if (!$targetClient && length $rawPid) {
+        $targetClient = eval { Slim::Player::Client::getClient($rawPid) };
+    }
+    if (!$targetClient && !length $rawPid) {
+        my @all = eval { Slim::Player::Client::clients() };
+        $targetClient = $all[0] if @all;
+    }
+    return { status => 'error', error => 'no_player' }
+        unless $targetClient && blessed($targetClient) && $targetClient->can('id');
+
+    my $mc = _masterClient($targetClient);
+    my $track;
+    if (defined $opts->{track_id} && length("$opts->{track_id}")) {
+        $track = eval { Slim::Schema->find('Track', $opts->{track_id}) };
+    }
+    if (!$track && defined $opts->{url} && length("$opts->{url}")) {
+        $track = eval { Slim::Schema->objectForUrl({ url => $opts->{url} }) };
+    }
+    if (!$track) {
+        $track = _resolveTrackObject(eval { Slim::Player::Playlist::track($mc) })
+              || _resolveTrackObject(eval { Slim::Player::Playlist::song($mc) });
+    }
+    return { status => 'error', error => 'no_seed' } unless $track && $track->can('url');
+
+    my $seedUrl = $track->url || '';
+    return { status => 'error', error => 'non_local_track' } unless _isLocalFileUrl($seedUrl);
+
+    my $state = _getClientProfileState($mc);
+    my $reqProfileId = defined $opts->{profile_id} ? "$opts->{profile_id}" : (defined $opts->{profileId} ? "$opts->{profileId}" : '');
+    $reqProfileId =~ s/^\s+|\s+$//g;
+    my $profileId = length($reqProfileId)
+        ? _sanitizeProfileId($reqProfileId)
+        : (length($state->{activeProfileId}) ? $state->{activeProfileId} : $state->{defaultProfileId});
+
+    if (length($reqProfileId) || !$state->{enabled}) {
+        my $sw = setPlayerProfile({ client => $mc, profileId => $profileId });
+        if ($sw && ($sw->{status} || '') eq 'ok') {
+            $profileId = $sw->{activeProfileId} || $profileId;
+        }
+    }
+
+    my $profile = _getEffectiveProfile($mc, $profileId);
+    my $ok = eval {
+        $mc->execute(['playlist', 'clear']);
+        $mc->execute(['playlist', 'play', $seedUrl]);
+        return 1;
+    };
+    return { status => 'error', error => 'play_failed' } unless $ok;
+
+    my $seedTitle = ($track->can('title') && $track->title) ? $track->title : $seedUrl;
+    my $seedArtist = ($track->can('artistName') && $track->artistName) ? $track->artistName : '';
+    _showBrieflySafe($mc, 'OmniFlow: ' . ($profile->{name} || $profile->{id}), $seedArtist ? "$seedArtist - $seedTitle" : $seedTitle);
+
+    $log->info(sprintf(
+        'Starting instant mix from track "%s" (profile="%s") on player %s',
+        $seedTitle,
+        ($profile->{name} || $profile->{id} || 'default'),
+        $mc->id
+    ));
+
+    dontStopTheMusic($mc, sub {
+        my ($cbClient, $urlsRef) = @_;
+        return unless $cbClient && ref $urlsRef eq 'ARRAY' && @$urlsRef;
+        for my $u (@$urlsRef) {
+            next unless defined $u && length $u;
+            eval { $cbClient->execute(['playlist', 'add', $u]) };
+        }
+    }, $profile->{id}, $track);
+
+    return {
+        status      => 'ok',
+        playerId    => $mc->id,
+        playerName  => ($mc->can('name') && $mc->name) ? $mc->name : $mc->id,
+        profileId   => $profile->{id},
+        profileName => $profile->{name} || $profile->{id},
+        seedUrl     => $seedUrl,
+        seedTitle   => $seedTitle,
+        seedArtist  => $seedArtist,
+    };
+}
+
+sub _registerQuickControlMenus {
+    my ($class) = @_;
+
+    eval {
+        require Slim::Control::Request;
+        if (Slim::Control::Request->can('addDispatch')) {
+            Slim::Control::Request::addDispatch(['omniflow', 'menu', '_index', '_quantity'],                  [1, 1, 1, \&_cliMenu]);
+            Slim::Control::Request::addDispatch(['omniflow', 'trackmenu', '_token', '_index', '_quantity'],    [1, 1, 1, \&_cliTrackMenu]);
+            Slim::Control::Request::addDispatch(['omniflow', 'profiles', '_index', '_quantity'],              [1, 1, 1, \&_cliProfiles]);
+            Slim::Control::Request::addDispatch(['omniflow', 'setprofile', '_profileId'],                     [1, 0, 1, \&_cliSetProfile]);
+            Slim::Control::Request::addDispatch(['omniflow', 'mixfromhere', '_index', '_quantity'],           [1, 0, 1, \&_cliMixFromHere]);
+            Slim::Control::Request::addDispatch(['omniflow', 'live', '_index', '_quantity'],                  [1, 1, 1, \&_cliLive]);
+            Slim::Control::Request::addDispatch(['omniflow', 'liveround', '_token', '_index', '_quantity'],    [1, 1, 1, \&_cliLiveRound]);
+            Slim::Control::Request::addDispatch(['omniflow', 'trackactions', '_token', '_index', '_quantity'], [1, 1, 1, \&_cliTrackActions]);
+            Slim::Control::Request::addDispatch(['omniflow', 'top5', '_token', '_index', '_quantity'],         [1, 1, 1, \&_cliTop5]);
+            Slim::Control::Request::addDispatch(['omniflow', 'replace', '_token', '_index', '_quantity'],      [1, 0, 1, \&_cliReplace]);
+            Slim::Control::Request::addDispatch(['omniflow', 'exclude', '_token', '_index', '_quantity'],      [1, 0, 1, \&_cliExclude]);
+        }
+    };
+
+    eval {
+        require Slim::Control::Jive;
+        if (Slim::Control::Jive->can('registerPluginMenu')) {
+            Slim::Control::Jive::registerPluginMenu([{
+                text    => 'PLUGIN_OMNIFLOW_LIVE_MENU',
+                id      => 'extrasOmniFlow',
+                node    => 'extras',
+                weight  => 20,
+                actions => {
+                    go => {
+                        player => 0,
+                        cmd    => ['omniflow', 'menu'],
+                    },
+                },
+            }], 'extras');
+            Slim::Control::Jive::registerPluginMenu([{
+                text    => 'PLUGIN_OMNIFLOW',
+                id      => 'settingsOmniFlow',
+                node    => 'settings',
+                weight  => 20,
+                actions => {
+                    go => {
+                        player => 0,
+                        cmd    => ['omniflow', 'menu'],
+                    },
+                },
+            }], 'settings');
+        }
+    };
+
+    eval {
+        require Slim::Menu::TrackInfo;
+        if (Slim::Menu::TrackInfo->can('registerInfoProvider')) {
+            Slim::Menu::TrackInfo->registerInfoProvider(
+                omniflowMixFromHere => (
+                    before => 'playitem',
+                    func   => \&_trackInfoMixFromHere,
+                )
+            );
+            Slim::Menu::TrackInfo->registerInfoProvider(
+                omniflowLiveMenu => (
+                    after => 'omniflowMixFromHere',
+                    func  => \&_trackInfoLiveMenu,
+                )
+            );
+        }
+    };
+}
+
+sub _normUrlForMatch {
+    my ($u) = @_;
+    return '' unless defined $u && length $u;
+    my $s = "$u";
+    $s =~ s/^\s+|\s+$//g;
+    my $unesc = eval { uri_unescape($s) };
+    $s = $unesc if defined $unesc;
+    my $dec = eval { Encode::decode('UTF-8', $s, Encode::FB_CROAK) };
+    $s = $dec if defined $dec;
+    return $s;
+}
+
+sub _urlsMatch {
+    my ($a, $b) = @_;
+    return 0 unless defined $a && defined $b;
+    return 1 if "$a" eq "$b";
+    return 0 unless length("$a") && length("$b");
+    my $na = _normUrlForMatch($a);
+    my $nb = _normUrlForMatch($b);
+    return (length($na) && $na eq $nb) ? 1 : 0;
+}
+
+sub _shortUrlToken {
+    my ($u) = @_;
+    return '' unless defined $u && length $u;
+    my $norm = _normUrlForMatch($u);
+    return '' unless length $norm;
+    my $bytes = eval { Encode::encode('UTF-8', $norm) };
+    $bytes = $norm unless defined $bytes;
+    my $h = 5381;
+    {
+        use integer;
+        for my $ch (unpack('C*', $bytes)) {
+            $h = (($h << 5) + $h + $ch) & 0x7FFFFFFF;
+        }
+    }
+    return sprintf('%08x', $h);
+}
+
+sub _emitPagedItemLoop {
+    my ($request, $items) = @_;
+    $items ||= [];
+    my $total = scalar(@$items);
+    my $rawIdx = $request->can('getParam') ? $request->getParam('_index') : undef;
+    my $rawQty = $request->can('getParam') ? $request->getParam('_quantity') : undef;
+    my $offset = (defined $rawIdx && "$rawIdx" =~ /^\d+$/) ? int($rawIdx) : 0;
+    $offset = $total if $offset > $total;
+    my $limit = (defined $rawQty && "$rawQty" =~ /^\d+$/) ? int($rawQty) : ($total - $offset);
+    my $end = $offset + $limit - 1;
+    $end = $total - 1 if $end >= $total;
+
+    $request->addResult('offset', $offset);
+    my $outIdx = 0;
+    if ($end >= $offset) {
+        for my $i ($offset .. $end) {
+            $request->setResultLoopHash('item_loop', $outIdx++, $items->[$i]);
+        }
+    }
+    $request->addResult('count', $total);
+    $request->setStatusDone();
+}
+
+sub _findLiveRoundForTrack {
+    my ($client, $trackUrl) = @_;
+    return unless $client && $client->can('id') && defined $trackUrl && length $trackUrl;
+    my $list = $clientLiveFeed{$client->id};
+    return unless ref $list eq 'ARRAY' && @$list;
+    for my $r (reverse @$list) {
+        my $sel = $r->{selected} || [];
+        for my $i (0 .. $#$sel) {
+            if (_urlsMatch($sel->[$i]{url} || '', $trackUrl)) {
+                return ($r, $i, $sel->[$i]);
+            }
+        }
+    }
+    return;
+}
+
+sub _formatNativeScoreSuffix {
+    my ($si, $client) = @_;
+    return '' unless ref $si eq 'HASH';
+    my $acLbl    = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_SCORE_AC') }    : undef) || 'Acoustic';
+    my $tasteLbl = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_SCORE_TASTE') } : undef) || 'Taste';
+    my $popLbl   = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_SCORE_POP') }   : undef) || 'Popularity';
+    my @parts;
+    push @parts, "$acLbl $si->{acoustic}" if defined $si->{acoustic};
+    if ($si->{tasteActive} && defined $si->{taste}) {
+        my $basis = $si->{tasteBasis} || '';
+        my $bTxt = '';
+        if ($basis eq 'track') {
+            $bTxt = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK') } : undef) || 'track';
+        }
+        elsif ($basis eq 'artist_fallback') {
+            $bTxt = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TASTE_BASIS_FALLBACK') } : undef) || 'artist fallback';
+        }
+        elsif ($basis eq 'artist') {
+            $bTxt = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TASTE_BASIS_ARTIST') } : undef) || 'artist';
+        }
+        push @parts, "$tasteLbl $si->{taste}" . ($bTxt ? " ($bTxt)" : '');
+    }
+    push @parts, "$popLbl $si->{pop}" if $si->{popActive} && defined $si->{pop};
+    push @parts, '= ' . $si->{total} if defined $si->{total};
+    return @parts ? ' [' . join(' | ', @parts) . ']' : '';
+}
+
+sub _formatRoundHeader {
+    my ($client, $r) = @_;
+    return '' unless ref $r eq 'HASH';
+    my @lt = localtime($r->{timestamp} || time);
+    my $ts = sprintf('%02d:%02d:%02d', $lt[2], $lt[1], $lt[0]);
+    my $profName = $r->{profileName} || $r->{profileId} || 'default';
+    my $srcLabel = (($r->{source} || '') eq 'bliss') ? 'Bliss Mixer' : 'MusicIP';
+    my $seedLbl = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_SEED') } : undef) || 'Seed';
+    my $seedTxt = ($r->{seedTitle} && length $r->{seedTitle})
+        ? (($r->{seedArtist} ? $r->{seedArtist} . ' - ' : '') . $r->{seedTitle})
+        : '';
+    my $head = "$ts | $profName ($srcLabel)";
+    if (length $seedTxt) {
+        $head .= " | $seedLbl: $seedTxt";
+    }
+    else {
+        my $sel = $r->{selected} || [];
+        my $picks = join(', ', map {
+            ($_->{artist} ? $_->{artist} . ' - ' : '') . ($_->{title} || $_->{url} || '')
+        } @$sel);
+        $head .= " - $picks" if length $picks;
+    }
+    return $head;
+}
+
+sub _appendTrackActionItems {
+    my ($itemsRef, $client, $round, $selIdx, $tr) = @_;
+    return unless ref $itemsRef eq 'ARRAY' && ref $round eq 'HASH' && ref $tr eq 'HASH';
+    my $blkArtistLbl = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TEST_BTN_EXCL_ARTIST') } || 'Block artist';
+    my $blkTrackLbl  = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TEST_BTN_EXCL_TITLE') }  || 'Block track';
+    my $altsLbl      = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_TOP5_ALTS') }      || 'Top 5 alternatives';
+    my $noAltsLbl    = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_NO_ALTS') }        || 'No alternative candidates recorded.';
+
+    if ($tr->{artist} && length $tr->{artist}) {
+        push @$itemsRef, {
+            text    => "$blkArtistLbl: $tr->{artist}",
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'exclude', "$round->{seq}_" . $selIdx . "_artist"],
+                },
+            },
+        };
+    }
+    if ($tr->{title} && length $tr->{title}) {
+        my $exactTrack = ($tr->{artist} && length $tr->{artist}) ? ($tr->{artist} . ' - ' . $tr->{title}) : $tr->{title};
+        push @$itemsRef, {
+            text    => "$blkTrackLbl: $exactTrack",
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'exclude', "$round->{seq}_" . $selIdx . "_track"],
+                },
+            },
+        };
+    }
+
+    my $cands = $round->{topCandidates} || [];
+    if (@$cands) {
+        push @$itemsRef, {
+            text    => $altsLbl . ' (' . scalar(@$cands) . ')',
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'top5', "$round->{seq}_$selIdx"],
+                },
+            },
+        };
+    }
+    else {
+        push @$itemsRef, {
+            text => $noAltsLbl,
+            type => 'textarea',
+        };
+    }
+}
+
+sub _cliMenu {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $state = _getClientProfileState($client);
+    my $switchLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_SWITCH_PROFILE') } || 'Switch profile';
+    if ($state->{enabled} && length($state->{activeProfileName})) {
+        $switchLabel .= ' (' . $state->{activeProfileName} . ')';
+    }
+    my $mixLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_MIX_FROM_PLAYING') } || 'Start mix from playing track';
+    my $feedCount = ($client->can('id') && $clientLiveFeed{$client->id}) ? scalar(@{$clientLiveFeed{$client->id}}) : 0;
+    my $liveLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_TITLE') } || 'Live DSTM feed';
+    $liveLabel .= " ($feedCount)" if $feedCount > 0;
+
+    my @items;
+    my $ctxUrl = $request->can('getParam') ? ($request->getParam('track_url') || '') : '';
+    if (length $ctxUrl) {
+        my ($matchedRound, $matchedIdx, $matchedTrack) = _findLiveRoundForTrack($client, $ctxUrl);
+        if ($matchedRound) {
+            my $actLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_TRACK_ACTIONS') } || 'Actions for this track';
+            my $tName = ($matchedTrack->{artist} ? $matchedTrack->{artist} . ' - ' : '') . ($matchedTrack->{title} || $matchedTrack->{url} || '');
+            push @items, {
+                text    => $actLabel . ($tName ? ': ' . $tName : ''),
+                actions => {
+                    go => {
+                        player => 0,
+                        cmd    => ['omniflow', 'trackactions', "$matchedRound->{seq}_$matchedIdx"],
+                    },
+                },
+            };
+        }
+    }
+
+    push @items, {
+        text    => $switchLabel,
+        actions => {
+            go => {
+                player => 0,
+                cmd    => ['omniflow', 'profiles'],
+            },
+        },
+    };
+    push @items, {
+        text    => $mixLabel,
+        actions => {
+            go => {
+                player     => 0,
+                cmd        => ['omniflow', 'mixfromhere'],
+                nextWindow => 'nowPlaying',
+            },
+        },
+    };
+    push @items, {
+        text    => $liveLabel,
+        actions => {
+            go => {
+                player => 0,
+                cmd    => ['omniflow', 'live'],
+            },
+        },
+    };
+    _emitPagedItemLoop($request, \@items);
+}
+
+sub _cliTrackMenu {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
+    my ($seq, $selIdx);
+    if ("$token" =~ /^(\d+)_(\d+)$/) {
+        ($seq, $selIdx) = ($1, int($2));
+    }
+    my $matchedRound = defined $seq ? _findRoundBySeq($client, $seq) : undef;
+    my $sel = $matchedRound ? ($matchedRound->{selected} || []) : [];
+    my $matchedTrack = ($matchedRound && defined $selIdx && $selIdx >= 0 && $selIdx <= $#$sel) ? $sel->[$selIdx] : undef;
+
+    my $state = _getClientProfileState($client);
+    my $switchLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_SWITCH_PROFILE') } || 'Switch profile';
+    if ($state->{enabled} && length($state->{activeProfileName})) {
+        $switchLabel .= ' (' . $state->{activeProfileName} . ')';
+    }
+    my $mixLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_MIX_FROM_PLAYING') } || 'Start mix from playing track';
+    my $feedCount = ($client->can('id') && $clientLiveFeed{$client->id}) ? scalar(@{$clientLiveFeed{$client->id}}) : 0;
+    my $liveLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_TITLE') } || 'Live DSTM feed';
+    $liveLabel .= " ($feedCount)" if $feedCount > 0;
+
+    my @items;
+    if ($matchedRound && $matchedTrack) {
+        _appendTrackActionItems(\@items, $client, $matchedRound, $selIdx, $matchedTrack);
+    }
+    push @items, {
+        text    => $switchLabel,
+        actions => {
+            go => {
+                player => 0,
+                cmd    => ['omniflow', 'profiles'],
+            },
+        },
+    };
+    push @items, {
+        text    => $mixLabel,
+        actions => {
+            go => {
+                player     => 0,
+                cmd        => ['omniflow', 'mixfromhere'],
+                nextWindow => 'nowPlaying',
+            },
+        },
+    };
+    push @items, {
+        text    => $liveLabel,
+        actions => {
+            go => {
+                player => 0,
+                cmd    => ['omniflow', 'live'],
+            },
+        },
+    };
+    _emitPagedItemLoop($request, \@items);
+}
+
+sub _cliProfiles {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $profiles = _getProfiles();
+    my $state = _getClientProfileState($client);
+
+    $request->addResult('activeProfileId', $state->{activeProfileId});
+    $request->addResult('activeProfileName', $state->{activeProfileName});
+    $request->addResult('dstmProvider', $state->{provider});
+
+    my @items;
+    my $offLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_PROFILE_OFF') } || 'Off (disable OmniFlow)';
+    push @items, {
+        text    => $offLabel,
+        radio   => $state->{enabled} ? 0 : 1,
+        actions => {
+            do => {
+                player => 0,
+                cmd    => ['omniflow', 'setprofile', 'off'],
+            },
+        },
+    };
+
+    for my $p (@$profiles) {
+        my $isActive = ($state->{enabled} && $state->{activeProfileId} eq $p->{id}) ? 1 : 0;
+        push @items, {
+            text    => $p->{name} || $p->{id},
+            radio   => $isActive,
+            actions => {
+                do => {
+                    player => 0,
+                    cmd    => ['omniflow', 'setprofile', $p->{id}],
+                },
+            },
+        };
+    }
+
+    _emitPagedItemLoop($request, \@items);
+}
+
+sub _cliSetProfile {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $pid = $request->getParam('_profileId');
+    my $res = setPlayerProfile({ client => $client, profileId => $pid });
+    if (!$res || ($res->{status} || '') ne 'ok') {
+        $request->addResult('status', 'error');
+        $request->addResult('error', ($res && $res->{error}) ? $res->{error} : 'invalid_profile');
+        $request->setStatusBadParams();
+        return;
+    }
+    $request->addResult('status', 'ok');
+    $request->addResult('profileId', $res->{activeProfileId});
+    $request->addResult('profileName', $res->{activeProfileName});
+    $request->addResult('provider', $res->{provider});
+    $request->setStatusDone();
+}
+
+sub _cliMixFromHere {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $res = startMixFromHere({
+        client     => $client,
+        track_id   => $request->getParam('track_id'),
+        url        => $request->getParam('url'),
+        profile_id => $request->getParam('profile_id'),
+    });
+    if (!$res || ($res->{status} || '') ne 'ok') {
+        $request->addResult('status', 'error');
+        $request->addResult('error', ($res && $res->{error}) ? $res->{error} : 'mix_failed');
+        $request->setStatusBadParams();
+        return;
+    }
+    $request->addResult('status', 'ok');
+    $request->addResult('profileId', $res->{profileId});
+    $request->addResult('profileName', $res->{profileName});
+    $request->addResult('seedUrl', $res->{seedUrl});
+    $request->setStatusDone();
+}
+
+sub _trackInfoMixFromHere {
+    my ($client, $url, $obj, $remoteMeta, $tags, $objectType) = @_;
+    return unless $client && $obj && blessed($obj) && $obj->can('url');
+    my $trackUrl = $obj->url || $url || '';
+    return unless _isLocalFileUrl($trackUrl);
+    my $trackId = $obj->can('id') ? ($obj->id // '') : '';
+    my $label = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_MIX_FROM_HERE') } || 'Start OmniFlow mix from here';
+
+    return {
+        type      => 'link',
+        name      => $label,
+        favorites => 0,
+        url       => sub {
+            my ($cbClient, $callback) = @_;
+            my $res = startMixFromHere({
+                client   => $cbClient || $client,
+                track_id => $trackId,
+                url      => $trackUrl,
+            });
+            my $ok = ($res && ($res->{status} || '') eq 'ok') ? 1 : 0;
+            my $msgKey = $ok ? 'PLUGIN_OMNIFLOW_MIX_STARTED' : 'PLUGIN_OMNIFLOW_MIX_FAILED';
+            my $msg = eval { Slim::Utils::Strings::cstring($cbClient || $client, $msgKey) } || ($ok ? 'Mix started.' : 'Mix failed.');
+            my $feed = {
+                type  => 'opml',
+                title => $msg,
+                items => [{ type => 'text', name => $msg }],
+            };
+            if ($callback && ref $callback eq 'CODE') {
+                $callback->($feed);
+                return;
+            }
+            return $feed;
+        },
+        jive => {
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'mixfromhere'],
+                    params => {
+                        track_id => $trackId,
+                        url      => $trackUrl,
+                    },
+                    nextWindow => 'nowPlaying',
+                },
+            },
+        },
+    };
+}
+
+sub _cliLive {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $feed = getLiveDstmFeed($client->id);
+    my $rounds = $feed->{rounds} || [];
+    my @items;
+    if (!@$rounds) {
+        my $emptyMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_EMPTY') } || 'No recent DSTM rounds recorded for this player yet.';
+        push @items, {
+            text => $emptyMsg,
+            type => 'textarea',
+        };
+        _emitPagedItemLoop($request, \@items);
+        return;
+    }
+
+    for my $r (@$rounds) {
+        push @items, {
+            text    => _formatRoundHeader($client, $r),
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'liveround', "$r->{seq}"],
+                },
+            },
+        };
+    }
+    _emitPagedItemLoop($request, \@items);
+}
+
+sub _findRoundBySeq {
+    my ($client, $seqVal) = @_;
+    return undef unless $client && $client->can('id') && defined $seqVal && "$seqVal" =~ /^\d+$/;
+    my $want = int($seqVal);
+    my $list = $clientLiveFeed{$client->id} || [];
+    for my $r (@$list) {
+        return $r if int($r->{seq} || 0) == $want;
+    }
+    return undef;
+}
+
+sub _cliLiveRound {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
+    my $seq = (defined $token && "$token" =~ /^(\d+)$/) ? $1 : $request->getParam('seq');
+    my $round = _findRoundBySeq($client, $seq);
+    if (!$round) {
+        $request->addResult('status', 'error');
+        $request->addResult('error', 'not_found');
+        $request->setStatusBadParams();
+        return;
+    }
+
+    my @items;
+    my $sel = $round->{selected} || [];
+    for my $selIdx (0 .. $#$sel) {
+        my $tr = $sel->[$selIdx];
+        my $label = '#' . ($selIdx + 1) . ' ' . ($tr->{artist} ? $tr->{artist} . ' - ' : '') . ($tr->{title} || $tr->{url} || '');
+        $label .= _formatNativeScoreSuffix($tr->{scoreInfo}, $client);
+        push @items, {
+            text    => $label,
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'trackactions', "$round->{seq}_$selIdx"],
+                },
+            },
+        };
+    }
+    my $cands = $round->{topCandidates} || [];
+    if (@$cands && @$sel) {
+        my $top5Title = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_TOP5_TITLE') } || 'Top 5 alternative candidates';
+        push @items, {
+            text    => $top5Title . ' (' . scalar(@$cands) . ')',
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'top5', "$round->{seq}"],
+                },
+            },
+        };
+    }
+    _emitPagedItemLoop($request, \@items);
+}
+
+sub _cliTrackActions {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
+    my ($seq, $rawIdx);
+    if (defined $token && "$token" =~ /^(\d+)_(\d+)$/) {
+        ($seq, $rawIdx) = ($1, $2);
+    }
+    else {
+        $seq = $request->getParam('seq');
+        $rawIdx = defined $request->getParam('replace_index') ? $request->getParam('replace_index') : 0;
+    }
+    my $round = _findRoundBySeq($client, $seq);
+    if (!$round || "$rawIdx" !~ /^\d+$/) {
+        my $errMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TEST_ERROR') } || 'Error.';
+        $request->addResult('status', 'error');
+        $request->addResult('error', 'not_found');
+        _emitPagedItemLoop($request, [{ text => $errMsg, type => 'textarea' }]);
+        return;
+    }
+    my $selIdx = int($rawIdx);
+    my $sel = $round->{selected} || [];
+    if ($selIdx < 0 || $selIdx > $#$sel) {
+        my $errMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TEST_ERROR') } || 'Error.';
+        $request->addResult('status', 'error');
+        $request->addResult('error', 'not_found');
+        _emitPagedItemLoop($request, [{ text => $errMsg, type => 'textarea' }]);
+        return;
+    }
+
+    my @items;
+    _appendTrackActionItems(\@items, $client, $round, $selIdx, $sel->[$selIdx]);
+    _emitPagedItemLoop($request, \@items);
+}
+
+sub _cliTop5 {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
+    my ($seq, $rawIdx);
+    if (defined $token && "$token" =~ /^(\d+)_(\d+)$/) {
+        ($seq, $rawIdx) = ($1, $2);
+    }
+    elsif (defined $token && "$token" =~ /^(\d+)$/) {
+        $seq = $1;
+    }
+    else {
+        $seq = $request->getParam('seq');
+        $rawIdx = $request->getParam('replace_index');
+    }
+
+    my $round = _findRoundBySeq($client, $seq);
+    if (!$round) {
+        my $errMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TEST_ERROR') } || 'Error.';
+        $request->addResult('status', 'error');
+        $request->addResult('error', 'not_found');
+        _emitPagedItemLoop($request, [{ text => $errMsg, type => 'textarea' }]);
+        return;
+    }
+
+    my $sel = $round->{selected} || [];
+    my $cands = $round->{topCandidates} || [];
+    my $noAltsLbl = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_NO_ALTS') } || 'No alternative candidates recorded.';
+    if (!@$cands || !@$sel) {
+        _emitPagedItemLoop($request, [{ text => $noAltsLbl, type => 'textarea' }]);
+        return;
+    }
+
+    my @items;
+    # Round-level Top 5 with multiple picked tracks: pick which playlist slot to replace first (matches Live DSTM Feed dropdown)
+    if (!defined $rawIdx && scalar(@$sel) > 1) {
+        my $replaceLbl = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_REPLACE_TARGET') } || 'Replace in playlist';
+        for my $selIdx (0 .. $#$sel) {
+            my $tr = $sel->[$selIdx];
+            my $tName = '#' . ($selIdx + 1) . ' ' . ($tr->{artist} ? $tr->{artist} . ' - ' : '') . ($tr->{title} || $tr->{url} || '');
+            push @items, {
+                text    => "$replaceLbl: $tName",
+                actions => {
+                    go => {
+                        player => 0,
+                        cmd    => ['omniflow', 'top5', "$round->{seq}_$selIdx"],
+                    },
+                },
+            };
+        }
+        _emitPagedItemLoop($request, \@items);
+        return;
+    }
+
+    my $selIdx = (defined $rawIdx && "$rawIdx" =~ /^\d+$/) ? int($rawIdx) : 0;
+    if ($selIdx < 0 || $selIdx > $#$sel) {
+        $selIdx = 0;
+    }
+    for my $cIdx (0 .. $#$cands) {
+        my $cand = $cands->[$cIdx];
+        my $cTok = _shortUrlToken($cand->{url} || '');
+        next unless length $cTok;
+        my $cName = ($cand->{artist} ? $cand->{artist} . ' - ' : '') . ($cand->{title} || $cand->{url} || '');
+        my $cLabel = ($cIdx + 1) . '. ' . $cName . _formatNativeScoreSuffix($cand->{scoreInfo}, $client);
+        push @items, {
+            text    => $cLabel,
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'replace', "$round->{seq}_" . $selIdx . "_$cTok"],
+                },
+            },
+        };
+    }
+    if (!@items) {
+        push @items, { text => $noAltsLbl, type => 'textarea' };
+    }
+    _emitPagedItemLoop($request, \@items);
+}
+
+sub _cliReplace {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
+    my ($reqSeq, $reqIdx, $reqUrl) = ('', '0', '');
+    my $wantTok = '';
+    my $round;
+    if (defined $token && "$token" =~ /^(\d+)_(\d+)_([0-9a-fA-F]{8})$/) {
+        ($reqSeq, $reqIdx) = ($1, $2);
+        $wantTok = lc($3);
+        $round = _findRoundBySeq($client, $reqSeq);
+        if ($round && ref $round->{topCandidates} eq 'ARRAY') {
+            for my $cand (@{$round->{topCandidates}}) {
+                if (_shortUrlToken($cand->{url} || '') eq $wantTok) {
+                    $reqUrl = $cand->{url} || '';
+                    last;
+                }
+            }
+        }
+        # Idempotent guard: if Material Skin / SqueezeCtrl double-fires or taps an already-swapped item,
+        # recognize the track already sitting in selected[] and report clean success instead of Bad params!
+        if (!length($reqUrl) && $round && ref $round->{selected} eq 'ARRAY') {
+            for my $selEntry (@{$round->{selected}}) {
+                next unless ref $selEntry eq 'HASH' && $selEntry->{url};
+                if (_shortUrlToken($selEntry->{url}) eq $wantTok) {
+                    my $okMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_REPLACED_OK') } || 'Replaced track in active playlist.';
+                    _showBrieflySafe($client, 'OmniFlow', $okMsg);
+                    $request->addResult('status', 'ok');
+                    $request->addResult('replaced', 1);
+                    $request->addResult('alreadyReplaced', 1);
+                    _emitPagedItemLoop($request, [{ text => $okMsg, type => 'textarea' }]);
+                    return;
+                }
+            }
+        }
+    }
+    else {
+        $reqSeq = defined $request->getParam('seq')           ? $request->getParam('seq')           : '';
+        $reqIdx = defined $request->getParam('replace_index') ? $request->getParam('replace_index') : '0';
+        $reqUrl = defined $request->getParam('candidate_url') ? $request->getParam('candidate_url') : '';
+    }
+    my $res = replaceLiveDstmTrack({
+        player       => $client->id,
+        seq          => $reqSeq,
+        replaceIndex => $reqIdx,
+        candidateUrl => $reqUrl,
+    });
+    if (!$res || ($res->{status} || '') ne 'ok') {
+        my $err = ($res && $res->{error}) ? $res->{error} : 'replace_failed';
+        my $avail = '';
+        if ($round && ref $round->{topCandidates} eq 'ARRAY') {
+            $avail = join(',', map { _shortUrlToken($_->{url} || '') } @{$round->{topCandidates}});
+        }
+        $log->warn(sprintf(
+            'CLI replace failed (player=%s, token=%s, seq=%s, index=%s, error=%s, available=[%s], candidateUrl=%s)',
+            $client->id, $token, $reqSeq, $reqIdx, $err, $avail, $reqUrl
+        ));
+        my $msgKey = $err eq 'shuffle_enabled'
+            ? 'PLUGIN_OMNIFLOW_LIVE_SHUFFLE_ENABLED'
+            : ($err eq 'not_in_playlist' ? 'PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST' : 'PLUGIN_OMNIFLOW_TEST_ERROR');
+        my $msg = eval { Slim::Utils::Strings::cstring($client, $msgKey) } || $err;
+        _showBrieflySafe($client, 'OmniFlow', $msg);
+        $request->addResult('status', 'error');
+        $request->addResult('error', $err);
+        $request->addResult('message', $msg);
+        if ($err eq 'shuffle_enabled' || $err eq 'not_in_playlist' || $err eq 'no_player' || $err eq 'candidate_not_found' || $err eq 'not_found') {
+            _emitPagedItemLoop($request, [{ text => $msg, type => 'textarea' }]);
+        }
+        else {
+            $request->setStatusBadParams();
+        }
+        return;
+    }
+    my $okMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_REPLACED_OK') } || 'Replaced track in active playlist.';
+    _showBrieflySafe($client, 'OmniFlow', $okMsg);
+    $request->addResult('status', 'ok');
+    $request->addResult('replaced', 1);
+    _emitPagedItemLoop($request, [{ text => $okMsg, type => 'textarea' }]);
+}
+
+sub _cliExclude {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        $request->setStatusNeedsClient();
+        return;
+    }
+    my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
+    my ($field, $value, $profileId) = ('', '', '');
+    if (defined $token && "$token" =~ /^(\d+)_(\d+)_(artist|track)$/i) {
+        my ($seq, $selIdx, $tokField) = ($1, int($2), lc($3));
+        my $round = _findRoundBySeq($client, $seq);
+        my $sel = $round ? ($round->{selected} || []) : [];
+        if (!$round || $selIdx < 0 || $selIdx > $#$sel) {
+            my $errMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TEST_ERROR') } || 'Error.';
+            $log->warn(sprintf('CLI exclude failed (player=%s, token=%s, error=not_found)', $client->id, $token));
+            $request->addResult('status', 'error');
+            $request->addResult('error', 'not_found');
+            _emitPagedItemLoop($request, [{ text => $errMsg, type => 'textarea' }]);
+            return;
+        }
+        my $tr = $sel->[$selIdx];
+        $field = $tokField;
+        $profileId = $round->{profileId} || '';
+        if ($field eq 'artist') {
+            $value = $tr->{artist} || '';
+        }
+        else {
+            $value = ($tr->{artist} && length $tr->{artist})
+                ? ($tr->{artist} . ' - ' . ($tr->{title} || ''))
+                : ($tr->{title} || '');
+        }
+    }
+    else {
+        $field = $request->getParam('field') || '';
+        $value = $request->getParam('value') || '';
+        $profileId = $request->getParam('profile_id') || '';
+    }
+    my $res = excludeFromProfile({
+        player    => $client->id,
+        profileId => $profileId,
+        field     => $field,
+        value     => $value,
+        action    => 'add',
+    });
+    if (!$res || ($res->{status} || '') ne 'ok') {
+        my $err = ($res && $res->{error}) ? $res->{error} : 'exclude_failed';
+        my $errMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TEST_ERROR') } || $err;
+        $log->warn(sprintf('CLI exclude failed (player=%s, token=%s, field=%s, error=%s)', $client->id, $token, $field, $err));
+        $request->addResult('status', 'error');
+        $request->addResult('error', $err);
+        if ($err eq 'no_player') {
+            _emitPagedItemLoop($request, [{ text => $errMsg, type => 'textarea' }]);
+        }
+        else {
+            $request->setStatusBadParams();
+        }
+        return;
+    }
+    my $okMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_EXCL_SAVED') } || 'Blocked in profile and saved.';
+    _showBrieflySafe($client, 'OmniFlow', $okMsg);
+    $request->addResult('status', 'ok');
+    $request->addResult('profileId', $res->{profileId});
+    $request->addResult('value', $res->{value});
+    $request->addResult('added', $res->{added});
+    _emitPagedItemLoop($request, [{ text => $okMsg, type => 'textarea' }]);
+}
+
+sub _trackInfoLiveMenu {
+    my ($client, $url, $obj, $remoteMeta, $tags, $objectType) = @_;
+    return unless $client && $client->can('id');
+    my $trackUrl = ($obj && blessed($obj) && $obj->can('url')) ? ($obj->url || $url || '') : ($url || '');
+    my $label = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_MENU') } || 'OmniFlow Live';
+
+    my $item = {
+        type      => 'link',
+        name      => $label,
+        favorites => 0,
+        url       => sub {
+            my ($cbClient, $callback) = @_;
+            my $c = $cbClient || $client;
+            my $feed = getLiveDstmFeed($c->id);
+            my $rounds = $feed->{rounds} || [];
+            my @items;
+
+            if (length $trackUrl) {
+                my ($mRound, $mIdx, $mTrack) = _findLiveRoundForTrack($c, $trackUrl);
+                if ($mRound) {
+                    my $blkALbl = eval { Slim::Utils::Strings::cstring($c, 'PLUGIN_OMNIFLOW_TEST_BTN_EXCL_ARTIST') } || 'Block artist';
+                    my $blkTLbl = eval { Slim::Utils::Strings::cstring($c, 'PLUGIN_OMNIFLOW_TEST_BTN_EXCL_TITLE') }  || 'Block track';
+                    if ($mTrack->{artist}) {
+                        push @items, {
+                            type => 'link',
+                            name => "$blkALbl: $mTrack->{artist}",
+                            url  => sub {
+                                my ($ic, $icb) = @_;
+                                my $res = excludeFromProfile({ player => ($ic || $c)->id, profileId => $mRound->{profileId} || '', field => 'artist', value => $mTrack->{artist}, action => 'add' });
+                                my $msg = ($res && ($res->{status} || '') eq 'ok')
+                                    ? (eval { Slim::Utils::Strings::cstring($ic || $c, 'PLUGIN_OMNIFLOW_LIVE_EXCL_SAVED') } || 'Blocked.')
+                                    : (eval { Slim::Utils::Strings::cstring($ic || $c, 'PLUGIN_OMNIFLOW_TEST_ERROR') } || 'Error.');
+                                my $out = { type => 'opml', title => $msg, items => [{ type => 'text', name => $msg }] };
+                                $icb->($out) if $icb && ref $icb eq 'CODE';
+                                return $out;
+                            },
+                        };
+                    }
+                    if ($mTrack->{title}) {
+                        my $exactTok = $mTrack->{artist} ? "$mTrack->{artist} - $mTrack->{title}" : $mTrack->{title};
+                        push @items, {
+                            type => 'link',
+                            name => "$blkTLbl: $exactTok",
+                            url  => sub {
+                                my ($ic, $icb) = @_;
+                                my $res = excludeFromProfile({ player => ($ic || $c)->id, profileId => $mRound->{profileId} || '', field => 'track', value => $exactTok, action => 'add' });
+                                my $msg = ($res && ($res->{status} || '') eq 'ok')
+                                    ? (eval { Slim::Utils::Strings::cstring($ic || $c, 'PLUGIN_OMNIFLOW_LIVE_EXCL_SAVED') } || 'Blocked.')
+                                    : (eval { Slim::Utils::Strings::cstring($ic || $c, 'PLUGIN_OMNIFLOW_TEST_ERROR') } || 'Error.');
+                                my $out = { type => 'opml', title => $msg, items => [{ type => 'text', name => $msg }] };
+                                $icb->($out) if $icb && ref $icb eq 'CODE';
+                                return $out;
+                            },
+                        };
+                    }
+                    my $cands = $mRound->{topCandidates} || [];
+                    if (@$cands) {
+                        my $altsLbl = eval { Slim::Utils::Strings::cstring($c, 'PLUGIN_OMNIFLOW_MENU_TOP5_ALTS') } || 'Top 5 alternatives';
+                        my @altItems;
+                        for my $ci (0 .. $#$cands) {
+                            my $cand = $cands->[$ci];
+                            my $cName = ($cand->{artist} ? $cand->{artist} . ' - ' : '') . ($cand->{title} || $cand->{url} || '');
+                            push @altItems, {
+                                type => 'link',
+                                name => ($ci + 1) . '. ' . $cName . _formatNativeScoreSuffix($cand->{scoreInfo}, $c),
+                                url  => sub {
+                                    my ($ic, $icb) = @_;
+                                    my $res = replaceLiveDstmTrack({ player => ($ic || $c)->id, seq => $mRound->{seq}, replaceIndex => $mIdx, candidateUrl => $cand->{url} });
+                                    my $msg;
+                                    if ($res && ($res->{status} || '') eq 'ok') {
+                                        $msg = eval { Slim::Utils::Strings::cstring($ic || $c, 'PLUGIN_OMNIFLOW_LIVE_REPLACED_OK') } || 'Replaced.';
+                                    }
+                                    else {
+                                        my $err = ($res && $res->{error}) ? $res->{error} : 'replace_failed';
+                                        my $mKey = $err eq 'shuffle_enabled'
+                                            ? 'PLUGIN_OMNIFLOW_LIVE_SHUFFLE_ENABLED'
+                                            : ($err eq 'not_in_playlist' ? 'PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST' : 'PLUGIN_OMNIFLOW_TEST_ERROR');
+                                        $msg = eval { Slim::Utils::Strings::cstring($ic || $c, $mKey) } || 'Error.';
+                                    }
+                                    my $out = { type => 'opml', title => $msg, items => [{ type => 'text', name => $msg }] };
+                                    $icb->($out) if $icb && ref $icb eq 'CODE';
+                                    return $out;
+                                },
+                            };
+                        }
+                        push @items, {
+                            type => 'link',
+                            name => $altsLbl . ' (' . scalar(@$cands) . ')',
+                            url  => sub {
+                                my ($ic, $icb) = @_;
+                                my $out = { type => 'opml', title => $altsLbl, items => \@altItems };
+                                $icb->($out) if $icb && ref $icb eq 'CODE';
+                                return $out;
+                            },
+                        };
+                    }
+                }
+            }
+
+            if (!@items) {
+                if (@$rounds) {
+                    my $r0 = $rounds->[0];
+                    my $sel0 = $r0->{selected} || [];
+                    for my $tr (@$sel0) {
+                        push @items, {
+                            type => 'text',
+                            name => ($tr->{artist} ? $tr->{artist} . ' - ' : '') . ($tr->{title} || $tr->{url} || '') . _formatNativeScoreSuffix($tr->{scoreInfo}, $c),
+                        };
+                    }
+                }
+                else {
+                    push @items, {
+                        type => 'text',
+                        name => eval { Slim::Utils::Strings::cstring($c, 'PLUGIN_OMNIFLOW_LIVE_EMPTY') } || 'No recent DSTM rounds recorded for this player yet.',
+                    };
+                }
+            }
+
+            my $opml = {
+                type  => 'opml',
+                title => $label,
+                items => \@items,
+            };
+            if ($callback && ref $callback eq 'CODE') {
+                $callback->($opml);
+                return;
+            }
+            return $opml;
+        },
+    };
+
+    my @jiveCmd = ('omniflow', 'menu');
+    if (length $trackUrl) {
+        my ($mRound, $mIdx) = _findLiveRoundForTrack($client, $trackUrl);
+        if ($mRound) {
+            @jiveCmd = ('omniflow', 'trackmenu', "$mRound->{seq}_$mIdx");
+        }
+    }
+    $item->{jive} = {
+        actions => {
+            go => {
+                player => 0,
+                cmd    => \@jiveCmd,
+            },
+        },
+    };
+
+    return $item;
+}
+
+sub setMode {
+    my ($class, $client, $method) = @_;
+    if (($method || '') eq 'pop') {
+        eval { Slim::Buttons::Common::popMode($client) };
+        return;
+    }
+    my $profiles = _getProfiles();
+    my $state = _getClientProfileState($client);
+    my $mixLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_MIX_FROM_PLAYING') } || 'Start mix from playing track';
+    my $offLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_PROFILE_OFF') } || 'Off (disable OmniFlow)';
+
+    my @items = (
+        {
+            name   => $mixLabel,
+            action => 'mixfromhere',
+        },
+        {
+            name      => $offLabel,
+            action    => 'setprofile',
+            profileId => 'off',
+            selected  => !$state->{enabled} ? 1 : 0,
+        },
+        map {
+            {
+                name      => $_->{name} || $_->{id},
+                action    => 'setprofile',
+                profileId => $_->{id},
+                selected  => ($state->{enabled} && $state->{activeProfileId} eq $_->{id}) ? 1 : 0,
+            }
+        } @$profiles
+    );
+
+    my %params = (
+        header   => 'PLUGIN_OMNIFLOW',
+        listRef  => \@items,
+        name     => sub {
+            my ($c, $item) = @_;
+            return ($item->{selected} ? '* ' : '') . ($item->{name} || '');
+        },
+        onRight  => sub {
+            my ($c, $item) = @_;
+            if (($item->{action} || '') eq 'mixfromhere') {
+                startMixFromHere({ client => $c });
+                eval { Slim::Buttons::Common::popModeTreeRight($c) };
+                return;
+            }
+            setPlayerProfile({ client => $c, profileId => $item->{profileId} });
+            my $nextState = _getClientProfileState($c);
+            for my $it (@items) {
+                if (($it->{action} || '') eq 'setprofile') {
+                    $it->{selected} = ($it->{profileId} eq 'off')
+                        ? (!$nextState->{enabled} ? 1 : 0)
+                        : ($nextState->{enabled} && $nextState->{activeProfileId} eq $it->{profileId} ? 1 : 0);
+                }
+            }
+            eval { $c->update() };
+        },
+        onPlay   => sub {
+            my ($c, $item) = @_;
+            if (($item->{action} || '') eq 'mixfromhere') {
+                startMixFromHere({ client => $c });
+            }
+            else {
+                setPlayerProfile({ client => $c, profileId => $item->{profileId} });
+            }
+        },
+    );
+    eval { Slim::Buttons::Common::pushModeLeft($client, 'INPUT.List', \%params) };
+}
+
 sub getDisplayName {
     return 'PLUGIN_OMNIFLOW';
 }
 
 # Main DSTM entrypoint called by LMS when player queue needs more tracks.
 sub dontStopTheMusic {
-    my ($client, $cb, $profileIdOverride) = @_;
+    my ($client, $cb, $profileIdOverride, $seedOverride) = @_;
 
     my $cbCalled = 0;
     my $safeCb = sub {
@@ -746,6 +2123,12 @@ sub dontStopTheMusic {
         _refreshTasteCacheIfNeeded($profile);
 
         my $seedTracks = _collectSeedTracks($client);
+        if ($seedOverride) {
+            my $overrideObj = _resolveTrackObject($seedOverride);
+            if ($overrideObj && $overrideObj->can('url') && _isLocalFileUrl($overrideObj->url)) {
+                $seedTracks = [ $overrideObj, grep { $_->url ne $overrideObj->url } @$seedTracks ];
+            }
+        }
         if (!scalar @$seedTracks) {
             $log->warn('No local seed tracks available on client ' . $client->id);
             $safeCb->($client, []);
@@ -2269,7 +3652,7 @@ sub _normalizeSongTitle {
             }
         }
 
-        if ($s =~ /^(.*?)\s+(?:-|–|—)\s+([^-–—]+)$/) {
+        if ($s =~ /^(.*?)\s+(?:-|\x{2013}|\x{2014})\s+([^-\x{2013}\x{2014}]+)$/) {
             my ($base, $tail) = ($1, $2);
             $base =~ s/\s+$//;
             $tail =~ s/^\s+|\s+$//g;
@@ -3514,7 +4897,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.2.9 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.3.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -5202,13 +6585,23 @@ sub getLiveDstmFeed {
         }
     }
 
+    my $targetClient = length $cid ? eval { Slim::Player::Client::getClient($cid) } : undef;
+    my $profiles = _getProfiles();
+    my @profileOptions = map { { id => $_->{id}, name => ($_->{name} || $_->{id}) } } @$profiles;
+    my $pState = _getClientProfileState($targetClient);
+
     my $rounds = ($cid && $clientLiveFeed{$cid}) ? [ reverse @{$clientLiveFeed{$cid}} ] : [];
     return {
-        status     => 'ok',
-        playerId   => $cid,
-        playerName => $pname,
-        players    => \@players,
-        rounds     => $rounds,
+        status            => 'ok',
+        playerId          => $cid,
+        playerName        => $pname,
+        players           => \@players,
+        profiles          => \@profileOptions,
+        activeProfileId   => $pState->{activeProfileId},
+        activeProfileName => $pState->{activeProfileName},
+        dstmEnabled       => $pState->{enabled},
+        dstmProvider      => $pState->{provider},
+        rounds            => $rounds,
     };
 }
 
@@ -5254,7 +6647,7 @@ sub replaceLiveDstmTrack {
     my $topList = $round->{topCandidates} || [];
     my $cand;
     for my $c (@$topList) {
-        if (ref $c eq 'HASH' && ($c->{url} || '') eq $candUrl) {
+        if (ref $c eq 'HASH' && _urlsMatch($c->{url} || '', $candUrl)) {
             $cand = $c;
             last;
         }
@@ -5275,7 +6668,7 @@ sub replaceLiveDstmTrack {
     for (my $i = $#$pl; $i >= 0; $i--) {
         my $item = $pl->[$i];
         my $u = (blessed($item) && $item->can('url')) ? ($item->url || '') : (defined $item ? "$item" : '');
-        if ($u eq $oldUrl) {
+        if (_urlsMatch($u, $oldUrl)) {
             $foundIdx = $i;
             last;
         }
@@ -5287,7 +6680,7 @@ sub replaceLiveDstmTrack {
     if (!defined $playingIdx) {
         my $curSong = eval { Slim::Player::Playlist::song($targetClient) };
         my $curUrl = (blessed($curSong) && $curSong->can('url')) ? ($curSong->url || '') : '';
-        if (length($curUrl) && $curUrl eq $oldUrl) {
+        if (length($curUrl) && _urlsMatch($curUrl, $oldUrl)) {
             $isCurrent = 1;
         }
     }
@@ -5727,6 +7120,24 @@ sub _handleWebTestPlay {
     return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
 }
 
+sub _handleWebLivePage {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    $params ||= {};
+    my $profiles = _getProfiles();
+    my $globalTasteSource = $prefs->get('tasteSource') || 'off';
+    my $globalTasteRange  = $prefs->get('tasteRange') || 'year';
+    my $globalTasteLevel  = $prefs->get('tasteLevel') || 'artist';
+    $params->{profilesJson}      = to_json($profiles);
+    $params->{defaultProfileId}  = $prefs->get('defaultProfileId') || ($profiles->[0]{id} || 'default');
+    $params->{globalTasteSource} = $globalTasteSource;
+    $params->{globalTasteRange}  = $globalTasteRange;
+    $params->{globalTasteLevel}  = $globalTasteLevel;
+    $params->{selectedPlayer}    = defined $params->{player} && length($params->{player})
+        ? $params->{player}
+        : (($client && $client->can('id')) ? $client->id : '');
+    return Slim::Web::HTTP::filltemplatefile('plugins/OmniFlow/live.html', $params);
+}
+
 sub _handleWebLiveFeed {
     my ($client, $params, $callback, $httpClient, $response) = @_;
     my $pid = defined $params->{player} && length($params->{player})
@@ -5735,6 +7146,60 @@ sub _handleWebLiveFeed {
     my $payload = eval { getLiveDstmFeed($pid) }
         || { status => 'error', error => 'internal_error' };
     return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+}
+
+sub _handleWebProfileSwitch {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    if (_isNonPostHttpRequest($httpClient, $response)) {
+        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
+    }
+    my $pid = defined $params->{player} && length($params->{player})
+        ? $params->{player}
+        : (($client && $client->can('id')) ? $client->id : '');
+    my $payload = eval {
+        setPlayerProfile({
+            player    => $pid,
+            profileId => defined $params->{profileId} ? $params->{profileId} : '',
+        });
+    };
+    my $httpCode;
+    if (!$payload) {
+        $log->error('Error switching player profile: ' . ($@ || 'unknown'));
+        $payload = { status => 'error', error => 'internal_error' };
+        $httpCode = 500;
+    }
+    elsif ($payload->{status} && $payload->{status} eq 'error') {
+        $httpCode = 400;
+    }
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
+}
+
+sub _handleWebLiveMixFromHere {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    if (_isNonPostHttpRequest($httpClient, $response)) {
+        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
+    }
+    my $pid = defined $params->{player} && length($params->{player})
+        ? $params->{player}
+        : (($client && $client->can('id')) ? $client->id : '');
+    my $payload = eval {
+        startMixFromHere({
+            player     => $pid,
+            track_id   => $params->{track_id},
+            url        => $params->{url},
+            profile_id => $params->{profileId},
+        });
+    };
+    my $httpCode;
+    if (!$payload) {
+        $log->error('Error starting mix from here: ' . ($@ || 'unknown'));
+        $payload = { status => 'error', error => 'internal_error' };
+        $httpCode = 500;
+    }
+    elsif ($payload->{status} && $payload->{status} eq 'error') {
+        $httpCode = 400;
+    }
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
 }
 
 sub _handleWebLiveReplace {
