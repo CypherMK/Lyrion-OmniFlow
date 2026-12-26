@@ -2038,6 +2038,14 @@ PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST
 	ES	La pista ya no está en la lista.
 	IT	Il brano non è più nella playlist.
 
+PLUGIN_OMNIFLOW_LIVE_SHUFFLE_ENABLED
+	EN	Turn off shuffle on this player before replacing tracks in the playlist.
+	NL	Zet shuffle uit op deze speler voordat je nummers in de afspeellijst vervangt.
+	DE	Deaktiviere Shuffle auf diesem Player, bevor Titel in der Wiedergabeliste ersetzt werden.
+	FR	Désactivez la lecture aléatoire sur ce lecteur avant de remplacer des pistes.
+	ES	Desactiva el modo aleatorio en este reproductor antes de reemplazar pistas.
+	IT	Disattiva la riproduzione casuale su questo lettore prima di sostituire brani.
+
 PLUGIN_OMNIFLOW_REASON_LIBRARY_VIEW
 	EN	Outside Library View
 	NL	Buiten bibliotheekweergave

@@ -2086,6 +2086,12 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tOtherArt, $tOtherArt->url, $exactProf), 0, '_isExcludedTrack does NOT block same title by different artist');
     is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tSameAlb, $tSameAlb->url, $exactProf), 0, '_isExcludedTrack does NOT block unrelated track whose album is Something');
 
+    my $tHyphenTitle = MockTrack->new(id => 9696, url => 'file:///music/V9/bowie_heroes_live.flac', title => 'Heroes - Live', artist => 'David Bowie', album => 'Stage', genre => 'Rock', secs => 240);
+    my $tHyphenHalfA = MockTrack->new(id => 9697, url => 'file:///music/V9/bowie_heroes.flac', title => 'Heroes', artist => 'David Bowie', album => 'Heroes', genre => 'Rock', secs => 240);
+    my $hyphenProf   = { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, excludedArtists => '', excludedTitleKeywords => '', excludedTracks => 'Heroes - Live' };
+    is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tHyphenTitle, $tHyphenTitle->url, $hyphenProf), 1, '_isExcludedTrack matches hyphenated title-only line when Artist - Title pair does not match');
+    is(Plugins::OmniFlow::Plugin::_isExcludedTrack($tHyphenHalfA, $tHyphenHalfA->url, $hyphenProf), 0, '_isExcludedTrack does NOT match base title Heroes against Heroes - Live');
+
     my $exUndoTrack = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'default', field => 'track', action => 'remove', value => 'Aerosmith - Something' });
     is($exUndoTrack->{removed}, 1, 'excludeFromProfile action=remove removes exact track');
     ok(($main::PREFS{excludedTracks} || '') eq 'The Beatles - Hello, Goodbye', 'excludeFromProfile action=remove keeps remaining excludedTracks intact');
@@ -2191,6 +2197,26 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         candidateUrl => $repNow->{rounds}[0]{topCandidates}[0]{url},
     });
     is($repMissing->{error}, 'not_in_playlist', 'replaceLiveDstmTrack returns not_in_playlist when track already left queue');
+
+    # Shuffle mode guard prevents playlist move/delete corruption (MUT-A)
+    local @main::PLAYLIST_ITEMS = ($v9Seed, $main::TRACKS_BY_URL{$repNow->{rounds}[0]{selected}[0]{url}});
+    local $main::MOCK_SHUFFLE_MODE = 1;
+    @main::EXECUTED_COMMANDS = ();
+    my $repShuffle = Plugins::OmniFlow::Plugin::replaceLiveDstmTrack({
+        player       => $v9Client->id,
+        seq          => $topRound->{seq},
+        replaceIndex => 0,
+        candidateUrl => $repNow->{rounds}[0]{topCandidates}[0]{url},
+    });
+    is($repShuffle->{status}, 'error', 'replaceLiveDstmTrack returns error when shuffle mode is active');
+    is($repShuffle->{error}, 'shuffle_enabled', 'replaceLiveDstmTrack reports shuffle_enabled');
+    is(scalar(@main::EXECUTED_COMMANDS), 0, 'replaceLiveDstmTrack executes zero playlist commands when shuffle is enabled');
+    is(scalar(@main::PLAYLIST_ITEMS), 2, 'replaceLiveDstmTrack leaves playlist untouched when shuffle is enabled');
+
+    my $liveRepShuffleErr = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebLiveReplace($v9Client, { seq => $topRound->{seq}, replaceIndex => 0, candidateUrl => $repNow->{rounds}[0]{topCandidates}[0]{url} }, undef, MockHttpConn->new('POST'), $liveRepShuffleErr);
+    is($liveRepShuffleErr->code, 400, '_handleWebLiveReplace returns HTTP 400 when shuffle mode is enabled');
+    local $main::MOCK_SHUFFLE_MODE = 0;
 
     my $liveRepGetRes = MockWebResponse->new;
     Plugins::OmniFlow::Plugin::_handleWebLiveReplace($v9Client, { seq => $topRound->{seq} }, undef, MockHttpConn->new('GET'), $liveRepGetRes);

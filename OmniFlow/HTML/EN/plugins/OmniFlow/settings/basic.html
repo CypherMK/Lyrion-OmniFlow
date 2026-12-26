@@ -510,6 +510,7 @@
     data-live-btn-use="[% "PLUGIN_OMNIFLOW_LIVE_BTN_USE" | string | html %]"
     data-live-replaced-ok="[% "PLUGIN_OMNIFLOW_LIVE_REPLACED_OK" | string | html %]"
     data-live-not-in-playlist="[% "PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST" | string | html %]"
+    data-live-shuffle-enabled="[% "PLUGIN_OMNIFLOW_LIVE_SHUFFLE_ENABLED" | string | html %]"
     data-reason-library-view="[% "PLUGIN_OMNIFLOW_REASON_LIBRARY_VIEW" | string | html %]"
     data-reason-genre="[% "PLUGIN_OMNIFLOW_REASON_GENRE" | string | html %]"
     data-reason-excluded="[% "PLUGIN_OMNIFLOW_REASON_EXCLUDED" | string | html %]"
@@ -965,6 +966,7 @@
       liveBtnUse: (i18nEl && i18nEl.getAttribute('data-live-btn-use')) || 'Use in playlist',
       liveReplacedOk: (i18nEl && i18nEl.getAttribute('data-live-replaced-ok')) || 'Replaced track in active playlist.',
       liveNotInPlaylist: (i18nEl && i18nEl.getAttribute('data-live-not-in-playlist')) || 'Track is no longer in the player playlist.',
+      liveShuffleEnabled: (i18nEl && i18nEl.getAttribute('data-live-shuffle-enabled')) || 'Turn off shuffle on this player before replacing tracks in the playlist.',
       reasonLibraryView: (i18nEl && i18nEl.getAttribute('data-reason-library-view')) || 'Outside Library View',
       reasonGenre: (i18nEl && i18nEl.getAttribute('data-reason-genre')) || 'Different genre',
       reasonExcluded: (i18nEl && i18nEl.getAttribute('data-reason-excluded')) || 'Excluded by rule',
@@ -2266,17 +2268,21 @@
         .then(function (data) {
           if (data && data.status === 'ok') {
             renderLiveFeed(data, true);
+            showLiveActionStatus('');
             if (liveStatusEl) liveStatusEl.textContent = i18n.liveReplacedOk;
             return;
           }
+          var errMsg = i18n.testError;
+          if (data && data.error === 'shuffle_enabled') {
+            errMsg = i18n.liveShuffleEnabled;
+            showLiveActionStatus(errMsg);
+          } else if (data && data.error === 'not_in_playlist') {
+            errMsg = i18n.liveNotInPlaylist;
+          } else if (data && data.error === 'no_player') {
+            errMsg = i18n.testNoPlayer;
+          }
           if (liveStatusEl) {
-            if (data && data.error === 'not_in_playlist') {
-              liveStatusEl.textContent = i18n.liveNotInPlaylist;
-            } else if (data && data.error === 'no_player') {
-              liveStatusEl.textContent = i18n.testNoPlayer;
-            } else {
-              liveStatusEl.textContent = i18n.testError;
-            }
+            liveStatusEl.textContent = errMsg;
           }
         })
         .catch(function () {

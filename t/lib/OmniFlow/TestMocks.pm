@@ -20,6 +20,7 @@ our @CLIENTS;
 our %TRACKS_BY_URL;
 our %TRACKS_BY_ID;
 our @PLAYLIST_ITEMS;
+our $MOCK_SHUFFLE_MODE = 0;
 our $CURRENT_TRACK;
 our $CURRENT_SONG;
 our @MIXABLE_PROPS;
@@ -48,6 +49,7 @@ sub reset_state {
     %TRACKS_BY_URL = ();
     %TRACKS_BY_ID = ();
     @PLAYLIST_ITEMS = ();
+    $MOCK_SHUFFLE_MODE = 0;
     $CURRENT_TRACK = undef;
     $CURRENT_SONG = undef;
     @MIXABLE_PROPS = ();
@@ -79,6 +81,7 @@ sub reset_state {
     *main::TRACKS_BY_URL = \%TRACKS_BY_URL;
     *main::TRACKS_BY_ID = \%TRACKS_BY_ID;
     *main::PLAYLIST_ITEMS = \@PLAYLIST_ITEMS;
+    *main::MOCK_SHUFFLE_MODE = \$MOCK_SHUFFLE_MODE;
     *main::CURRENT_TRACK = \$CURRENT_TRACK;
     *main::CURRENT_SONG = \$CURRENT_SONG;
     *main::MIXABLE_PROPS = \@MIXABLE_PROPS;
@@ -442,6 +445,7 @@ BEGIN {
     sub track    { return $main::CURRENT_TRACK; }
     sub song     { return $main::CURRENT_SONG; }
     sub playList { return \@main::PLAYLIST_ITEMS; }
+    sub shuffle  { return $main::MOCK_SHUFFLE_MODE || 0; }
 
     package Slim::Player::Client;
     sub clients { return @main::CLIENTS; }

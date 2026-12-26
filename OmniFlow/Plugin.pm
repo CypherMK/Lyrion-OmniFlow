@@ -3702,12 +3702,10 @@ sub _isExcludedTrack {
                     return 1;
                 }
             }
-            else {
-                my $entryTitle = _normalizeExactText($rawEntry);
-                if ($candTitle eq $entryTitle) {
-                    $log->debug("Skip (excluded exact track title '$rawEntry'): " . $track->title);
-                    return 1;
-                }
+            my $entryTitle = _normalizeExactText($rawEntry);
+            if ($candTitle eq $entryTitle) {
+                $log->debug("Skip (excluded exact track title '$rawEntry'): " . $track->title);
+                return 1;
             }
         }
     }
@@ -5266,6 +5264,11 @@ sub replaceLiveDstmTrack {
     my $oldEntry = $selList->[$selIdx];
     my $oldUrl = ($oldEntry && ref $oldEntry eq 'HASH') ? ($oldEntry->{url} || '') : '';
     return { status => 'error', error => 'not_in_playlist' } unless length $oldUrl;
+
+    my $shuffleMode = eval { Slim::Player::Playlist::shuffle($targetClient) } || 0;
+    if ($shuffleMode) {
+        return { status => 'error', error => 'shuffle_enabled' };
+    }
 
     my $pl = eval { Slim::Player::Playlist::playList($targetClient) } || [];
     my $foundIdx = -1;
