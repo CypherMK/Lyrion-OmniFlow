@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.3.0';
+our $VERSION = '1.3.1';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -46,6 +46,9 @@ my %clientHistory;
 my %clientAddedCount;
 # Per-client ring buffer of recent live DSTM selection rounds (max 10 rounds per player)
 my %clientLiveFeed;
+my %clientLiveFeedLastAccess;
+my $MAX_LIVE_FEED_CLIENTS = 32;
+my $MAX_EXCLUDED_TRACKS = 500;
 # Dynamic per-profile DSTM handler tokens currently registered with LMS
 my @registeredProfileTokens;
 # Deduplicate concurrent background taste-cache refreshes
@@ -158,7 +161,7 @@ sub initPlugin {
             $registerPage->(qr{^plugins/OmniFlow/backup/import\.json$}, \&_handleWebBackupImport);
             if (Slim::Web::Pages->can('addPageLinks')) {
                 Slim::Web::Pages->addPageLinks('plugins', { 'PLUGIN_OMNIFLOW_LIVE_MENU' => 'plugins/OmniFlow/live.html' });
-                Slim::Web::Pages->addPageLinks('icons',   { 'PLUGIN_OMNIFLOW_LIVE_MENU' => 'plugins/DontStopTheMusic/html/images/icon.png' });
+                Slim::Web::Pages->addPageLinks('icons',   { 'PLUGIN_OMNIFLOW_LIVE_MENU' => 'plugins/OmniFlow/html/images/icon.svg' });
             }
             if (Slim::Web::HTTP::CSRF->can('protectURI')) {
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/start.json");
@@ -220,6 +223,7 @@ sub shutdownPlugin {
     %tasteFetchInFlight       = ();
     %popularityFetchInFlight  = ();
     %clientLiveFeed           = ();
+    %clientLiveFeedLastAccess = ();
     for my $st (values %activeStates) {
         _clearStateTimers($st);
     }
@@ -1238,11 +1242,20 @@ sub _appendTrackActionItems {
     }
 }
 
+sub _emitNoPlayerResponse {
+    my ($request) = @_;
+    my $msg = eval { Slim::Utils::Strings::cstring(undef, 'PLUGIN_OMNIFLOW_TEST_NO_PLAYER') } || 'No active player connected.';
+    $request->addResult('status', 'error');
+    $request->addResult('error', 'no_player');
+    $request->addResult('message', $msg);
+    _emitPagedItemLoop($request, [{ text => $msg, type => 'textarea' }]);
+}
+
 sub _cliMenu {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $state = _getClientProfileState($client);
@@ -1309,7 +1322,7 @@ sub _cliTrackMenu {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
@@ -1370,7 +1383,7 @@ sub _cliProfiles {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $profiles = _getProfiles();
@@ -1414,7 +1427,7 @@ sub _cliSetProfile {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $pid = $request->getParam('_profileId');
@@ -1436,7 +1449,7 @@ sub _cliMixFromHere {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $res = startMixFromHere({
@@ -1511,7 +1524,7 @@ sub _cliLive {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $feed = getLiveDstmFeed($client->id);
@@ -1556,7 +1569,7 @@ sub _cliLiveRound {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
@@ -1605,7 +1618,7 @@ sub _cliTrackActions {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
@@ -1644,7 +1657,7 @@ sub _cliTop5 {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
@@ -1728,7 +1741,7 @@ sub _cliReplace {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
@@ -1812,7 +1825,7 @@ sub _cliExclude {
     my $request = shift;
     my $client = $request->client();
     if (!$client) {
-        $request->setStatusNeedsClient();
+        _emitNoPlayerResponse($request);
         return;
     }
     my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
@@ -3926,7 +3939,8 @@ sub _fetchTasteEndpoint {
             my ($httpErr, $error) = @_;
             _runGuarded(undef, "$label cache error", sub {
                 delete $tasteFetchInFlight{$ck};
-                $log->warn("$label cache refresh failed: " . _redactSecrets($error));
+                _cacheSet($ck, {}, $errTtl);
+                $log->warn("$label cache refresh failed (backing off for ${errTtl}s): " . _redactSecrets($error));
             });
         },
         { timeout => 8 }
@@ -4900,7 +4914,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.3.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.3.1 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -5868,6 +5882,7 @@ sub _finalizeSelectionImpl {
         }
         my $primarySeed = $state->{seeds} && $state->{seeds}[0];
         $clientLiveFeed{$cid} ||= [];
+        $clientLiveFeedLastAccess{$cid} = time();
         $profileTestSeq++;
         my %skCopy = map { $_ => ($st->{$_} || 0) } keys %$st;
         push @{$clientLiveFeed{$cid}}, {
@@ -5885,6 +5900,14 @@ sub _finalizeSelectionImpl {
         };
         if (@{$clientLiveFeed{$cid}} > 10) {
             splice @{$clientLiveFeed{$cid}}, 0, @{$clientLiveFeed{$cid}} - 10;
+        }
+        if (scalar(keys %clientLiveFeed) > $MAX_LIVE_FEED_CLIENTS) {
+            my @byAge = sort { ($clientLiveFeedLastAccess{$a} || 0) <=> ($clientLiveFeedLastAccess{$b} || 0) } keys %clientLiveFeed;
+            while (scalar(@byAge) > $MAX_LIVE_FEED_CLIENTS) {
+                my $oldCid = shift @byAge;
+                delete $clientLiveFeed{$oldCid};
+                delete $clientLiveFeedLastAccess{$oldCid};
+            }
         }
     }
 
@@ -6593,7 +6616,17 @@ sub getLiveDstmFeed {
     my @profileOptions = map { { id => $_->{id}, name => ($_->{name} || $_->{id}) } } @$profiles;
     my $pState = _getClientProfileState($targetClient);
 
-    my $rounds = ($cid && $clientLiveFeed{$cid}) ? [ reverse @{$clientLiveFeed{$cid}} ] : [];
+    my $shuffleEnabled = 0;
+    if ($targetClient) {
+        my $sv = eval { Slim::Player::Playlist::shuffle($targetClient) };
+        $shuffleEnabled = (!$@ && $sv) ? 1 : 0;
+    }
+
+    my $rounds = [];
+    if ($cid && $clientLiveFeed{$cid}) {
+        $clientLiveFeedLastAccess{$cid} = time();
+        $rounds = [ reverse @{$clientLiveFeed{$cid}} ];
+    }
     return {
         status            => 'ok',
         playerId          => $cid,
@@ -6604,6 +6637,7 @@ sub getLiveDstmFeed {
         activeProfileName => $pState->{activeProfileName},
         dstmEnabled       => $pState->{enabled},
         dstmProvider      => $pState->{provider},
+        shuffleEnabled    => $shuffleEnabled,
         rounds            => $rounds,
     };
 }
@@ -6661,7 +6695,12 @@ sub replaceLiveDstmTrack {
     my $oldUrl = ($oldEntry && ref $oldEntry eq 'HASH') ? ($oldEntry->{url} || '') : '';
     return { status => 'error', error => 'not_in_playlist' } unless length $oldUrl;
 
-    my $shuffleMode = eval { Slim::Player::Playlist::shuffle($targetClient) } || 0;
+    my $shuffleMode = 0;
+    my $shuffleOk = eval { $shuffleMode = Slim::Player::Playlist::shuffle($targetClient) || 0; 1 };
+    if (!$shuffleOk) {
+        $log->warn("Could not read shuffle mode for player $cid (failing closed): $@");
+        return { status => 'error', error => 'shuffle_check_failed' };
+    }
     if ($shuffleMode) {
         return { status => 'error', error => 'shuffle_enabled' };
     }
@@ -6791,7 +6830,7 @@ sub _trackLineEntryKey {
     $line = defined $line ? "$line" : '';
     $line =~ s/^\s+|\s+$//g;
     return '' unless length $line;
-    if ($line =~ /^(.+?)\s+-\s+(.+)$/) {
+    if ($line =~ /^(.+?)\s+[-\x{2013}\x{2014}]\s+(.+)$/) {
         return _normalizeArtistKey($1) . '::' . _normalizeExactText($2);
     }
     return '::' . _normalizeExactText($line);
@@ -6809,6 +6848,10 @@ sub _appendLineExclusionToken {
     my $targetKey = _trackLineEntryKey($value);
     for my $line (@lines) {
         return ($existing, 0) if _trackLineEntryKey($line) eq $targetKey;
+    }
+    if (scalar(@lines) >= $MAX_EXCLUDED_TRACKS) {
+        $log->warn(sprintf('excludedTracks cap (%d) reached; refusing new entry: %s', $MAX_EXCLUDED_TRACKS, $value));
+        return ($existing, 0, 'limit_reached');
     }
     push @lines, $value;
     return (join("\n", @lines), 1);
@@ -6889,29 +6932,31 @@ sub excludeFromProfile {
     return { status => 'error', error => 'profile_not_found' } if $foundIdx < 0;
 
     my $target = { %{$profiles->[$foundIdx]} };
-    my ($updatedStr, $changed) = (0, 0);
+    my ($updatedStr, $changed, $exclErr) = ($target->{$prefKey}, 0, undef);
     if ($action eq 'remove') {
         ($updatedStr, $changed) = ($prefKey eq 'excludedTracks')
             ? _removeLineExclusionToken($target->{$prefKey}, $val)
             : _removeExclusionToken($target->{$prefKey}, $val);
     }
     else {
-        ($updatedStr, $changed) = ($prefKey eq 'excludedTracks')
+        ($updatedStr, $changed, $exclErr) = ($prefKey eq 'excludedTracks')
             ? _appendLineExclusionToken($target->{$prefKey}, $val)
             : _appendExclusionToken($target->{$prefKey}, $val);
     }
-    $target->{$prefKey} = $updatedStr;
-    my $sanitized = _sanitizeProfile($target, $target->{id});
+    return { status => 'error', error => $exclErr } if $exclErr;
 
-    my @updated;
-    for my $i (0 .. $#$profiles) {
-        push @updated, ($i == $foundIdx ? $sanitized : _sanitizeProfile($profiles->[$i], $profiles->[$i]{id}));
-    }
-    $prefs->set('profilesJson', to_json(\@updated));
+    my $sanitized = _sanitizeProfile({ %$target, $prefKey => $updatedStr }, $target->{id});
+    if ($changed) {
+        my @updated;
+        for my $i (0 .. $#$profiles) {
+            push @updated, ($i == $foundIdx ? $sanitized : _sanitizeProfile($profiles->[$i], $profiles->[$i]{id}));
+        }
+        $prefs->set('profilesJson', to_json(\@updated));
 
-    my $defId = _sanitizeProfileId($prefs->get('defaultProfileId') || ($updated[0]{id} || 'default'));
-    if ($sanitized->{id} eq $defId) {
-        $prefs->set($prefKey, $sanitized->{$prefKey});
+        my $defId = _sanitizeProfileId($prefs->get('defaultProfileId') || ($updated[0]{id} || 'default'));
+        if ($sanitized->{id} eq $defId) {
+            $prefs->set($prefKey, $sanitized->{$prefKey});
+        }
     }
 
     my $added   = ($action eq 'add' && $changed) ? 1 : 0;

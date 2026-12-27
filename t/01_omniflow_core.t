@@ -2554,8 +2554,31 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     local %main::TRACKINFO_PROVIDERS = ();
     Plugins::OmniFlow::Plugin->initPlugin();
     is($main::PAGE_LINKS{plugins}{'PLUGIN_OMNIFLOW_LIVE_MENU'}, 'plugins/OmniFlow/live.html', 'initPlugin adds OmniFlow Live link under Extras (plugins)');
-    is($main::PAGE_LINKS{icons}{'PLUGIN_OMNIFLOW_LIVE_MENU'}, 'plugins/DontStopTheMusic/html/images/icon.png', 'initPlugin registers Extras icon');
+    is($main::PAGE_LINKS{icons}{'PLUGIN_OMNIFLOW_LIVE_MENU'}, 'plugins/OmniFlow/html/images/icon.svg', 'initPlugin registers self-contained Extras icon');
     ok(scalar(grep { $_ =~ m{live\\.html} } keys %main::REGISTERED_PAGES) > 0, 'initPlugin registers live.html web route');
+    my $noClientReq = $makeReq->(undef);
+    Plugins::OmniFlow::Plugin::_cliMenu($noClientReq);
+    is($noClientReq->{status}, 'done', '_cliMenu handles missing client cleanly without hard error');
+    is($noClientReq->{results}{error}, 'no_player', '_cliMenu reports no_player when called without a client');
+    is($noClientReq->{results}{count}, 1, '_cliMenu emits readable textarea notice when no player connected');
+    is(Plugins::OmniFlow::Plugin::_trackLineEntryKey("The Beatles \x{2013} Help!"), Plugins::OmniFlow::Plugin::_trackLineEntryKey('Beatles - Help!'), '_trackLineEntryKey normalizes en-dash and leading The');
+    is(Plugins::OmniFlow::Plugin::_trackLineEntryKey("The Beatles \x{2014} Help!"), Plugins::OmniFlow::Plugin::_trackLineEntryKey('Beatles - Help!'), '_trackLineEntryKey normalizes em-dash and leading The');
+    {
+        my $nonDefExcl = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'focus', field => 'track', value => 'Queen - Bohemian Rhapsody', action => 'add' });
+        is($nonDefExcl->{status}, 'ok', 'excludeFromProfile adds excludedTracks to non-default profile');
+        is($nonDefExcl->{added}, 1, 'excludeFromProfile marks non-default excludedTracks as added');
+        my $dupExcl = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'focus', field => 'track', value => 'Queen - Bohemian Rhapsody', action => 'add' });
+        is($dupExcl->{added}, 0, 'excludeFromProfile skips duplicate excludedTracks entry');
+        my $seedTracks = join("\n", map { "Artist $_ - Track $_" } 1 .. 500);
+        my ($cappedOut, $cappedChg, $cappedErr) = Plugins::OmniFlow::Plugin::_appendLineExclusionToken($seedTracks, 'Overflow Artist - Overflow Track');
+        is($cappedChg, 0, '_appendLineExclusionToken refuses entry past 500 cap');
+        is($cappedErr, 'limit_reached', '_appendLineExclusionToken returns limit_reached at cap');
+        my $shFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($qcLiveClient->id);
+        is($shFeed->{shuffleEnabled}, 0, 'getLiveDstmFeed exposes shuffleEnabled=0 when shuffle off');
+        local $main::MOCK_SHUFFLE_MODE = 1;
+        my $shFeedOn = Plugins::OmniFlow::Plugin::getLiveDstmFeed($qcLiveClient->id);
+        is($shFeedOn->{shuffleEnabled}, 1, 'getLiveDstmFeed exposes shuffleEnabled=1 when shuffle on');
+    }
     ok(scalar(grep { $_ =~ m{profile/switch\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on profile/switch.json');
     ok(scalar(grep { $_ =~ m{live/mixfromhere\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/mixfromhere.json');
     ok(scalar(grep { $_ eq 'omniflow' } @main::PROTECTED_COMMANDS) == 1, 'initPlugin registers CSRF protectCommand for omniflow CLI commands');

@@ -47,6 +47,13 @@ def check_strings(mod: str) -> None:
         print(f"ERROR: Unused strings.txt keys: {unused}", file=sys.stderr)
         sys.exit(1)
 
+    with open(f"{mod}/strings.txt", "r", encoding="utf-8") as f:
+        s_txt = f.read()
+    for ch_name, ch_val in [("curly quote", "\u2018"), ("curly quote", "\u2019"), ("en-dash", "\u2013"), ("em-dash", "\u2014")]:
+        if ch_val in s_txt:
+            print(f"ERROR: Disallowed {ch_name} found in {mod}/strings.txt", file=sys.stderr)
+            sys.exit(1)
+
     print(f"Verified {len(keys)} strings.txt keys across 6 languages (0 missing, 0 unused).")
 
 
@@ -96,6 +103,32 @@ def check_integrity(mod: str) -> None:
         repo_ver = repo_plugin.attrib.get("version")
     else:
         repo_ver = "pending-first-release"
+
+    for rel in [f"{mod}/Plugin.pm", f"{mod}/Settings.pm", f"{mod}/GeneralSettings.pm", f"{mod}/strings.txt"]:
+        p = pathlib.Path(rel)
+        if p.is_file():
+            raw = p.read_bytes()
+            if b"\x08" in raw:
+                print(f"ERROR: raw 0x08 backspace byte found in {rel}", file=sys.stderr)
+                sys.exit(1)
+
+    plugin_pm_path = pathlib.Path(f"{mod}/Plugin.pm")
+    if plugin_pm_path.is_file():
+        pm_raw = plugin_pm_path.read_bytes()
+        if any(b > 127 for b in pm_raw):
+            print(f"ERROR: non-ASCII byte found in {mod}/Plugin.pm (no use utf8;)", file=sys.stderr)
+            sys.exit(1)
+        pm_txt = pm_raw.decode("ascii")
+        for m_icon in re.finditer(r"plugins/" + re.escape(mod) + r"/(html/images/[A-Za-z0-9._-]+)", pm_txt):
+            icon_rel = pathlib.Path(f"{mod}/HTML/EN/plugins/{mod}/{m_icon.group(1)}")
+            if not icon_rel.is_file():
+                print(f"ERROR: Missing icon asset referenced in Plugin.pm: {icon_rel}", file=sys.stderr)
+                sys.exit(1)
+
+    live_html_path = pathlib.Path(f"{mod}/HTML/EN/plugins/{mod}/live.html")
+    if live_html_path.is_file() and any(b > 127 for b in live_html_path.read_bytes()):
+        print(f"ERROR: non-ASCII byte found in {live_html_path}", file=sys.stderr)
+        sys.exit(1)
 
     print(f"Plugin.pm={plugin_ver}, install.xml={install_ver}, repo.xml={repo_ver}")
     if plugin_ver is not None and plugin_ver != install_ver:

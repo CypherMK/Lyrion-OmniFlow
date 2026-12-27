@@ -468,7 +468,7 @@
         return String(r.seq || 0) + '[' + selS + '][' + topS + '][' + ((r.rejectedSamples || []).length) + ']';
       }).join(';')
       : '';
-    return ((data && data.playerId) || '') + '|' + pSig + '|' + profSig + '|' + rSig;
+    return ((data && data.playerId) || '') + '|' + (data && data.shuffleEnabled ? '1' : '0') + '|' + pSig + '|' + profSig + '|' + rSig;
   }
 
   function renderFeed(data, force) {
@@ -509,6 +509,14 @@
       emptyDiv.textContent = i18n.liveEmpty;
       listEl.appendChild(emptyDiv);
       return;
+    }
+
+    var shuffleOn = !!(data && data.shuffleEnabled);
+    if (shuffleOn) {
+      var shWarn = document.createElement('div');
+      shWarn.style.cssText = 'background:#fffbeb;border:1px solid #f59e0b;color:#92400e;border-radius:6px;padding:8px 10px;font-size:12px;margin-bottom:8px;';
+      shWarn.textContent = i18n.liveShuffleEnabled;
+      listEl.appendChild(shWarn);
     }
 
     var activePlayerVal = (playerSel && playerSel.value) || (data && data.playerId) || '';
@@ -627,6 +635,10 @@
           bUse.type = 'button';
           bUse.className = 'of-mini-btn';
           bUse.textContent = i18n.liveBtnUse;
+          if (shuffleOn) {
+            bUse.disabled = true;
+            bUse.title = i18n.liveShuffleEnabled;
+          }
           bUse.onclick = function () {
             var tIdx = targetSel ? (parseInt(targetSel.value, 10) || 0) : 0;
             doReplace(r.seq, tIdx, cand.url, activePlayerVal);

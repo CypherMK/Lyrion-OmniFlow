@@ -2374,6 +2374,15 @@
         return;
       }
 
+      var shuffleOn = !!(data && data.shuffleEnabled);
+      if (shuffleOn) {
+        var shWarn = document.createElement('div');
+        shWarn.className = 'of-warn-banner';
+        shWarn.style.cssText = 'background:#fffbeb;border:1px solid #f59e0b;color:#92400e;border-radius:6px;padding:7px 10px;font-size:12px;margin-bottom:8px;';
+        shWarn.textContent = i18n.liveShuffleEnabled;
+        listEl.appendChild(shWarn);
+      }
+
       var activePlayerVal = (playerSel && playerSel.value) || (data && data.playerId) || '';
       rounds.forEach(function (r, rIdx) {
         var seqKey = String(r.seq || '');
@@ -2506,6 +2515,10 @@
             bUse.type = 'button';
             bUse.className = 'of-mini-btn';
             bUse.textContent = i18n.liveBtnUse;
+            if (shuffleOn) {
+              bUse.disabled = true;
+              bUse.title = i18n.liveShuffleEnabled;
+            }
             bUse.onclick = function () {
               var tIdx = targetSel ? parseInt(targetSel.value, 10) || 0 : 0;
               replaceLiveCandidate(r.seq, tIdx, cand.url, activePlayerVal);

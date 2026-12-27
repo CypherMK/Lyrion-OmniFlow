@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="OmniFlow">
+  <defs>
+    <linearGradient id="ofGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#ofGrad)"/>
+  <path d="M14 38 C22 22, 30 46, 38 28 S48 20, 50 30" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.95"/>
+  <polygon points="27,20 43,32 27,44" fill="#ffffff" opacity="0.92"/>
+</svg>
