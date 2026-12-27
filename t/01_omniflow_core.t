@@ -2559,6 +2559,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     my $noClientReq = $makeReq->(undef);
     Plugins::OmniFlow::Plugin::_cliMenu($noClientReq);
     is($noClientReq->{status}, 'done', '_cliMenu handles missing client cleanly without hard error');
+    is($noClientReq->{results}{status}, 'error', '_cliMenu emits status=error when no player connected');
     is($noClientReq->{results}{error}, 'no_player', '_cliMenu reports no_player when called without a client');
     is($noClientReq->{results}{count}, 1, '_cliMenu emits readable textarea notice when no player connected');
     is(Plugins::OmniFlow::Plugin::_trackLineEntryKey("The Beatles \x{2013} Help!"), Plugins::OmniFlow::Plugin::_trackLineEntryKey('Beatles - Help!'), '_trackLineEntryKey normalizes en-dash and leading The');
@@ -2567,17 +2568,122 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my $nonDefExcl = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'focus', field => 'track', value => 'Queen - Bohemian Rhapsody', action => 'add' });
         is($nonDefExcl->{status}, 'ok', 'excludeFromProfile adds excludedTracks to non-default profile');
         is($nonDefExcl->{added}, 1, 'excludeFromProfile marks non-default excludedTracks as added');
-        my $dupExcl = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'focus', field => 'track', value => 'Queen - Bohemian Rhapsody', action => 'add' });
-        is($dupExcl->{added}, 0, 'excludeFromProfile skips duplicate excludedTracks entry');
+        my $prefWrites = 0;
+        {
+            no warnings 'redefine';
+            my $origSet = \&MockPrefsObj::set;
+            local *MockPrefsObj::set = sub { $prefWrites++; goto &$origSet; };
+            my $dupExcl = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'focus', field => 'track', value => 'Queen - Bohemian Rhapsody', action => 'add' });
+            is($dupExcl->{added}, 0, 'excludeFromProfile skips duplicate excludedTracks entry');
+        }
+        is($prefWrites, 0, 'excludeFromProfile does not rewrite prefs when unchanged');
         my $seedTracks = join("\n", map { "Artist $_ - Track $_" } 1 .. 500);
         my ($cappedOut, $cappedChg, $cappedErr) = Plugins::OmniFlow::Plugin::_appendLineExclusionToken($seedTracks, 'Overflow Artist - Overflow Track');
         is($cappedChg, 0, '_appendLineExclusionToken refuses entry past 500 cap');
         is($cappedErr, 'limit_reached', '_appendLineExclusionToken returns limit_reached at cap');
+        my $seedTokens = join(', ', map { "Artist $_" } 1 .. 500);
+        my ($tokOut, $tokChg, $tokErr) = Plugins::OmniFlow::Plugin::_appendExclusionToken($seedTokens, 'Overflow Artist');
+        is($tokChg, 0, '_appendExclusionToken refuses entry past 500 cap');
+        is($tokErr, 'limit_reached', '_appendExclusionToken returns limit_reached at cap');
+        is($tokOut, $seedTokens, '_appendExclusionToken keeps existing value intact at cap');
+        {
+            local $main::PREFS{profilesJson} = '[{"id":"capprof","name":"Cap Profile","mixSource":"musicip","minRating":60,"unratedMode":"exclude","libraryViewMode":"all","excludedArtists":"' . $seedTokens . '","excludedTitleKeywords":"","excludedTracks":""}]';
+            my $capRes = Plugins::OmniFlow::Plugin::excludeFromProfile({ profileId => 'capprof', field => 'artist', value => 'Overflow Artist', action => 'add' });
+            is($capRes->{status}, 'error', 'excludeFromProfile returns error at token cap');
+            is($capRes->{error}, 'limit_reached', 'excludeFromProfile propagates limit_reached at token cap');
+        }
         my $shFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($qcLiveClient->id);
         is($shFeed->{shuffleEnabled}, 0, 'getLiveDstmFeed exposes shuffleEnabled=0 when shuffle off');
         local $main::MOCK_SHUFFLE_MODE = 1;
         my $shFeedOn = Plugins::OmniFlow::Plugin::getLiveDstmFeed($qcLiveClient->id);
         is($shFeedOn->{shuffleEnabled}, 1, 'getLiveDstmFeed exposes shuffleEnabled=1 when shuffle on');
+    }
+    {
+        my @popped;
+        no warnings 'redefine';
+        local *Slim::Buttons::Common::popMode = sub { push @popped, $_[0]; };
+        Plugins::OmniFlow::Plugin->setMode($qcLiveClient, 'pop');
+        is(scalar(@popped), 1, 'setMode(pop) calls Slim::Buttons::Common::popMode once');
+        is($popped[0], $qcLiveClient, 'setMode(pop) passes client to popMode');
+    }
+    {
+        no warnings 'redefine';
+        local *Slim::Player::Playlist::shuffle = sub { die 'shuffle read failure' };
+        my $failSh = Plugins::OmniFlow::Plugin::replaceLiveDstmTrack({
+            player       => $qcLiveClient->id,
+            seq          => $qcRound->{seq},
+            replaceIndex => 0,
+            candidateUrl => $qcRound->{topCandidates}[0]{url},
+        });
+        is($failSh->{status}, 'error', 'replaceLiveDstmTrack fails closed when shuffle check throws');
+        is($failSh->{error}, 'shuffle_check_failed', 'replaceLiveDstmTrack reports shuffle_check_failed on exception');
+    }
+    {
+        my $ck = 'test_taste_backoff_ck';
+        my $httpCalls = 0;
+        no warnings 'redefine';
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            $httpCalls++;
+            my ($self) = @_;
+            $self->{ecb}->($self, '500 Boom');
+        };
+        Plugins::OmniFlow::Plugin::_fetchTasteEndpoint({
+            key        => $ck,
+            now        => 1000,
+            label      => 'TestTaste',
+            ttlSec     => 3600,
+            url        => 'http://example.invalid/taste',
+            parse      => sub { return {}; },
+            formatDone => sub { return 'done'; },
+        });
+        is($httpCalls, 1, '_fetchTasteEndpoint invokes HTTP get on cold cache');
+        my $cachedErr = Plugins::OmniFlow::Plugin::_cacheGet($ck);
+        ok(ref $cachedErr eq 'HASH' && !keys %$cachedErr, '_fetchTasteEndpoint caches empty backoff hash on HTTP error');
+        Plugins::OmniFlow::Plugin::_fetchTasteEndpoint({
+            key        => $ck,
+            now        => 1100,
+            label      => 'TestTaste',
+            ttlSec     => 3600,
+            url        => 'http://example.invalid/taste',
+            parse      => sub { return {}; },
+            formatDone => sub { return 'done'; },
+        });
+        is($httpCalls, 1, '_fetchTasteEndpoint backs off without retrying HTTP after error');
+    }
+    {
+        Plugins::OmniFlow::Plugin->shutdownPlugin();
+        my $mkEvState = sub {
+            my ($c) = @_;
+            return {
+                client          => $c,
+                cb              => sub {},
+                finalized       => 0,
+                attempt         => 1,
+                wanted          => 1,
+                profile         => { id => 'default', name => 'Default Flow', mixSource => 'musicip', minRating => 60 },
+                seeds           => [],
+                selected        => [],
+                roundRunnerUps  => [],
+                rejectedSamples => [{ reason => 'ratingLow', title => 'Evict Test', artist => 'Artist' }],
+                skipStats       => {},
+            };
+        };
+        my @evClients = map { MockClient->new(sprintf('aa:bb:cc:00:00:%02x', $_)) } (1 .. 33);
+        Plugins::OmniFlow::Plugin::_finalizeSelection($mkEvState->($evClients[0]));
+        sleep 1;
+        for my $i (1 .. 31) {
+            Plugins::OmniFlow::Plugin::_finalizeSelection($mkEvState->($evClients[$i]));
+        }
+        sleep 1;
+        my $touched = Plugins::OmniFlow::Plugin::getLiveDstmFeed($evClients[0]->id);
+        is(scalar(@{$touched->{rounds}}), 1, 'getLiveDstmFeed returns oldest client before eviction');
+        Plugins::OmniFlow::Plugin::_finalizeSelection($mkEvState->($evClients[32]));
+        my $afterTouch = Plugins::OmniFlow::Plugin::getLiveDstmFeed($evClients[0]->id);
+        is(scalar(@{$afterTouch->{rounds}}), 1, 'getLiveDstmFeed lastAccess touch protects client from LRU eviction');
+        my $newestFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($evClients[32]->id);
+        is(scalar(@{$newestFeed->{rounds}}), 1, 'LRU eviction retains newly added 33rd client');
+        my $aliveCount = scalar(grep { scalar(@{Plugins::OmniFlow::Plugin::getLiveDstmFeed($_->id)->{rounds}}) > 0 } @evClients);
+        is($aliveCount, 32, 'live feed evicts down to MAX_LIVE_FEED_CLIENTS (32)');
     }
     ok(scalar(grep { $_ =~ m{profile/switch\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on profile/switch.json');
     ok(scalar(grep { $_ =~ m{live/mixfromhere\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/mixfromhere.json');
@@ -2587,7 +2693,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     for my $rule (@main::DISPATCH_RULES) {
         my $spec = $rule->{spec};
         my $info = $rule->{info};
-        if (ref($spec) ne 'ARRAY' || @$spec < 2 || ref($info) ne 'ARRAY' || @$info != 4 || ref($info->[3]) ne 'CODE') {
+        if (ref($spec) ne 'ARRAY' || @$spec < 2 || ref($info) ne 'ARRAY' || @$info != 4 || $info->[0] != 0 || ref($info->[3]) ne 'CODE') {
             $badDispatch++;
             next;
         }
@@ -2595,7 +2701,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             $badDispatch++ unless defined($spec->[$pi]) && $spec->[$pi] =~ /^_/;
         }
     }
-    is($badDispatch, 0, 'all 11 addDispatch rules match LMS 4-element validator contract');
+    is($badDispatch, 0, 'all 11 addDispatch rules match LMS 4-element contract with needsClient=0');
     is(scalar(@main::JIVE_MENUS), 2, 'initPlugin registers Jive menu entries under extras and settings');
     ok(scalar(grep { $_->{node} eq 'extras' } @main::JIVE_MENUS) == 1, 'Jive menu registers extras node for SqueezeCtrl/Touch');
     ok(scalar(grep { $_->{node} eq 'settings' } @main::JIVE_MENUS) == 1, 'Jive menu keeps settings node');

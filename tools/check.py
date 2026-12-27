@@ -104,7 +104,16 @@ def check_integrity(mod: str) -> None:
     else:
         repo_ver = "pending-first-release"
 
-    for rel in [f"{mod}/Plugin.pm", f"{mod}/Settings.pm", f"{mod}/GeneralSettings.pm", f"{mod}/strings.txt"]:
+    for rel in [
+        f"{mod}/Plugin.pm",
+        f"{mod}/Settings.pm",
+        f"{mod}/GeneralSettings.pm",
+        f"{mod}/strings.txt",
+        f"{mod}/install.xml",
+        f"{mod}/repo.xml",
+        "repo.xml",
+        f"{mod}/HTML/EN/plugins/{mod}/html/images/icon.svg",
+    ]:
         p = pathlib.Path(rel)
         if p.is_file():
             raw = p.read_bytes()
@@ -112,23 +121,28 @@ def check_integrity(mod: str) -> None:
                 print(f"ERROR: raw 0x08 backspace byte found in {rel}", file=sys.stderr)
                 sys.exit(1)
 
+    for rel in [
+        f"{mod}/Plugin.pm",
+        f"{mod}/HTML/EN/plugins/{mod}/live.html",
+        f"{mod}/HTML/EN/plugins/{mod}/settings/basic.html",
+        f"{mod}/HTML/EN/plugins/{mod}/settings/general.html",
+        f"{mod}/HTML/EN/plugins/{mod}/html/images/icon.svg",
+        f"{mod}/install.xml",
+        f"{mod}/repo.xml",
+    ]:
+        p = pathlib.Path(rel)
+        if p.is_file() and any(b > 127 for b in p.read_bytes()):
+            print(f"ERROR: non-ASCII byte found in {rel}", file=sys.stderr)
+            sys.exit(1)
+
     plugin_pm_path = pathlib.Path(f"{mod}/Plugin.pm")
     if plugin_pm_path.is_file():
-        pm_raw = plugin_pm_path.read_bytes()
-        if any(b > 127 for b in pm_raw):
-            print(f"ERROR: non-ASCII byte found in {mod}/Plugin.pm (no use utf8;)", file=sys.stderr)
-            sys.exit(1)
-        pm_txt = pm_raw.decode("ascii")
+        pm_txt = plugin_pm_path.read_text(encoding="ascii")
         for m_icon in re.finditer(r"plugins/" + re.escape(mod) + r"/(html/images/[A-Za-z0-9._-]+)", pm_txt):
             icon_rel = pathlib.Path(f"{mod}/HTML/EN/plugins/{mod}/{m_icon.group(1)}")
             if not icon_rel.is_file():
                 print(f"ERROR: Missing icon asset referenced in Plugin.pm: {icon_rel}", file=sys.stderr)
                 sys.exit(1)
-
-    live_html_path = pathlib.Path(f"{mod}/HTML/EN/plugins/{mod}/live.html")
-    if live_html_path.is_file() and any(b > 127 for b in live_html_path.read_bytes()):
-        print(f"ERROR: non-ASCII byte found in {live_html_path}", file=sys.stderr)
-        sys.exit(1)
 
     print(f"Plugin.pm={plugin_ver}, install.xml={install_ver}, repo.xml={repo_ver}")
     if plugin_ver is not None and plugin_ver != install_ver:

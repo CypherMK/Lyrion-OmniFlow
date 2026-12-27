@@ -49,6 +49,7 @@ my %clientLiveFeed;
 my %clientLiveFeedLastAccess;
 my $MAX_LIVE_FEED_CLIENTS = 32;
 my $MAX_EXCLUDED_TRACKS = 500;
+my $MAX_EXCLUDED_TOKENS = 500;
 # Dynamic per-profile DSTM handler tokens currently registered with LMS
 my @registeredProfileTokens;
 # Deduplicate concurrent background taste-cache refreshes
@@ -997,17 +998,17 @@ sub _registerQuickControlMenus {
     eval {
         require Slim::Control::Request;
         if (Slim::Control::Request->can('addDispatch')) {
-            Slim::Control::Request::addDispatch(['omniflow', 'menu', '_index', '_quantity'],                  [1, 1, 1, \&_cliMenu]);
-            Slim::Control::Request::addDispatch(['omniflow', 'trackmenu', '_token', '_index', '_quantity'],    [1, 1, 1, \&_cliTrackMenu]);
-            Slim::Control::Request::addDispatch(['omniflow', 'profiles', '_index', '_quantity'],              [1, 1, 1, \&_cliProfiles]);
-            Slim::Control::Request::addDispatch(['omniflow', 'setprofile', '_profileId'],                     [1, 0, 1, \&_cliSetProfile]);
-            Slim::Control::Request::addDispatch(['omniflow', 'mixfromhere', '_index', '_quantity'],           [1, 0, 1, \&_cliMixFromHere]);
-            Slim::Control::Request::addDispatch(['omniflow', 'live', '_index', '_quantity'],                  [1, 1, 1, \&_cliLive]);
-            Slim::Control::Request::addDispatch(['omniflow', 'liveround', '_token', '_index', '_quantity'],    [1, 1, 1, \&_cliLiveRound]);
-            Slim::Control::Request::addDispatch(['omniflow', 'trackactions', '_token', '_index', '_quantity'], [1, 1, 1, \&_cliTrackActions]);
-            Slim::Control::Request::addDispatch(['omniflow', 'top5', '_token', '_index', '_quantity'],         [1, 1, 1, \&_cliTop5]);
-            Slim::Control::Request::addDispatch(['omniflow', 'replace', '_token', '_index', '_quantity'],      [1, 0, 1, \&_cliReplace]);
-            Slim::Control::Request::addDispatch(['omniflow', 'exclude', '_token', '_index', '_quantity'],      [1, 0, 1, \&_cliExclude]);
+            Slim::Control::Request::addDispatch(['omniflow', 'menu', '_index', '_quantity'],                  [0, 1, 1, \&_cliMenu]);
+            Slim::Control::Request::addDispatch(['omniflow', 'trackmenu', '_token', '_index', '_quantity'],    [0, 1, 1, \&_cliTrackMenu]);
+            Slim::Control::Request::addDispatch(['omniflow', 'profiles', '_index', '_quantity'],              [0, 1, 1, \&_cliProfiles]);
+            Slim::Control::Request::addDispatch(['omniflow', 'setprofile', '_profileId'],                     [0, 0, 1, \&_cliSetProfile]);
+            Slim::Control::Request::addDispatch(['omniflow', 'mixfromhere', '_index', '_quantity'],           [0, 0, 1, \&_cliMixFromHere]);
+            Slim::Control::Request::addDispatch(['omniflow', 'live', '_index', '_quantity'],                  [0, 1, 1, \&_cliLive]);
+            Slim::Control::Request::addDispatch(['omniflow', 'liveround', '_token', '_index', '_quantity'],    [0, 1, 1, \&_cliLiveRound]);
+            Slim::Control::Request::addDispatch(['omniflow', 'trackactions', '_token', '_index', '_quantity'], [0, 1, 1, \&_cliTrackActions]);
+            Slim::Control::Request::addDispatch(['omniflow', 'top5', '_token', '_index', '_quantity'],         [0, 1, 1, \&_cliTop5]);
+            Slim::Control::Request::addDispatch(['omniflow', 'replace', '_token', '_index', '_quantity'],      [0, 0, 1, \&_cliReplace]);
+            Slim::Control::Request::addDispatch(['omniflow', 'exclude', '_token', '_index', '_quantity'],      [0, 0, 1, \&_cliExclude]);
         }
     };
 
@@ -2042,7 +2043,8 @@ sub _trackInfoLiveMenu {
 sub setMode {
     my ($class, $client, $method) = @_;
     if (($method || '') eq 'pop') {
-        # LMS already popped the previous mode before calling setMode('pop').
+        # Trampoline mode pushed INPUT.List; match LMS RandomPlay and pop cleanly.
+        eval { Slim::Buttons::Common::popMode($client) };
         return;
     }
     my $profiles = _getProfiles();
@@ -6799,6 +6801,10 @@ sub _appendExclusionToken {
     my $lcVal = lc($value);
     for my $part (@parts) {
         return ($existing, 0) if lc($part) eq $lcVal;
+    }
+    if (scalar(@parts) >= $MAX_EXCLUDED_TOKENS) {
+        $log->warn(sprintf('Exclusion token cap (%d) reached; refusing new entry: %s', $MAX_EXCLUDED_TOKENS, $value));
+        return ($existing, 0, 'limit_reached');
     }
     push @parts, $value;
     return (join(', ', @parts), 1);
