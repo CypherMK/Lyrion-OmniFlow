@@ -2485,3 +2485,187 @@ PLUGIN_OMNIFLOW_MENU_TRACK_ACTIONS
 	FR	Actions pour ce titre
 	ES	Acciones para esta pista
 	IT	Azioni per questo brano
+
+PLUGIN_OMNIFLOW_GENRE_COOLDOWN
+	EN	Genre cooldown (tracks)
+	NL	Genre-cooldown (nummers)
+	DE	Genre-Abklingzeit (Titel)
+	FR	Pause de genre (titres)
+	ES	Espera de género (pistas)
+	IT	Pausa genere (brani)
+
+PLUGIN_OMNIFLOW_GENRE_COOLDOWN_DESC
+	EN	Wait this many tracks before picking the same genre again (0 = off). Automatically paused when Mix Genres or Genre Journey is enabled.
+	NL	Wacht zoveel nummers voordat hetzelfde genre opnieuw gekozen wordt (0 = uit). Pauzeert automatisch bij Genres mixen of Genre-reis.
+	DE	So viele Titel warten, bevor dasselbe Genre erneut gewählt wird (0 = aus). Pausiert automatisch bei Genres mischen oder Genre-Reise.
+	FR	Attendre ce nombre de titres avant de reprendre le même genre (0 = désactivé). Mis en pause avec Mélanger les genres ou Parcours de genres.
+	ES	Esperar este número de pistas antes de repetir el mismo género (0 = desactivado). Se pausa con Mezclar géneros o Recorrido de géneros.
+	IT	Attendi questo numero di brani prima di ripetere lo stesso genere (0 = disattivato). In pausa con Mescola generi o Percorso generi.
+
+PLUGIN_OMNIFLOW_GENRE_COOLDOWN_PAUSED_HINT
+	EN	Paused automatically while Mix Genres or Genre Journey is active.
+	NL	Automatisch gepauzeerd zolang Genres mixen of Genre-reis actief is.
+	DE	Automatisch pausiert, solange Genres mischen oder Genre-Reise aktiv ist.
+	FR	Mis en pause automatiquement tant que Mélanger les genres ou Parcours de genres est actif.
+	ES	Pausado automáticamente mientras Mezclar géneros o Recorrido de géneros está activo.
+	IT	In pausa automaticamente finché Mescola generi o Percorso generi è attivo.
+
+PLUGIN_OMNIFLOW_SEC_JOURNEY
+	EN	Flow exploration & journey
+	NL	Flow-verkenning & genre-reis
+	DE	Flow-Erkundung & Genre-Reise
+	FR	Exploration de flow & parcours
+	ES	Exploración y recorrido
+	IT	Esplorazione flow e percorso
+
+PLUGIN_OMNIFLOW_JOURNEY_MODE
+	EN	Exploration mode
+	NL	Verkenningsmodus
+	DE	Erkundungsmodus
+	FR	Mode d'exploration
+	ES	Modo de exploración
+	IT	Modalità esplorazione
+
+PLUGIN_OMNIFLOW_JOURNEY_MODE_DESC
+	EN	Helps playlists move across moods and genres while still obeying all hard filters (rating, duration, year, exclusions, Library View).
+	NL	Helpt afspeellijsten door sferen en genres te bewegen terwijl alle harde filters blijven gelden (rating, duur, jaar, uitsluitingen, Library View).
+	DE	Bewegt Wiedergabelisten durch Stimmungen und Genres, während alle harten Filter aktiv bleiben.
+	FR	Fait évoluer les playlists entre ambiances et genres tout en respectant tous les filtres stricts.
+	ES	Ayuda a que las listas evolucionen entre estilos y géneros respetando todos los filtros estrictos.
+	IT	Aiuta le playlist a muoversi tra atmosfere e generi rispettando tutti i filtri rigidi.
+
+PLUGIN_OMNIFLOW_JOURNEY_MODE_OFF
+	EN	Off (standard acoustic flow)
+	NL	Uit (standaard akoestische flow)
+	DE	Aus (Standard-Akustik-Flow)
+	FR	Désactivé (flow acoustique standard)
+	ES	Desactivado (flow acústico estándar)
+	IT	Disattivato (flow acustico standard)
+
+PLUGIN_OMNIFLOW_JOURNEY_MODE_DRIFT
+	EN	Gradual drift (step deeper into mix list)
+	NL	Geleidelijke drift (verderop in mixlijst kiezen)
+	DE	Sanfter Drift (tiefer in der Mixliste wählen)
+	FR	Dérive progressive (descendre dans la liste)
+	ES	Deriva gradual (bajar más en la lista)
+	IT	Deriva graduale (scegli più avanti nella lista)
+
+PLUGIN_OMNIFLOW_JOURNEY_MODE_SEED_JUMP
+	EN	Periodic seed jump (fresh starting track)
+	NL	Periodieke seed-sprong (vers startnummer)
+	DE	Periodischer Seed-Sprung (neuer Starttitel)
+	FR	Saut de seed périodique (nouveau titre de départ)
+	ES	Salto de semilla periódico (nueva pista inicial)
+	IT	Salto seed periodico (nuovo brano iniziale)
+
+PLUGIN_OMNIFLOW_JOURNEY_MODE_GENRE
+	EN	Genre journey (rotate through genre route)
+	NL	Genre-reis (roteer door genreroute)
+	DE	Genre-Reise (durch Genre-Route wechseln)
+	FR	Parcours de genres (alterner selon l'itinéraire)
+	ES	Recorrido de géneros (rotar por la ruta)
+	IT	Percorso generi (ruota lungo il percorso)
+
+PLUGIN_OMNIFLOW_DRIFT_STRENGTH
+	EN	Drift strength (1-100)
+	NL	Drift-sterkte (1-100)
+	DE	Drift-Stärke (1-100)
+	FR	Force de dérive (1-100)
+	ES	Intensidad de deriva (1-100)
+	IT	Forza deriva (1-100)
+
+PLUGIN_OMNIFLOW_DRIFT_STRENGTH_DESC
+	EN	Higher values pick eligible tracks further down the mixer result list so the vibe shifts faster.
+	NL	Hogere waarden kiezen geschikte nummers verderop in de mixlijst zodat de sfeer sneller verschuift.
+	DE	Höhere Werte wählen passende Titel weiter unten in der Mixliste.
+	FR	Des valeurs plus élevées choisissent des titres plus loin dans la liste du mix.
+	ES	Valores más altos eligen pistas más abajo en la lista del mix.
+	IT	Valori più alti scelgono brani più in basso nella lista del mix.
+
+PLUGIN_OMNIFLOW_SEED_JUMP_INTERVAL
+	EN	Seed jump every N tracks
+	NL	Seed-sprong elke N nummers
+	DE	Seed-Sprung alle N Titel
+	FR	Saut de seed tous les N titres
+	ES	Salto de semilla cada N pistas
+	IT	Salto seed ogni N brani
+
+PLUGIN_OMNIFLOW_SEED_JUMP_INTERVAL_DESC
+	EN	After this many added tracks, start the next round from a fresh eligible track in another genre (2-50).
+	NL	Start na zoveel toegevoegde nummers de volgende ronde met een vers geschikt nummer uit een ander genre (2-50).
+	DE	Startet nach so vielen Titeln die nächste Runde mit einem passenden Titel aus einem anderen Genre (2-50).
+	FR	Après ce nombre de titres ajoutés, repartir d'un nouveau titre éligible d'un autre genre (2-50).
+	ES	Tras este número de pistas añadidas, iniciar la siguiente ronda desde otro género (2-50).
+	IT	Dopo questo numero di brani aggiunti, riparti da un brano idoneo di un altro genere (2-50).
+
+PLUGIN_OMNIFLOW_GENRE_JOURNEY
+	EN	Genre route (comma-separated, | to group)
+	NL	Genreroute (kommagescheiden, | om te groeperen)
+	DE	Genre-Route (kommagetrennt, | zum Gruppieren)
+	FR	Itinéraire de genres (virgule, | pour grouper)
+	ES	Ruta de géneros (comas, | para agrupar)
+	IT	Percorso generi (virgola, | per raggruppare)
+
+PLUGIN_OMNIFLOW_GENRE_JOURNEY_DESC
+	EN	Example: Rock|Indie, Pop, Dance|House, Hip-Hop|Rap. Separate steps with commas; use | or / for alternatives inside a step. Empty steps are skipped automatically.
+	NL	Voorbeeld: Rock|Indie, Pop, Dance|House, Hip-Hop|Rap. Scheid stappen met komma's; gebruik | of / voor alternatieven in een stap. Lege stappen worden automatisch overgeslagen.
+	DE	Beispiel: Rock|Indie, Pop, Dance|House, Hip-Hop|Rap. Schritte mit Komma trennen; | oder / für Alternativen nutzen. Leere Schritte werden automatisch übersprungen.
+	FR	Exemple : Rock|Indie, Pop, Dance|House, Hip-Hop|Rap. Séparez les étapes par des virgules ; utilisez | ou / pour des alternatives. Les étapes vides sont ignorées.
+	ES	Ejemplo: Rock|Indie, Pop, Dance|House, Hip-Hop|Rap. Separa los pasos con comas; usa | o / para alternativas. Los pasos vacíos se omiten automáticamente.
+	IT	Esempio: Rock|Indie, Pop, Dance|House, Hip-Hop|Rap. Separa le tappe con virgole; usa | o / per alternative. Le tappe vuote vengono saltate.
+
+PLUGIN_OMNIFLOW_GENRE_JOURNEY_PICKER
+	EN	Your library genres (click to append):
+	NL	Jouw bibliotheekgenres (klik om toe te voegen):
+	DE	Ihre Bibliotheksgenres (Klicken zum Anhängen):
+	FR	Genres de votre bibliothèque (cliquer pour ajouter) :
+	ES	Géneros de tu biblioteca (clic para añadir):
+	IT	Generi della libreria (clic per aggiungere):
+
+PLUGIN_OMNIFLOW_GENRE_JOURNEY_EXAMPLE_BTN
+	EN	Fill example route
+	NL	Vul voorbeeldroute in
+	DE	Beispielroute einfügen
+	FR	Remplir l'exemple
+	ES	Rellenar ejemplo
+	IT	Inserisci esempio
+
+PLUGIN_OMNIFLOW_GENRE_JOURNEY_STEPS
+	EN	Tracks per genre step
+	NL	Nummers per genrestap
+	DE	Titel pro Genre-Schritt
+	FR	Titres par étape de genre
+	ES	Pistas por paso de género
+	IT	Brani per tappa di genere
+
+PLUGIN_OMNIFLOW_GENRE_JOURNEY_STEPS_DESC
+	EN	How many tracks to queue in each genre before rotating to the next step (1-20).
+	NL	Hoeveel nummers in elk genre toegevoegd worden voordat naar de volgende stap wordt gedraaid (1-20).
+	DE	Wie viele Titel pro Genre hinzugefügt werden, bevor zum nächsten Schritt gewechselt wird (1-20).
+	FR	Nombre de titres à ajouter par genre avant de passer à l'étape suivante (1-20).
+	ES	Cuántas pistas añadir por género antes de avanzar al siguiente paso (1-20).
+	IT	Quanti brani aggiungere per genere prima di passare alla tappa successiva (1-20).
+
+PLUGIN_OMNIFLOW_GENRE_FAMILIES
+	EN	Use genre families
+	NL	Gebruik genrefamilies
+	DE	Genre-Familien nutzen
+	FR	Utiliser les familles de genres
+	ES	Usar familias de géneros
+	IT	Usa famiglie di generi
+
+PLUGIN_OMNIFLOW_GENRE_FAMILIES_DESC
+	EN	Match related genre tags automatically (for example Hip-Hop and Rap, Dance and Electronic/House, Rock and Alternative/Indie).
+	NL	Match verwante genretags automatisch (bijvoorbeeld Hip-Hop en Rap, Dance en Electronic/House, Rock en Alternative/Indie).
+	DE	Verwandte Genre-Tags automatisch abgleichen (z. B. Hip-Hop und Rap, Dance und Electronic/House, Rock und Alternative/Indie).
+	FR	Associe automatiquement les genres proches (par ex. Hip-Hop et Rap, Dance et Electronic/House, Rock et Alternative/Indie).
+	ES	Coincide etiquetas relacionadas automáticamente (p. ej. Hip-Hop y Rap, Dance y Electronic/House, Rock y Alternative/Indie).
+	IT	Abbina automaticamente i generi correlati (es. Hip-Hop e Rap, Dance ed Electronic/House, Rock e Alternative/Indie).
+
+PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN
+	EN	Genre cooldown
+	NL	Genre-cooldown
+	DE	Genre-Abklingzeit
+	FR	Pause de genre
+	ES	Espera de género
+	IT	Pausa genere

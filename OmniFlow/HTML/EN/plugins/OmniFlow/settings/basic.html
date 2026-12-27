@@ -390,6 +390,45 @@
     gap: 8px;
     margin: 10px 0 12px 0;
   }
+  .of-genre-picker {
+    margin-top: 6px;
+  }
+  .of-genre-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .of-genre-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .of-genre-chip:hover:not(:disabled) {
+    border-color: #2563eb;
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+  .of-genre-chip.is-used {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+  .of-genre-chip:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .of-genre-chip-count {
+    color: #64748b;
+    font-size: 10px;
+  }
   details.of-live-round {
     margin-bottom: 8px;
     padding: 8px 12px;
@@ -523,6 +562,8 @@
     data-reason-not-popular="[% "PLUGIN_OMNIFLOW_REASON_NOT_POPULAR" | string | html %]"
     data-reason-unrated="[% "PLUGIN_OMNIFLOW_REASON_UNRATED" | string | html %]"
     data-reason-cooldown="[% "PLUGIN_OMNIFLOW_REASON_COOLDOWN" | string | html %]"
+    data-reason-genre-cooldown="[% "PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN" | string | html %]"
+    data-genre-cooldown-paused="[% "PLUGIN_OMNIFLOW_GENRE_COOLDOWN_PAUSED_HINT" | string | html %]"
     data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]">
   </div>
 
@@ -708,6 +749,11 @@
       <input type="text" class="stdedit" id="pf_trackCooldown" size="6">
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_GENRE_COOLDOWN" desc="PLUGIN_OMNIFLOW_GENRE_COOLDOWN_DESC" %]
+      <input type="text" class="stdedit" id="pf_genreCooldown" size="6">
+      <div class="of-hint" id="ofGenreCooldownHint" style="display:none;">[% "PLUGIN_OMNIFLOW_GENRE_COOLDOWN_PAUSED_HINT" | string %]</div>
+    [% END %]
+
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_TASTE" | string %]</h2>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_SOURCE" desc="PLUGIN_OMNIFLOW_TASTE_SOURCE_DESC" %]
@@ -807,6 +853,48 @@
         <option value="musicbrainz_first">[% "PLUGIN_OMNIFLOW_YEAR_SOURCE_MB_FIRST" | string %]</option>
       </select>
       <div class="of-warn" id="ofYearSourceWarn"></div>
+    [% END %]
+
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_JOURNEY" | string %]</h2>
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_JOURNEY_MODE" desc="PLUGIN_OMNIFLOW_JOURNEY_MODE_DESC" %]
+      <select class="stdedit" id="pf_journeyMode">
+        <option value="off">[% "PLUGIN_OMNIFLOW_JOURNEY_MODE_OFF" | string %]</option>
+        <option value="drift">[% "PLUGIN_OMNIFLOW_JOURNEY_MODE_DRIFT" | string %]</option>
+        <option value="seed_jump">[% "PLUGIN_OMNIFLOW_JOURNEY_MODE_SEED_JUMP" | string %]</option>
+        <option value="genre_journey">[% "PLUGIN_OMNIFLOW_JOURNEY_MODE_GENRE" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_DRIFT_STRENGTH" desc="PLUGIN_OMNIFLOW_DRIFT_STRENGTH_DESC" %]
+      <input type="text" class="stdedit" id="pf_driftStrength" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_SEED_JUMP_INTERVAL" desc="PLUGIN_OMNIFLOW_SEED_JUMP_INTERVAL_DESC" %]
+      <input type="text" class="stdedit" id="pf_seedJumpInterval" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_GENRE_JOURNEY" desc="PLUGIN_OMNIFLOW_GENRE_JOURNEY_DESC" %]
+      <input type="text" class="stdedit" id="pf_genreJourney" size="36">
+      <button type="button" class="of-btn" id="ofJourneyExampleBtn">[% "PLUGIN_OMNIFLOW_GENRE_JOURNEY_EXAMPLE_BTN" | string %]</button>
+      [% IF libraryGenres && libraryGenres.size %]
+        <div class="of-genre-picker" id="ofGenrePickerWrap">
+          <div class="of-hint">[% "PLUGIN_OMNIFLOW_GENRE_JOURNEY_PICKER" | string %]</div>
+          <div class="of-genre-chips" id="ofGenreChips">
+            [% FOREACH lg = libraryGenres %]
+              <button type="button" class="of-genre-chip" data-genre="[% lg.name | html %]">[% lg.name | html %] <span class="of-genre-chip-count">([% lg.count %])</span></button>
+            [% END %]
+          </div>
+        </div>
+      [% END %]
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_GENRE_JOURNEY_STEPS" desc="PLUGIN_OMNIFLOW_GENRE_JOURNEY_STEPS_DESC" %]
+      <input type="text" class="stdedit" id="pf_genreJourneySteps" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_GENRE_FAMILIES" desc="PLUGIN_OMNIFLOW_GENRE_FAMILIES_DESC" %]
+      <input type="checkbox" id="pf_genreFamilies" value="1">
     [% END %]
   </div>
 
@@ -979,6 +1067,8 @@
       reasonNotPopular: (i18nEl && i18nEl.getAttribute('data-reason-not-popular')) || 'Popularity too low',
       reasonUnrated: (i18nEl && i18nEl.getAttribute('data-reason-unrated')) || 'Unrated excluded',
       reasonCooldown: (i18nEl && i18nEl.getAttribute('data-reason-cooldown')) || 'Artist/album/track cooldown',
+      reasonGenreCooldown: (i18nEl && i18nEl.getAttribute('data-reason-genre-cooldown')) || 'Genre cooldown',
+      genreCooldownPaused: (i18nEl && i18nEl.getAttribute('data-genre-cooldown-paused')) || 'Paused automatically while Mix Genres or Genre Journey is active.',
       reasonDups: (i18nEl && i18nEl.getAttribute('data-reason-dups')) || 'Duplicate candidate'
     };
     var testTabActive = false;
@@ -1030,6 +1120,13 @@
       artistCooldown: 6,
       albumCooldown: 4,
       trackCooldown: 20,
+      genreCooldown: 0,
+      journeyMode: 'off',
+      driftStrength: 40,
+      seedJumpInterval: 5,
+      genreJourney: '',
+      genreJourneySteps: 3,
+      genreFamilies: true,
       maxRetries: 3,
       fallbackBehavior: 'retry_next_seed',
       tasteSource: 'off',
@@ -1114,6 +1211,10 @@
       ['artistCooldown', 0, 0, 100],
       ['albumCooldown', 0, 0, 100],
       ['trackCooldown', 0, 0, 200],
+      ['genreCooldown', 0, 0, 50],
+      ['driftStrength', 40, 1, 100],
+      ['seedJumpInterval', 5, 2, 50],
+      ['genreJourneySteps', 3, 1, 20],
       ['maxRetries', 3, 1, 8],
       ['tasteWeight', 25, 0, 100]
     ];
@@ -1138,10 +1239,12 @@
       'popularityStrictness',
       'popularitySource',
       'unknownYearMode',
-      'yearSource'
+      'yearSource',
+      'journeyMode',
+      'genreJourney'
     ];
 
-    var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions'];
+    var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions', 'genreFamilies'];
 
     function getActiveIndex() {
       for (var i = 0; i < profiles.length; i++) {
@@ -1280,6 +1383,47 @@
       var minYearVal = parseInt(minYearEl && minYearEl.value, 10) || 0;
       var maxYearVal = parseInt(maxYearEl && maxYearEl.value, 10) || 0;
       setRowDisabled(['pf_unknownYearMode', 'pf_yearSource'], minYearVal <= 0 && maxYearVal <= 0);
+
+      var mixGenreEl = document.getElementById('pf_mixGenre');
+      var journeyEl = document.getElementById('pf_journeyMode');
+      var jMode = (journeyEl && journeyEl.value) || 'off';
+      var genreCdPaused = !!(mixGenreEl && mixGenreEl.checked) || jMode === 'genre_journey';
+      setRowDisabled(['pf_genreCooldown'], genreCdPaused);
+      var genreHintEl = document.getElementById('ofGenreCooldownHint');
+      if (genreHintEl) genreHintEl.style.display = genreCdPaused ? '' : 'none';
+      setRowDisabled(['pf_driftStrength'], jMode !== 'drift');
+      setRowDisabled(['pf_seedJumpInterval'], jMode !== 'seed_jump');
+      setRowDisabled(['pf_genreJourney', 'ofJourneyExampleBtn', 'pf_genreJourneySteps'], jMode !== 'genre_journey');
+      setRowDisabled(['pf_genreFamilies'], jMode !== 'genre_journey' && jMode !== 'seed_jump');
+      updateGenreChipStates(jMode !== 'genre_journey');
+    }
+
+    function updateGenreChipStates(routeDisabled) {
+      var wrap = document.getElementById('ofGenreChips');
+      if (!wrap) return;
+      var gjEl = document.getElementById('pf_genreJourney');
+      var used = {};
+      if (gjEl && gjEl.value) {
+        var steps = String(gjEl.value).split(/(?:[,;\n]+|->)/);
+        for (var i = 0; i < steps.length; i++) {
+          var alts = String(steps[i]).split(/[|\/]/);
+          for (var j = 0; j < alts.length; j++) {
+            var tok = String(alts[j]).replace(/^\s+|\s+$/g, '').toLowerCase();
+            if (tok) used[tok] = true;
+          }
+        }
+      }
+      var btns = wrap.querySelectorAll('button.of-genre-chip');
+      for (var k = 0; k < btns.length; k++) {
+        var g = String(btns[k].getAttribute('data-genre') || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+        var isUsed = !!used[g];
+        if (isUsed) {
+          btns[k].classList.add('is-used');
+        } else {
+          btns[k].classList.remove('is-used');
+        }
+        btns[k].disabled = !!routeDisabled || isUsed;
+      }
     }
 
     function updatePopularityWarning() {
@@ -1554,6 +1698,7 @@
         notPopular: i18n.reasonNotPopular,
         unrated: i18n.reasonUnrated,
         cooldown: i18n.reasonCooldown,
+        genreCooldown: i18n.reasonGenreCooldown,
         dups: i18n.reasonDups
       };
       return map[code] || code || '';
@@ -2396,7 +2541,7 @@
         var ts = r.timestamp ? new Date(r.timestamp * 1000).toLocaleTimeString() : '';
         var seedTxt = r.seedTitle ? ((r.seedArtist ? r.seedArtist + ' - ' : '') + r.seedTitle) : '-';
         var headLine = document.createElement('span');
-        headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') + ') | ' + i18n.liveSeed + ': ' + seedTxt;
+        headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') + ')' + (r.explorationNote ? ' | ' + r.explorationNote : '') + ' | ' + i18n.liveSeed + ': ' + seedTxt;
         head.appendChild(headLine);
 
         var selTracks = r.selected || [];
@@ -2608,7 +2753,7 @@
           updateDependentRowStates();
         }
         if (e.target && e.target.id === 'pf_mixSource') updateMixSourceControls();
-        if (e.target && (e.target.id === 'pf_libraryViewMode' || e.target.id === 'pf_unratedMode' || e.target.id === 'pf_minYear' || e.target.id === 'pf_maxYear' || e.target.id === 'pf_yearSource')) {
+        if (e.target && (e.target.id === 'pf_libraryViewMode' || e.target.id === 'pf_unratedMode' || e.target.id === 'pf_minYear' || e.target.id === 'pf_maxYear' || e.target.id === 'pf_yearSource' || e.target.id === 'pf_mixGenre' || e.target.id === 'pf_journeyMode')) {
           updateYearSourceWarning();
           updateDependentRowStates();
         }
@@ -2622,6 +2767,10 @@
         }
         if (e.target && (e.target.id === 'pf_excludedArtists' || e.target.id === 'pf_excludedTracks' || e.target.id === 'pf_excludedTitleKeywords')) {
           refreshExclusionButtons();
+        }
+        if (e.target && e.target.id === 'pf_genreJourney') {
+          var jEl = document.getElementById('pf_journeyMode');
+          updateGenreChipStates(!jEl || jEl.value !== 'genre_journey');
         }
       });
     }
@@ -2647,6 +2796,37 @@
         readFormIntoActive();
         updateYearSourceWarning();
         updateDependentRowStates();
+      });
+    }
+
+    var journeyExBtn = document.getElementById('ofJourneyExampleBtn');
+    if (journeyExBtn) {
+      journeyExBtn.onclick = function () {
+        var gjEl = document.getElementById('pf_genreJourney');
+        if (!gjEl) return;
+        gjEl.value = 'Rock|Indie, Pop, Dance|Electronic, Hip-Hop|Rap';
+        var gfEl = document.getElementById('pf_genreFamilies');
+        if (gfEl) gfEl.checked = true;
+        readFormIntoActive();
+        updateGenreChipStates(false);
+      };
+    }
+
+    var genreChipsWrap = document.getElementById('ofGenreChips');
+    if (genreChipsWrap) {
+      genreChipsWrap.addEventListener('click', function (e) {
+        var btn = e.target;
+        while (btn && btn !== genreChipsWrap && btn.tagName !== 'BUTTON') {
+          btn = btn.parentNode;
+        }
+        if (!btn || btn === genreChipsWrap || btn.disabled) return;
+        var genreName = btn.getAttribute('data-genre') || '';
+        var gjEl = document.getElementById('pf_genreJourney');
+        if (!genreName || !gjEl) return;
+        var cur = String(gjEl.value || '').replace(/^\s+|\s+$/g, '');
+        gjEl.value = cur ? (cur + ', ' + genreName) : genreName;
+        readFormIntoActive();
+        updateGenreChipStates(false);
       });
     }
 

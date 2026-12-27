@@ -134,6 +134,7 @@
   data-reason-not-popular="[% "PLUGIN_OMNIFLOW_REASON_NOT_POPULAR" | string | html %]"
   data-reason-unrated="[% "PLUGIN_OMNIFLOW_REASON_UNRATED" | string | html %]"
   data-reason-cooldown="[% "PLUGIN_OMNIFLOW_REASON_COOLDOWN" | string | html %]"
+  data-reason-genre-cooldown="[% "PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN" | string | html %]"
   data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]"></div>
 
 <script type="text/javascript">
@@ -193,6 +194,7 @@
       notPopular: t('data-reason-not-popular'),
       unrated: t('data-reason-unrated'),
       cooldown: t('data-reason-cooldown'),
+      genreCooldown: t('data-reason-genre-cooldown'),
       dups: t('data-reason-dups')
     }
   };
@@ -531,7 +533,7 @@
       var ts = r.timestamp ? new Date(r.timestamp * 1000).toLocaleTimeString() : '';
       var seedTxt = r.seedTitle ? ((r.seedArtist ? r.seedArtist + ' - ' : '') + r.seedTitle) : '-';
       var headLine = document.createElement('span');
-      headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') + ') | ' + i18n.liveSeed + ': ' + seedTxt;
+      headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') + ')' + (r.explorationNote ? ' | ' + r.explorationNote : '') + ' | ' + i18n.liveSeed + ': ' + seedTxt;
       head.appendChild(headLine);
 
       var selTracks = r.selected || [];

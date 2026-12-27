@@ -12,7 +12,8 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 - Track repeat guard: minimum 7 day(s) via tracks_persistent.lastPlayed
 - Exclusion rules for genres, artists, folders/path patterns, keywords, and compilation albums (`_isExcludedTrack`)
 - Track duration filter: 90s - 720s (`$track->secs`)
-- Cooldowns for artist (6), album (4), and track (20)
+- Cooldowns for artist (6), album (4), track (20), and genre (0)
+- **Flow Exploration & Journey (v1.4.0)**: per-profile exploration controls that keep playlists moving across moods and genres while obeying all hard filters (rating, unrated, duration, year, hits, exclusions, Library View, song-version dedupe). Choose `off` (classic flow), **Gradual drift** (`driftStrength`), **Periodic seed jump** (`seedJumpInterval`), or **Genre journey** (`genreJourney` route such as `Rock|Indie, Pop, Dance|Electronic, Hip-Hop|Rap` with `genreJourneySteps` tracks per step). Supports built-in **genre families** (`genreFamilies`, word-boundary matching so `Hip-Hop` matches `Rap` without false positives), `|`/`/` grouped alternatives per step, automatic skipping of empty steps, and clickable **LMS library genre chips with track counts**. **Genre cooldown** pauses automatically when **Mix Genres** or **Genre journey** is active, and falls back smoothly if every candidate would be blocked.
 - Optional taste profile weighting: disabled — fetches up to **500** ListenBrainz artists (normalized keys, multi-profile cache warmup, in-flight deduplication) and logs a concise `Taste summary` with hit counts and elapsed time per mix
 - **Global Hits Filter (Deezer / ListenBrainz / Last.fm)**: per-profile mode (`off`, `prefer`, or `only`) with `relaxed` / `normal` / `strict` thresholds and long local caching (default **30 days**). Combines free, keyless **Deezer** track popularity rank and **ListenBrainz** sitewide stats (plus optional Last.fm `artist.getTopTracks` when an API key is configured) so users with zero API keys and few local ratings can still play well-known hits without blocking DSTM (warms asynchronously and fails open while cache is cold)
 - **Year & Decade Filter**: per-profile `From year` / `To year` range with quick decade buttons (`60s`-`20s`), missing-year handling, and configurable **Year source** (local LMS tag only, local tag with **MusicBrainz** fallback when missing, or MusicBrainz original first-release year first — keyless, sequential 1 req / 3.5s background queue with 503/429 backoff, original release-group matching, 90-day local cache)
@@ -50,7 +51,7 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 
 Before tagging a release, run `prove -q t/` locally so broken builds are never tagged (tip: add it to `.git/hooks/pre-push` for tag pushes).
 
-Pushing a version tag (e.g. `git tag v1.3.1 && git push origin v1.3.1`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.3.1.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
+Pushing a version tag (e.g. `git tag v1.4.0 && git push origin v1.4.0`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.4.0.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
 
 # OmniFlow Quick Manual
 

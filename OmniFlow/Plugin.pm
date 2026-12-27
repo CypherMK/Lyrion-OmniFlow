@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.3.1';
+our $VERSION = '1.4.0';
 
 use Encode ();
 use Scalar::Util qw(blessed);
@@ -114,6 +114,13 @@ sub initPlugin {
         artistCooldown    => 6,
         albumCooldown     => 4,
         trackCooldown     => 20,
+        genreCooldown     => 0,
+        journeyMode       => 'off',
+        driftStrength     => 40,
+        seedJumpInterval  => 5,
+        genreJourney      => '',
+        genreJourneySteps => 3,
+        genreFamilies     => 1,
         maxRetries        => 3,
         fallbackBehavior  => 'retry_next_seed',
         musicipPathPrefix    => '/mnt/music',
@@ -132,7 +139,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]',
     });
 
     if (main::WEBUI) {
@@ -398,6 +405,13 @@ sub _buildLegacyProfile {
         artistCooldown       => $prefs->get('artistCooldown') || 0,
         albumCooldown        => $prefs->get('albumCooldown') || 0,
         trackCooldown        => $prefs->get('trackCooldown') || 0,
+        genreCooldown        => $prefs->get('genreCooldown') || 0,
+        journeyMode          => $prefs->get('journeyMode') || 'off',
+        driftStrength        => defined $prefs->get('driftStrength') ? $prefs->get('driftStrength') : 40,
+        seedJumpInterval     => defined $prefs->get('seedJumpInterval') ? $prefs->get('seedJumpInterval') : 5,
+        genreJourney         => $prefs->get('genreJourney') || '',
+        genreJourneySteps    => defined $prefs->get('genreJourneySteps') ? $prefs->get('genreJourneySteps') : 3,
+        genreFamilies        => defined $prefs->get('genreFamilies') ? ($prefs->get('genreFamilies') ? 1 : 0) : 1,
         maxRetries           => $prefs->get('maxRetries') || 3,
         fallbackBehavior     => $prefs->get('fallbackBehavior') || 'retry_next_seed',
         tasteSource          => $prefs->get('tasteSource') || 'off',
@@ -443,10 +457,14 @@ sub _sanitizeProfile {
         artistCooldown       => [0, 100],
         albumCooldown        => [0, 100],
         trackCooldown        => [0, 200],
+        genreCooldown        => [0, 50],
+        driftStrength        => [1, 100],
+        seedJumpInterval     => [2, 50],
+        genreJourneySteps    => [1, 20],
         maxRetries           => [1, 8],
         tasteWeight          => [0, 100],
     );
-    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown maxRetries tasteWeight)) {
+    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown genreCooldown driftStrength seedJumpInterval genreJourneySteps maxRetries tasteWeight)) {
         my $v = $merged{$numKey};
         my $hadNumeric = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? 1 : 0;
         my $rawInt = $hadNumeric ? int($v) : ($base->{$numKey} || 0);
@@ -477,10 +495,10 @@ sub _sanitizeProfile {
             $merged{$yrKey} = 2100;
         }
     }
-    for my $boolKey (qw(dedupeSongVersions excludeCompilations mixGenre)) {
+    for my $boolKey (qw(dedupeSongVersions excludeCompilations mixGenre genreFamilies)) {
         $merged{$boolKey} = $merged{$boolKey} ? 1 : 0;
     }
-    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords excludedTracks fallbackBehavior tasteSource tasteRange tasteLevel popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode)) {
+    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords excludedTracks fallbackBehavior tasteSource tasteRange tasteLevel popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode journeyMode genreJourney)) {
         $merged{$strKey} = defined $merged{$strKey} ? "$merged{$strKey}" : ($base->{$strKey} || '');
     }
     $merged{tasteLevel} = 'artist' unless $merged{tasteLevel} =~ /^(?:artist|track|both)$/;
@@ -489,6 +507,7 @@ sub _sanitizeProfile {
     $merged{popularitySource} = 'auto' unless $merged{popularitySource} =~ /^(?:auto|deezer|lastfm|listenbrainz|both)$/;
     $merged{unknownYearMode} = 'allow' unless $merged{unknownYearMode} =~ /^(?:allow|exclude)$/;
     $merged{yearSource} = 'tag_then_musicbrainz' unless $merged{yearSource} =~ /^(?:tag|tag_then_musicbrainz|musicbrainz_first)$/;
+    $merged{journeyMode} = 'off' unless $merged{journeyMode} =~ /^(?:off|drift|seed_jump|genre_journey)$/;
     return \%merged;
 }
 
@@ -2157,6 +2176,85 @@ sub dontStopTheMusic {
         my $baseCount = $clientAddedCount{$cid} || 0;
         my $wanted = $profile->{tracksToAdd} || 2;
         my $unratedSlots = 0;
+        my $journeyTarget = '';
+        my $explorationNote = '';
+        my $jMode = $profile->{journeyMode} || 'off';
+
+        if (!$seedOverride) {
+            if ($jMode eq 'genre_journey') {
+                my $route = _parseGenreJourney($profile->{genreJourney} || '');
+                my ($tgt, $stepIn, $stepsTotal) = _getJourneyTargetGenre($profile, $baseCount);
+                if (defined $tgt && length $tgt && @$route) {
+                    my $startIdx = 0;
+                    my $tgtNorm = _normalizeGenreKey($tgt);
+                    for my $i (0 .. $#$route) {
+                        if (_normalizeGenreKey($route->[$i]) eq $tgtNorm) {
+                            $startIdx = $i;
+                            last;
+                        }
+                    }
+                    my %curSeedSet = map { $_->url => 1 } @$seedTracks;
+                    my $seedLimit = ($profile->{maxRetries} && $profile->{maxRetries} > 1) ? int($profile->{maxRetries}) : 3;
+                    $seedLimit = 5 if $seedLimit > 5;
+                    my $resolvedTarget = $tgt;
+                    my $resolvedSeeds = [];
+                    my @skippedSteps;
+                    for my $hop (0 .. $#$route) {
+                        my $candIdx = ($startIdx + $hop) % scalar(@$route);
+                        my $candGenre = $route->[$candIdx];
+                        my $gSeeds = _findExplorationSeedTracks($profile, $activeLibraryId, $candGenre, '', \%curSeedSet, $seedLimit);
+                        if ($gSeeds && @$gSeeds) {
+                            $resolvedTarget = $candGenre;
+                            $resolvedSeeds = $gSeeds;
+                            last;
+                        }
+                        push @skippedSteps, $candGenre;
+                    }
+                    $journeyTarget = $resolvedTarget;
+                    if (@$resolvedSeeds) {
+                        my %chosenUrls = map { $_->url => 1 } @$resolvedSeeds;
+                        $seedTracks = [ @$resolvedSeeds, grep { !$chosenUrls{$_->url} } @$seedTracks ];
+                        if (@skippedSteps) {
+                            $log->info(sprintf(
+                                'Journey step "%s" has no eligible matches; skipping to "%s"',
+                                join(', ', @skippedSteps),
+                                $resolvedTarget
+                            ));
+                            $explorationNote = "Journey: $resolvedTarget ($stepIn/$stepsTotal, skipped " . join(', ', @skippedSteps) . ')';
+                        }
+                        else {
+                            $explorationNote = "Journey: $resolvedTarget ($stepIn/$stepsTotal)";
+                        }
+                    }
+                    else {
+                        $log->info(sprintf(
+                            'Journey route has no eligible matches starting at "%s"; falling back to current seed',
+                            $tgt
+                        ));
+                        $explorationNote = "Journey: $tgt ($stepIn/$stepsTotal, fallback)";
+                    }
+                }
+            }
+            elsif (_isSeedJumpDue($profile, $baseCount)) {
+                my $curGenre = '';
+                if ($seedTracks->[0] && $seedTracks->[0]->can('genre') && $seedTracks->[0]->genre) {
+                    $curGenre = $seedTracks->[0]->genre->name || '';
+                }
+                my %curSeedSet = map { $_->url => 1 } @$seedTracks;
+                my $jumpSeed = _findExplorationSeedTrack($profile, $activeLibraryId, '', $curGenre, \%curSeedSet);
+                if ($jumpSeed && $jumpSeed->can('url')) {
+                    $seedTracks = [ $jumpSeed, grep { $_->url ne $jumpSeed->url } @$seedTracks ];
+                    my $newGenre = ($jumpSeed->can('genre') && $jumpSeed->genre) ? ($jumpSeed->genre->name || '') : '';
+                    $explorationNote = length $newGenre ? "Seed jump: $newGenre" : 'Seed jump';
+                }
+            }
+            elsif ($jMode eq 'drift') {
+                my $ds = defined $profile->{driftStrength} ? int($profile->{driftStrength}) : 40;
+                $ds = 1 if $ds < 1;
+                $ds = 100 if $ds > 100;
+                $explorationNote = "Drift: $ds%";
+            }
+        }
 
         if (($profile->{unratedMode} || 'exclude') eq 'ratio') {
             my $uCount = $profile->{unratedRatioCount} || 0;
@@ -2201,8 +2299,11 @@ sub dontStopTheMusic {
                 : ($profile->{maxRetries} || 3),
             wanted          => $wanted,
             unratedSlots    => $unratedSlots,
-            selected        => [],
-            fallbackUnrated => [],
+            journeyTarget   => $journeyTarget,
+            explorationNote => $explorationNote,
+            selected             => [],
+            fallbackJourneyRated => [],
+            fallbackUnrated      => [],
             seenUrls        => {},
             triedSeeds      => {},
             latin1Retried   => {},
@@ -2226,15 +2327,17 @@ sub dontStopTheMusic {
                 ratingLow     => 0,
                 notPopular    => 0,
                 cooldown      => 0,
+                genreCooldown => 0,
             },
         };
 
         $log->info(sprintf(
-            'Starting DSTM mix (profile="%s", source=%s, libraryView="%s"%s) for client %s',
+            'Starting DSTM mix (profile="%s", source=%s, libraryView="%s"%s%s) for client %s',
             ($profile->{name} || $profile->{id} || 'default'),
             ($profile->{mixSource} || 'musicip'),
             ($activeLibraryId || 'all'),
             (length $activeLibraryId ? ", libraryViewSize=$viewSize" : ''),
+            (length $explorationNote ? ", $explorationNote" : ''),
             $cid
         ));
 
@@ -3482,6 +3585,55 @@ sub _evaluateCandidateTracks {
     };
     $scoreAndSort->(\@eligibleUnrated);
     $scoreAndSort->(\@eligibleRated);
+
+    # Apply v1.4.0 Flow Exploration & Journey ordering (hard filters already ran above).
+    my $journeyMode = $profile->{journeyMode} || 'off';
+    my $journeyTarget = $state->{journeyTarget} || '';
+    my (@journeyMatchUnrated, @journeyRestUnrated);
+    my (@journeyMatchRated,   @journeyRestRated);
+    my $deferJourneyRest = (
+        $journeyMode eq 'genre_journey'
+        && length $journeyTarget
+        && !$state->{dryRun}
+    ) ? 1 : 0;
+    my $hasMoreAttempts = (($state->{attempt} || 0) < ($state->{maxRetries} || 1)) ? 1 : 0;
+
+    if ($journeyMode eq 'genre_journey' && length $journeyTarget) {
+        my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
+        my $splitByJourney = sub {
+            my ($listRef, $matchRef, $restRef) = @_;
+            for my $tr (@$listRef) {
+                my $gn = ($tr && $tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
+                if (_matchesGenreToken($gn, $journeyTarget, $useFamilies)) {
+                    push @$matchRef, $tr;
+                }
+                else {
+                    push @$restRef, $tr;
+                }
+            }
+            @$listRef = (@$matchRef, @$restRef) if @$listRef > 1;
+        };
+        $splitByJourney->(\@eligibleUnrated, \@journeyMatchUnrated, \@journeyRestUnrated);
+        $splitByJourney->(\@eligibleRated,   \@journeyMatchRated,   \@journeyRestRated);
+    }
+    elsif ($journeyMode eq 'drift') {
+        my $ds = defined $profile->{driftStrength} ? int($profile->{driftStrength}) : 40;
+        $ds = 1 if $ds < 1;
+        $ds = 100 if $ds > 100;
+        my $applyDrift = sub {
+            my ($listRef) = @_;
+            my $n = scalar @$listRef;
+            return if $n <= 1;
+            my $offset = int((($n - 1) * $ds) / 100 + 0.5);
+            $offset = 1 if $offset < 1;
+            $offset = $n - 1 if $offset >= $n;
+            my @rotated = (@$listRef[$offset .. ($n - 1)], @$listRef[0 .. ($offset - 1)]);
+            @$listRef = @rotated;
+        };
+        $applyDrift->(\@eligibleUnrated);
+        $applyDrift->(\@eligibleRated);
+    }
+
     $state->{tasteChecked} += $attemptTasteChecked;
     $state->{tasteHits}    += $attemptTasteHits;
 
@@ -3496,20 +3648,23 @@ sub _evaluateCandidateTracks {
     my %pickedUnratedUrls;
     my %pickedNowUrls;
     # 1. Fill scheduled unrated ratio slots first (matches production order)
-    for my $track (@eligibleUnrated) {
+    my @unratedPool = ($deferJourneyRest && $hasMoreAttempts) ? @journeyMatchUnrated : @eligibleUnrated;
+    for my $track (@unratedPool) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
         last if $state->{unratedSlots} <= 0;
-        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-            my $cdReason = $cd == 2 ? 'songVersion' : 'cooldown';
-            $st->{$cdReason}++;
+        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap, 0)) {
+            my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
+            $st->{$cdReason} = ($st->{$cdReason} || 0) + 1;
             _pushRejectedSample($state, $track, $cdReason, '');
             next;
         }
 
+        my $uGenre = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
         $log->info(sprintf(
-            'Accepted unrated ratio track "%s" by %s',
+            'Accepted unrated ratio track "%s" by %s (genre=%s)',
             ($track->title || $track->url),
-            ($track->artistName || 'Unknown')
+            ($track->artistName || 'Unknown'),
+            (length $uGenre ? $uGenre : 'none')
         ));
         my $u = $track->url;
         my $si = $evalScoreByUrl{$u} ? { %{$evalScoreByUrl{$u}} } : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
@@ -3532,21 +3687,62 @@ sub _evaluateCandidateTracks {
     }
 
     # 2. Fill remaining slots with rated >= minRating tracks
-    for my $track (@eligibleRated) {
+    # In Genre Journey live mode, defer non-matching rated candidates across retry attempts
+    # so subsequent target-genre seeds get a full chance before falling back to other genres.
+    if ($deferJourneyRest && @journeyRestRated) {
+        $state->{fallbackJourneyRated} ||= [];
+        my $deferredNew = 0;
+        for my $rTrack (@journeyRestRated) {
+            my $ru = $rTrack->url;
+            my $rRating = _getTrackRating($rTrack, $metaMap);
+            my $rsi = $evalScoreByUrl{$ru}
+                ? { %{$evalScoreByUrl{$ru}} }
+                : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
+            $rsi->{route} = 'rated';
+            push @{$state->{fallbackJourneyRated}}, {
+                track     => $rTrack,
+                rating    => $rRating,
+                scoreInfo => $rsi,
+                acoustic  => (defined $rsi->{acoustic} ? int($rsi->{acoustic}) : 50),
+                total     => (defined $rsi->{total}    ? int($rsi->{total})    : 50),
+            };
+            $deferredNew++;
+        }
+        if (
+            $hasMoreAttempts
+            && $deferredNew > 0
+            && (scalar(@{$state->{selected}}) + scalar(@journeyMatchRated)) < $state->{wanted}
+        ) {
+            $log->info(sprintf(
+                'Journey "%s": deferring %d non-matching rated candidate(s) while retrying next seed (%d/%d attempts used).',
+                $journeyTarget,
+                $deferredNew,
+                ($state->{attempt} || 0),
+                ($state->{maxRetries} || 1)
+            ));
+        }
+    }
+
+    my @ratedPool = $deferJourneyRest ? @journeyMatchRated : @eligibleRated;
+    my @genreCooldownBlocked;
+    for my $track (@ratedPool) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
-        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap)) {
-            my $cdReason = $cd == 2 ? 'songVersion' : 'cooldown';
-            $st->{$cdReason}++;
+        if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap, 0)) {
+            my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
+            $st->{$cdReason} = ($st->{$cdReason} || 0) + 1;
             _pushRejectedSample($state, $track, $cdReason, '');
+            push @genreCooldownBlocked, $track if $cd == 3;
             next;
         }
 
         my $rating = _getTrackRating($track, $metaMap);
+        my $rGenre = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
         $log->info(sprintf(
-            'Accepted track "%s" by %s (rating=%s)',
+            'Accepted track "%s" by %s (rating=%s, genre=%s)',
             ($track->title || $track->url),
             ($track->artistName || 'Unknown'),
-            (defined $rating ? $rating : 'unrated')
+            (defined $rating ? $rating : 'unrated'),
+            (length $rGenre ? $rGenre : 'none')
         ));
         my $u = $track->url;
         my $si = $evalScoreByUrl{$u} ? { %{$evalScoreByUrl{$u}} } : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
@@ -3557,6 +3753,26 @@ sub _evaluateCandidateTracks {
         $pickedNowUrls{$u} = 1;
         if ($state->{unratedSlots} > 0) {
             $state->{unratedSlots}--;
+        }
+    }
+
+    # Safe fallback: if genreCooldown blocked every otherwise-eligible rated candidate,
+    # relax genreCooldown only (never artist/album/track cooldown or hard filters).
+    if (scalar(@{$state->{selected}}) < $state->{wanted} && @genreCooldownBlocked && _isGenreCooldownActive($profile)) {
+        for my $track (@genreCooldownBlocked) {
+            last if scalar @{$state->{selected}} >= $state->{wanted};
+            next if $pickedNowUrls{$track->url};
+            if (_violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap, 1)) {
+                next;
+            }
+            my $u = $track->url;
+            my $si = $evalScoreByUrl{$u} ? { %{$evalScoreByUrl{$u}} } : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
+            $si->{route} = 'rated';
+            $state->{scoreByUrl}{$u} = $si;
+            push @{$state->{selected}}, $track;
+            _appendCooldownSnapshot($cooldownSnap, $track);
+            $pickedNowUrls{$u} = 1;
+            $state->{unratedSlots}-- if $state->{unratedSlots} > 0;
         }
     }
 
@@ -3624,6 +3840,326 @@ sub _normalizeAlbumKey {
     $s =~ s/^\s+|\s+$//g;
     $s =~ s/\s+/ /g;
     return $s;
+}
+
+sub _normalizeGenreKey {
+    my ($name) = @_;
+    return '' unless defined $name && length $name;
+    my $s = lc($name);
+    $s =~ s/[-_]+/ /g;
+    $s =~ s/^\s+|\s+$//g;
+    $s =~ s/\s+/ /g;
+    return $s;
+}
+
+my %GENRE_FAMILIES = (
+    'hip hop'    => [ 'hip hop', 'rap', 'trap', 'urban', 'boom bap', 'gangsta rap', 'old school hip hop', 'hiphop' ],
+    'dance'      => [ 'dance', 'electronic', 'electronica', 'house', 'techno', 'edm', 'club', 'trance', 'eurodance', 'disco', 'electro', 'drum and bass', 'dnb', 'dubstep', 'garage' ],
+    'electronic' => [ 'electronic', 'electronica', 'electro', 'house', 'techno', 'idm', 'ambient', 'downtempo', 'synthpop', 'synth pop', 'electropop', 'electro pop', 'drum and bass', 'dnb', 'trance', 'trip hop' ],
+    'rock'       => [ 'rock', 'alternative', 'alternative rock', 'alt rock', 'indie', 'indie rock', 'classic rock', 'hard rock', 'punk', 'pop rock', 'grunge', 'garage rock', 'post punk', 'soft rock', 'progressive rock', 'prog rock', 'blues rock' ],
+    'pop'        => [ 'pop', 'synthpop', 'synth pop', 'indie pop', 'electropop', 'electro pop', 'pop rock', 'teen pop', 'europop', 'dance pop', 'dream pop' ],
+    'soul'       => [ 'soul', 'r&b', 'rnb', 'rhythm and blues', 'funk', 'motown', 'neo soul', 'urban' ],
+    'r&b'        => [ 'r&b', 'rnb', 'rhythm and blues', 'soul', 'neo soul', 'motown', 'urban', 'contemporary r&b' ],
+    'jazz'       => [ 'jazz', 'smooth jazz', 'fusion', 'bebop', 'swing', 'acid jazz', 'nu jazz', 'jazz fusion' ],
+    'metal'      => [ 'metal', 'heavy metal', 'hard rock', 'thrash', 'death metal', 'black metal', 'nu metal', 'power metal' ],
+    'country'    => [ 'country', 'americana', 'alt country', 'bluegrass', 'folk rock' ],
+    'folk'       => [ 'folk', 'singer songwriter', 'acoustic', 'indie folk', 'americana' ],
+    'reggae'     => [ 'reggae', 'dub', 'ska', 'dancehall', 'roots reggae' ],
+    'classical'  => [ 'classical', 'orchestral', 'chamber', 'symphonic', 'opera', 'baroque' ],
+    'ambient'    => [ 'ambient', 'chillout', 'downtempo', 'new age', 'lo fi', 'lofi' ],
+    'blues'      => [ 'blues', 'blues rock', 'electric blues', 'rhythm and blues' ],
+);
+
+my @GENRE_SYNONYMS = (
+    [ 'hip hop', 'hiphop', 'rap', 'trap', 'boom bap', 'gangsta rap', 'old school hip hop' ],
+    [ 'r&b', 'rnb', 'rhythm and blues', 'neo soul', 'contemporary r&b', 'soul' ],
+    [ 'synthpop', 'synth pop', 'electropop', 'electro pop', 'synthwave', 'synth wave' ],
+    [ 'alternative', 'alternative rock', 'alt rock', 'indie', 'indie rock' ],
+    [ 'disco', 'nu disco', 'italo disco', 'euro disco' ],
+    [ 'hard rock', 'heavy rock' ],
+    [ 'electronic', 'electronica', 'electro' ],
+    [ 'dnb', 'drum and bass' ],
+    [ 'lofi', 'lo fi' ],
+);
+
+sub _parseGenreJourney {
+    my ($raw) = @_;
+    return [] unless defined $raw && length $raw;
+    my %seen;
+    my @out;
+    for my $part (split /(?:[,;\n]+|->)/, "$raw") {
+        $part =~ s/^\s+|\s+$//g;
+        next unless length $part;
+        my $k = _normalizeGenreKey($part);
+        next unless length $k;
+        next if $seen{$k}++;
+        push @out, $part;
+    }
+    return \@out;
+}
+
+sub _splitGenreStepAlternatives {
+    my ($step) = @_;
+    return [] unless defined $step && length $step;
+    my %seen;
+    my @out;
+    for my $part (split /[|\/]/, "$step") {
+        $part =~ s/^\s+|\s+$//g;
+        next unless length $part;
+        my $k = _normalizeGenreKey($part);
+        next unless length $k;
+        next if $seen{$k}++;
+        push @out, $part;
+    }
+    return \@out;
+}
+
+sub _wordBoundaryIncludes {
+    my ($haystack, $needle) = @_;
+    return 0 unless defined $haystack && defined $needle && length $haystack && length $needle;
+    return 1 if $haystack eq $needle;
+    my $q = quotemeta($needle);
+    return ($haystack =~ /(?:^|[^a-z0-9])$q(?:$|[^a-z0-9])/) ? 1 : 0;
+}
+
+sub _expandGenreToken {
+    my ($token, $useFamilies) = @_;
+    my $norm = _normalizeGenreKey($token);
+    return [] unless length $norm;
+    my %set = ($norm => 1);
+    $set{'hip hop'}  = 1 if $norm eq 'hiphop';
+    $set{'hiphop'}   = 1 if $norm eq 'hip hop';
+    $set{'r&b'}      = 1 if $norm eq 'rnb';
+    $set{'rnb'}      = 1 if $norm eq 'r&b';
+    $set{'synthpop'} = 1 if $norm eq 'synth pop';
+    $set{'synth pop'} = 1 if $norm eq 'synthpop';
+    return [ keys %set ] unless $useFamilies;
+
+    # Broad parent genres expand downward to their subgenres
+    my @lookupKeys = keys %set;
+    for my $lk (@lookupKeys) {
+        if (my $members = $GENRE_FAMILIES{$lk}) {
+            $set{$_} = 1 for @$members;
+        }
+    }
+
+    # Equal peer synonym clusters expand mutually without pulling in broad parent genres
+    for my $group (@GENRE_SYNONYMS) {
+        my $hit = 0;
+        OUTER_SYN: for my $lk (@lookupKeys) {
+            for my $peer (@$group) {
+                if ($lk eq $peer) {
+                    $hit = 1;
+                    last OUTER_SYN;
+                }
+            }
+        }
+        if ($hit) {
+            $set{$_} = 1 for @$group;
+        }
+    }
+    return [ keys %set ];
+}
+
+sub _matchesGenreToken {
+    my ($trackGenre, $token, $useFamilies) = @_;
+    my $g = _normalizeGenreKey($trackGenre);
+    return 0 unless length $g;
+    $useFamilies = 1 unless defined $useFamilies;
+    my $alts = _splitGenreStepAlternatives($token);
+    return 0 unless @$alts;
+
+    for my $alt (@$alts) {
+        my $terms = _expandGenreToken($alt, $useFamilies);
+        for my $term (@$terms) {
+            return 1 if _wordBoundaryIncludes($g, $term);
+        }
+    }
+    return 0;
+}
+
+sub _getLibraryGenresWithCounts {
+    my ($limit) = @_;
+    $limit = defined $limit ? int($limit) : 60;
+    $limit = 1 if $limit < 1;
+    $limit = 200 if $limit > 200;
+    my @genres;
+    eval {
+        my $dbh = Slim::Schema->dbh;
+        return unless $dbh;
+        my $sql = 'SELECT g.name, COUNT(DISTINCT gt.track) FROM genres g JOIN genre_track gt ON gt.genre = g.id GROUP BY g.id, g.name ORDER BY 2 DESC, g.name ASC LIMIT ?';
+        my $rows = $dbh->selectall_arrayref($sql, undef, $limit);
+        if ($rows && ref $rows eq 'ARRAY') {
+            for my $r (@$rows) {
+                next unless ref $r eq 'ARRAY' && defined $r->[0] && length $r->[0];
+                push @genres, {
+                    name  => "$r->[0]",
+                    count => int($r->[1] || 0),
+                };
+            }
+        }
+    };
+    return \@genres;
+}
+
+sub _isGenreCooldownActive {
+    my ($profile) = @_;
+    return 0 unless $profile && ref $profile eq 'HASH';
+    my $cd = $profile->{genreCooldown} || 0;
+    return 0 if $cd <= 0;
+    return 0 if $profile->{mixGenre};
+    return 0 if ($profile->{journeyMode} || 'off') eq 'genre_journey';
+    return 1;
+}
+
+sub _getJourneyTargetGenre {
+    my ($profile, $baseCount) = @_;
+    return () unless $profile && ref $profile eq 'HASH';
+    return () unless ($profile->{journeyMode} || 'off') eq 'genre_journey';
+    my $genres = _parseGenreJourney($profile->{genreJourney} || '');
+    return () unless @$genres;
+    my $steps = defined $profile->{genreJourneySteps} ? int($profile->{genreJourneySteps}) : 3;
+    $steps = 1 if $steps < 1;
+    $steps = 20 if $steps > 20;
+    my $count = defined $baseCount && $baseCount > 0 ? int($baseCount) : 0;
+    my $idx = int($count / $steps) % scalar(@$genres);
+    my $stepIn = ($count % $steps) + 1;
+    return ($genres->[$idx], $stepIn, $steps);
+}
+
+sub _isSeedJumpDue {
+    my ($profile, $baseCount) = @_;
+    return 0 unless $profile && ref $profile eq 'HASH';
+    return 0 unless ($profile->{journeyMode} || 'off') eq 'seed_jump';
+    my $interval = defined $profile->{seedJumpInterval} ? int($profile->{seedJumpInterval}) : 5;
+    $interval = 2 if $interval < 2;
+    $interval = 50 if $interval > 50;
+    my $count = defined $baseCount && $baseCount > 0 ? int($baseCount) : 0;
+    return ($count > 0 && ($count % $interval) == 0) ? 1 : 0;
+}
+
+sub _findExplorationSeedTracks {
+    my ($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef, $limit) = @_;
+    return [] unless $profile && ref $profile eq 'HASH';
+    $excludeUrlRef ||= {};
+    $limit = defined $limit ? int($limit) : 1;
+    $limit = 1 if $limit < 1;
+    $limit = 10 if $limit > 10;
+    my $wantTarget = defined $targetGenre && length $targetGenre;
+    my $wantAvoid = defined $avoidGenre && length $avoidGenre;
+    my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
+    my $urls = [];
+    eval {
+        my $dbh = Slim::Schema->dbh;
+        return unless $dbh;
+
+        # Prefer targeted genre_track query when looking for a specific Journey step so rare genres are found reliably.
+        if ($wantTarget && $dbh->can('selectall_arrayref')) {
+            my $gRows = eval { $dbh->selectall_arrayref('SELECT id, name FROM genres') };
+            my @matchIds;
+            if ($gRows && ref $gRows eq 'ARRAY') {
+                for my $gr (@$gRows) {
+                    next unless ref $gr eq 'ARRAY' && defined $gr->[0] && defined $gr->[1];
+                    push @matchIds, int($gr->[0]) if _matchesGenreToken($gr->[1], $targetGenre, $useFamilies);
+                }
+            }
+            if (@matchIds) {
+                my $ph = join(',', ('?') x scalar(@matchIds));
+                my ($gSql, @gArgs);
+                if (defined $libraryId && length $libraryId) {
+                    $gSql = "SELECT DISTINCT t.url FROM tracks t JOIN genre_track gt ON gt.track = t.id JOIN library_track lt ON lt.track = t.id WHERE lt.library = ? AND t.audio = 1 AND gt.genre IN ($ph) ORDER BY RANDOM() LIMIT 60";
+                    @gArgs = ($libraryId, @matchIds);
+                }
+                else {
+                    $gSql = "SELECT DISTINCT t.url FROM tracks t JOIN genre_track gt ON gt.track = t.id WHERE t.audio = 1 AND gt.genre IN ($ph) ORDER BY RANDOM() LIMIT 60";
+                    @gArgs = (@matchIds);
+                }
+                my $tRows = eval { $dbh->selectall_arrayref($gSql, undef, @gArgs) };
+                if ($tRows && ref $tRows eq 'ARRAY') {
+                    for my $tr (@$tRows) {
+                        push @$urls, $tr->[0] if ref $tr eq 'ARRAY' && defined $tr->[0] && length $tr->[0];
+                    }
+                }
+            }
+        }
+
+        if (!@$urls) {
+            my $sql;
+            my @args;
+            if (defined $libraryId && length $libraryId) {
+                $sql = 'SELECT t.url FROM library_track lt JOIN tracks t ON t.id = lt.track WHERE lt.library = ? AND t.audio = 1 ORDER BY RANDOM() LIMIT 60';
+                @args = ($libraryId);
+            }
+            else {
+                $sql = 'SELECT t.url FROM tracks t WHERE t.audio = 1 ORDER BY RANDOM() LIMIT 60';
+            }
+            my $sth = $dbh->prepare_cached($sql);
+            $sth->execute(@args);
+            while (my ($u) = $sth->fetchrow_array) {
+                push @$urls, $u if defined $u && length $u;
+            }
+            $sth->finish;
+        }
+    };
+    return [] unless @$urls;
+
+    my $metaMap = eval { _batchFetchPersistentMeta($urls) } || {};
+    my $minRating = defined $profile->{minRating} ? $profile->{minRating} : 0;
+    my $unratedMode = $profile->{unratedMode} || 'exclude';
+    my $minDur = $profile->{minDurationSec} || 0;
+    my $maxDur = $profile->{maxDurationSec} || 0;
+    my $rawMinYear = int($profile->{minYear} || 0);
+    my $rawMaxYear = int($profile->{maxYear} || 0);
+    my @found;
+    my %seenFound;
+    for my $u (@$urls) {
+        next if $excludeUrlRef->{$u} || $seenFound{$u};
+        next unless _isLocalFileUrl($u);
+        my $tr = _resolveTrackObject($u);
+        next unless $tr && $tr->can('url');
+        my $gn = ($tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
+        next if $wantTarget && !_matchesGenreToken($gn, $targetGenre, $useFamilies);
+        next if $wantAvoid && length $gn && _matchesGenreToken($gn, $avoidGenre, $useFamilies);
+        my $lmsPath = $u;
+        $lmsPath =~ s{^file://}{};
+        $lmsPath = eval { uri_unescape($lmsPath) } || $lmsPath;
+        next if _isExcludedTrack($tr, $lmsPath, $profile);
+        my $secs = ($tr->can('secs') && defined $tr->secs) ? $tr->secs : 0;
+        next if $minDur > 0 && $secs > 0 && $secs < $minDur;
+        next if $maxDur > 0 && $secs > 0 && $secs > $maxDur;
+        if ($rawMinYear > 0 || $rawMaxYear > 0) {
+            my $minYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMaxYear : $rawMinYear;
+            my $maxYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMinYear : $rawMaxYear;
+            my $yrInfo = _resolveEffectiveTrackYear($tr, $profile, 0);
+            my $trYear = int(($yrInfo && $yrInfo->{year}) || 0);
+            if ($trYear <= 0) {
+                next if ($profile->{unknownYearMode} || 'allow') eq 'exclude' && !($yrInfo && $yrInfo->{pending});
+            }
+            else {
+                next if $minYear > 0 && $trYear < $minYear;
+                next if $maxYear > 0 && $trYear > $maxYear;
+            }
+        }
+        if ($minRating > 0) {
+            my $rt = _getTrackRating($tr, $metaMap);
+            if (!defined $rt || $rt <= 0) {
+                next if $unratedMode eq 'exclude';
+            }
+            elsif ($rt < $minRating) {
+                next;
+            }
+        }
+        $seenFound{$u} = 1;
+        push @found, $tr;
+        last if scalar(@found) >= $limit;
+    }
+    return \@found;
+}
+
+sub _findExplorationSeedTrack {
+    my ($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef) = @_;
+    my $list = _findExplorationSeedTracks($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef, 1);
+    return ($list && @$list) ? $list->[0] : undef;
 }
 
 my $HAVE_NFD = eval { require Unicode::Normalize; 1 } ? 1 : 0;
@@ -4916,7 +5452,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.3.1 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.4.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -5291,10 +5827,12 @@ sub _buildCooldownSnapshot {
             next unless $u;
             next if $plSeen{$u}++;
             $plUrls{$u} = 1;
+            my $gName  = ($item->can('genre') && $item->genre) ? ($item->genre->name || '') : '';
             unshift @plEntries, {
                 url     => $u,
                 artist  => _normalizeArtistKey($artist),
                 album   => _normalizeAlbumKey($item->albumname || ''),
+                genre   => _normalizeGenreKey($gName),
                 songKey => $sk,
             };
         }
@@ -5330,10 +5868,12 @@ sub _buildCooldownSnapshot {
             $songKeys{$sk} = 1 if $sk;
             next if !$u || $seen{$u};
             $seen{$u} = 1;
+            my $gName  = ($p->can('genre') && $p->genre) ? ($p->genre->name || '') : '';
             push @combined, {
                 url     => $u,
                 artist  => _normalizeArtistKey($artist),
                 album   => _normalizeAlbumKey($p->albumname || ''),
+                genre   => _normalizeGenreKey($gName),
                 songKey => $sk,
             };
         }
@@ -5356,16 +5896,18 @@ sub _appendCooldownSnapshot {
     $snap->{songKeys}->{$sk} = 1 if $sk;
     return if !$u || $snap->{seen}->{$u};
     $snap->{seen}->{$u} = 1;
+    my $gName  = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
     push @{$snap->{combined}}, {
         url     => $u,
         artist  => _normalizeArtistKey($artist),
         album   => _normalizeAlbumKey($track->albumname || ''),
+        genre   => _normalizeGenreKey($gName),
         songKey => $sk,
     };
 }
 
 sub _violatesCooldown {
-    my ($client, $track, $pendingTracks, $profile, $snap) = @_;
+    my ($client, $track, $pendingTracks, $profile, $snap, $ignoreGenreCooldown) = @_;
     $profile ||= _buildLegacyProfile();
     $snap    ||= _buildCooldownSnapshot($client, $pendingTracks);
     my $combined = $snap->{combined};
@@ -5373,11 +5915,13 @@ sub _violatesCooldown {
     my $trackCd     = $profile->{trackCooldown}  || 0;
     my $artistCd    = $profile->{artistCooldown} || 0;
     my $albumCd     = $profile->{albumCooldown}  || 0;
+    my $genreCd     = (!$ignoreGenreCooldown && _isGenreCooldownActive($profile)) ? ($profile->{genreCooldown} || 0) : 0;
     my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
 
     my $candUrl    = $track->url;
     my $candArtist = _normalizeArtistKey($track->artistName || '');
     my $candAlbum  = _normalizeAlbumKey($track->albumname  || '');
+    my $candGenre  = _normalizeGenreKey(($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '');
 
     if ($dedupeSongs) {
         my $title = $track->can('title') ? ($track->title || '') : '';
@@ -5408,6 +5952,14 @@ sub _violatesCooldown {
         for my $i ($start .. $#$combined) {
             my $histAlbum = _normalizeAlbumKey($combined->[$i]->{album} || '');
             return 1 if $histAlbum && $histAlbum eq $candAlbum;
+        }
+    }
+
+    if ($genreCd > 0 && $candGenre) {
+        my $start = @$combined > $genreCd ? @$combined - $genreCd : 0;
+        for my $i ($start .. $#$combined) {
+            my $histGenre = _normalizeGenreKey($combined->[$i]->{genre} || '');
+            return 3 if $histGenre && $histGenre eq $candGenre;
         }
     }
 
@@ -5450,6 +6002,68 @@ sub _finalizeSelectionImpl {
 
     my $mixSource   = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
     my $sourceLabel = $mixSource eq 'bliss' ? 'Bliss Mixer' : 'MusicIP';
+
+    # Journey deferred rated fallback: if retries finished without filling wanted with target-genre
+    # matches, select the highest-scored non-matching rated candidates across all attempts before
+    # falling back to unrated tracks or Library View fallback.
+    if (
+        ($profile->{journeyMode} || 'off') eq 'genre_journey'
+        && length($state->{journeyTarget} || '')
+        && scalar @{$state->{selected}} < $state->{wanted}
+        && $state->{fallbackJourneyRated}
+        && scalar @{$state->{fallbackJourneyRated}}
+    ) {
+        my @rankedDeferred = sort {
+            ($b->{total} || 0) <=> ($a->{total} || 0)
+            || ($b->{acoustic} || 0) <=> ($a->{acoustic} || 0)
+        } @{$state->{fallbackJourneyRated}};
+        my $jFbCooldownSnap = _buildCooldownSnapshot($client, $state->{selected}, $state->{seeds});
+        my %alreadySelected = map { $_->url => 1 } @{$state->{selected}};
+        $state->{roundRunnerUps} ||= [];
+        my %seenDeferredRunner = map { ($_ && $_->{url}) ? ($_->{url} => 1) : () } @{$state->{roundRunnerUps}};
+        $seenDeferredRunner{$_->url} = 1 for @{$state->{selected}};
+
+        for my $cand (@rankedDeferred) {
+            my $needSelect = scalar(@{$state->{selected}}) < $state->{wanted};
+            last if !$needSelect && scalar(@{$state->{roundRunnerUps}}) >= 5;
+            my $track = $cand->{track};
+            next if !$track || $alreadySelected{$track->url};
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $jFbCooldownSnap, 0)) {
+                if ($needSelect) {
+                    my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
+                    $st->{$cdReason}++;
+                    _pushRejectedSample($state, $track, $cdReason, '');
+                }
+                next;
+            }
+            my $si = $cand->{scoreInfo}
+                ? { %{$cand->{scoreInfo}} }
+                : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50, route => 'rated' };
+            if ($needSelect) {
+                my $fbGenre = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+                $log->info(sprintf(
+                    'Accepted %s Journey fallback rated track "%s" by %s (rating=%s, genre=%s, score=%d) after retries found insufficient "%s" matches',
+                    $sourceLabel,
+                    ($track->title || $track->url),
+                    ($track->artistName || 'Unknown'),
+                    (defined $cand->{rating} ? $cand->{rating} : 'unrated'),
+                    (length $fbGenre ? $fbGenre : 'none'),
+                    ($cand->{total} || 0),
+                    $state->{journeyTarget}
+                ));
+                $state->{scoreByUrl} ||= {};
+                $state->{scoreByUrl}{$track->url} = $si;
+                push @{$state->{selected}}, $track;
+                _appendCooldownSnapshot($jFbCooldownSnap, $track);
+                $alreadySelected{$track->url} = 1;
+                $seenDeferredRunner{$track->url} = 1;
+            }
+            elsif (!$seenDeferredRunner{$track->url} && scalar(@{$state->{roundRunnerUps}}) < 5) {
+                $seenDeferredRunner{$track->url} = 1;
+                push @{$state->{roundRunnerUps}}, _buildCandidateEntry($track, $si, $cand->{rating});
+            }
+        }
+    }
 
     # Ratio fallback: prefer unrated mixer matches over LMS Nummermix when no rated tracks remain
     # Low-rated tracks (< minRating) are NEVER added. Next DSTM trigger retries the normal ratio.
@@ -5494,6 +6108,23 @@ sub _finalizeSelectionImpl {
 
         @rankedFallback = sort { $b->{score} <=> $a->{score} } @rankedFallback;
 
+        my $fbJourneyTarget = $state->{journeyTarget} || '';
+        if (($profile->{journeyMode} || 'off') eq 'genre_journey' && length $fbJourneyTarget && @rankedFallback > 1) {
+            my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
+            my (@fbMatch, @fbRest);
+            for my $cand (@rankedFallback) {
+                my $tr = $cand->{track};
+                my $gn = ($tr && $tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
+                if (_matchesGenreToken($gn, $fbJourneyTarget, $useFamilies)) {
+                    push @fbMatch, $cand;
+                }
+                else {
+                    push @fbRest, $cand;
+                }
+            }
+            @rankedFallback = (@fbMatch, @fbRest);
+        }
+
         my $fbCooldownSnap = _buildCooldownSnapshot($client, $state->{selected}, $state->{seeds});
         my %alreadySelected = map { $_->url => 1 } @{$state->{selected}};
         $state->{roundRunnerUps} ||= [];
@@ -5521,11 +6152,13 @@ sub _finalizeSelectionImpl {
                 route      => 'fallback_unrated',
             };
             if ($needSelect) {
+                my $fbGenre = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
                 $log->info(sprintf(
-                    'Accepted unrated %s fallback track "%s" by %s (acoustic=%d, taste=%d, score=%.1f) to avoid Nummermix',
+                    'Accepted unrated %s fallback track "%s" by %s (genre=%s, acoustic=%d, taste=%d, score=%.1f) to avoid Nummermix',
                     $sourceLabel,
                     ($track->title || $track->url),
                     ($track->artistName || 'Unknown'),
+                    (length $fbGenre ? $fbGenre : 'none'),
                     $cand->{acoustic},
                     $cand->{taste},
                     $cand->{score}
@@ -5678,6 +6311,28 @@ sub _finalizeSelectionImpl {
             $sortByTaste->(\@lvUnrated);
         }
 
+        my $lvJourneyTarget = $state->{journeyTarget} || '';
+        if (($profile->{journeyMode} || 'off') eq 'genre_journey' && length $lvJourneyTarget) {
+            my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
+            my $prioritizeLvGenre = sub {
+                my ($listRef) = @_;
+                return unless @$listRef > 1;
+                my (@m, @r);
+                for my $tr (@$listRef) {
+                    my $gn = ($tr && $tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
+                    if (_matchesGenreToken($gn, $lvJourneyTarget, $useFamilies)) {
+                        push @m, $tr;
+                    }
+                    else {
+                        push @r, $tr;
+                    }
+                }
+                @$listRef = (@m, @r);
+            };
+            $prioritizeLvGenre->(\@lvRated);
+            $prioritizeLvGenre->(\@lvUnrated);
+        }
+
         $state->{roundRunnerUps} ||= [];
         my %seenLvRunner = map { ($_ && $_->{url}) ? ($_->{url} => 1) : () } @{$state->{roundRunnerUps}};
         $seenLvRunner{$_->url} = 1 for @{$state->{selected}};
@@ -5705,11 +6360,13 @@ sub _finalizeSelectionImpl {
                 route      => 'library_view',
             };
             if ($needSelect) {
+                my $lvG = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
                 $log->info(sprintf(
-                    'Accepted Library View fallback track "%s" by %s (libraryView=%s, taste-aware).',
+                    'Accepted Library View fallback track "%s" by %s (libraryView=%s, genre=%s, taste-aware).',
                     ($track->title || $track->url),
                     ($track->artistName || 'Unknown'),
-                    $libraryId
+                    $libraryId,
+                    (length $lvG ? $lvG : 'none')
                 ));
                 $state->{scoreByUrl} ||= {};
                 $state->{scoreByUrl}{$track->url} = $si;
@@ -5784,7 +6441,7 @@ sub _finalizeSelectionImpl {
 
     if (!scalar @{$state->{selected}}) {
         $log->warn(sprintf(
-            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, year=%d, repeatDays=%d, songVersion=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, notPopular=%d, cooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
+            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, year=%d, repeatDays=%d, songVersion=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, notPopular=%d, cooldown=%d, genreCooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
             $state->{wanted},
             $state->{attempt},
             ($profile->{name} || $profile->{id} || 'default'),
@@ -5807,6 +6464,7 @@ sub _finalizeSelectionImpl {
             ($st->{ratingLow} || 0),
             ($st->{notPopular} || 0),
             ($st->{cooldown} || 0),
+            ($st->{genreCooldown} || 0),
             ($state->{elapsedMs} || 0)
         ));
     }
@@ -5826,10 +6484,12 @@ sub _finalizeSelectionImpl {
     $clientHistory{$cid} ||= [];
     for my $track (@{$state->{selected}}) {
         push @urls, $track->url;
+        my $gName = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
         push @{$clientHistory{$cid}}, {
             url     => $track->url,
             artist  => _normalizeArtistKey($track->artistName || ''),
             album   => _normalizeAlbumKey($track->albumname  || ''),
+            genre   => _normalizeGenreKey($gName),
             songKey => _buildSongVersionKey($track->artistName || '', $track->can('title') ? ($track->title || '') : ''),
         };
     }
@@ -5895,6 +6555,7 @@ sub _finalizeSelectionImpl {
             source          => $mixSource,
             seedTitle       => ($primarySeed && $primarySeed->can('title'))      ? ($primarySeed->title || '')      : '',
             seedArtist      => ($primarySeed && $primarySeed->can('artistName')) ? ($primarySeed->artistName || '') : '',
+            explorationNote => ($state->{explorationNote} || ''),
             selected        => \@liveSelected,
             topCandidates   => \@topCandidates,
             rejectedSamples => [ @{$state->{rejectedSamples} || []} ],
@@ -6236,6 +6897,7 @@ sub _startNextDryRunRound {
             ratingLow     => 0,
             notPopular    => 0,
             cooldown      => 0,
+            genreCooldown => 0,
         },
     };
 
@@ -6255,7 +6917,7 @@ sub _finalizeDryRunRound {
 
     my $st = $state->{skipStats} || {};
     my $sk = $job->{skipSummary};
-    for my $k (qw(lines dups notInDb libraryView genre excluded duration year repeatDays songVersion unrated unratedNoSlot ratingLow notPopular cooldown)) {
+    for my $k (qw(lines dups notInDb libraryView genre excluded duration year repeatDays songVersion unrated unratedNoSlot ratingLow notPopular cooldown genreCooldown)) {
         $sk->{$k} = ($sk->{$k} || 0) + ($st->{$k} || 0);
     }
 
@@ -6328,6 +6990,7 @@ sub _finalizeDryRunRound {
             url     => $u,
             artist  => _normalizeArtistKey($artist),
             album   => _normalizeAlbumKey($album),
+            genre   => _normalizeGenreKey($genre),
             songKey => _buildSongVersionKey($artist, $title),
         };
         push @{$job->{seedQueue}}, $track;
@@ -6771,6 +7434,7 @@ sub replaceLiveDstmTrack {
         url     => $newUrl,
         artist  => _normalizeArtistKey($cand->{artist} || ''),
         album   => _normalizeAlbumKey($cand->{album}  || ''),
+        genre   => _normalizeGenreKey($cand->{genre}  || ''),
         songKey => _buildSongVersionKey($cand->{artist} || '', $cand->{title} || ''),
     };
     if (@{$clientHistory{$cid}} > 100) {

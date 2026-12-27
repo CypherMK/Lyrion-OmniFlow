@@ -44,6 +44,9 @@ sub handler {
     }
     $params->{libraryViews} = \@views;
 
+    my $libGenres = eval { Plugins::OmniFlow::Plugin::_getLibraryGenresWithCounts(60) };
+    $params->{libraryGenres} = ($libGenres && ref $libGenres eq 'ARRAY') ? $libGenres : [];
+
     my @players;
     eval {
         require Slim::Player::Client;

@@ -1367,7 +1367,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -2669,6 +2669,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                     lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0,
                     excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0,
                     unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0,
+                    genreCooldown => 0,
                 },
             };
         };
@@ -2712,6 +2713,276 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     ok(exists $main::TRACKINFO_PROVIDERS{'omniflowMixFromHere'}, 'initPlugin registers TrackInfo MixFromHere provider');
     ok(exists $main::TRACKINFO_PROVIDERS{'omniflowLiveMenu'}, 'initPlugin registers TrackInfo LiveMenu provider for Now Playing/Playlist');
     is(Plugins::OmniFlow::Plugin->playerMenu(), 'PLUGINS', 'playerMenu returns PLUGINS for Classic SB Extras menu');
+
+    # --- v1.4.0 Flow Exploration & Journey ---
+    is(Plugins::OmniFlow::Plugin::_normalizeGenreKey('  Hip-Hop / Rap  '), 'hip hop / rap', 'v1.4.0 _normalizeGenreKey normalizes hyphens and spaces');
+    my $parsedJ = Plugins::OmniFlow::Plugin::_parseGenreJourney('Rock|Indie, pop; Dance/House, rock|indie -> Hip-Hop|Rap');
+    is(join(',', @$parsedJ), 'Rock|Indie,pop,Dance/House,Hip-Hop|Rap', 'v1.4.0 _parseGenreJourney preserves grouped | and / tokens, splits arrows, and deduplicates');
+    my $altsJ = Plugins::OmniFlow::Plugin::_splitGenreStepAlternatives('Dance | House / Electronic | house');
+    is(join(',', @$altsJ), 'Dance,House,Electronic', 'v1.4.0 _splitGenreStepAlternatives splits | and / and deduplicates');
+    ok(Plugins::OmniFlow::Plugin::_matchesGenreToken('Alternative Rock', 'rock', 1), 'v1.4.0 _matchesGenreToken matches word-boundary subgenre');
+    ok(Plugins::OmniFlow::Plugin::_matchesGenreToken('Hip Hop', 'Hip-Hop', 1), 'v1.4.0 _matchesGenreToken normalizes hyphen vs space');
+    ok(Plugins::OmniFlow::Plugin::_matchesGenreToken('Rap', 'Hip-Hop', 1), 'v1.4.0 _matchesGenreToken matches genre family Hip-Hop <-> Rap');
+    ok(Plugins::OmniFlow::Plugin::_matchesGenreToken('Electronic', 'Dance', 1), 'v1.4.0 _matchesGenreToken matches genre family Dance <-> Electronic');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Rap', 'Hip-Hop', 0), 'v1.4.0 _matchesGenreToken strict mode (genreFamilies=0) rejects Rap for Hip-Hop');
+    ok(Plugins::OmniFlow::Plugin::_matchesGenreToken('House', 'Dance|House|Electronic', 0), 'v1.4.0 _matchesGenreToken matches grouped step alternative in strict mode');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Nebraska', 'ska', 1), 'v1.4.0 _matchesGenreToken uses word boundaries (ska != Nebraska)');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Lollipop', 'pop', 1), 'v1.4.0 _matchesGenreToken uses word boundaries (pop != Lollipop)');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Jazz', 'Rock', 1), 'v1.4.0 _matchesGenreToken rejects unrelated genre');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Rock', 'Synth-Pop', 1), 'v1.4.0 _matchesGenreToken prevents Rock from leaking into Synth-Pop via pop rock');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Pop', 'Synth-Pop', 1), 'v1.4.0 _matchesGenreToken keeps subgenre Synth-Pop focused without matching broad Pop');
+    ok(Plugins::OmniFlow::Plugin::_matchesGenreToken('Synthpop', 'Synth-Pop', 1), 'v1.4.0 _matchesGenreToken matches Synthpop/Electropop peer for Synth-Pop');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Rock', 'Hard Rock', 1), 'v1.4.0 _matchesGenreToken keeps Hard Rock focused without matching generic Rock');
+    ok(Plugins::OmniFlow::Plugin::_matchesGenreToken('Hard Rock', 'Rock', 1), 'v1.4.0 _matchesGenreToken allows broad Rock parent to match Hard Rock');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Rock', 'Pop', 1), 'v1.4.0 _matchesGenreToken prevents generic Rock from matching Pop');
+    ok(!Plugins::OmniFlow::Plugin::_matchesGenreToken('Rock', 'Folk', 1), 'v1.4.0 _matchesGenreToken prevents generic Rock from matching Folk');
+
+    my $jProf = { journeyMode => 'genre_journey', genreJourney => 'Rock, Pop, Dance', genreJourneySteps => 2, genreCooldown => 3, mixGenre => 0, genreFamilies => 1 };
+    my ($tg0, $si0, $st0) = Plugins::OmniFlow::Plugin::_getJourneyTargetGenre($jProf, 0);
+    is("$tg0:$si0/$st0", 'Rock:1/2', 'v1.4.0 genre journey step 0 targets Rock 1/2');
+    my ($tg2, $si2, $st2) = Plugins::OmniFlow::Plugin::_getJourneyTargetGenre($jProf, 2);
+    is("$tg2:$si2/$st2", 'Pop:1/2', 'v1.4.0 genre journey rotates to Pop at count=2');
+    my ($tg6, $si6, $st6) = Plugins::OmniFlow::Plugin::_getJourneyTargetGenre($jProf, 6);
+    is("$tg6:$si6/$st6", 'Rock:1/2', 'v1.4.0 genre journey wraps back to Rock at count=6');
+    ok(!Plugins::OmniFlow::Plugin::_isGenreCooldownActive($jProf), 'v1.4.0 genreCooldown auto-pauses in genre_journey mode');
+    ok(!Plugins::OmniFlow::Plugin::_isGenreCooldownActive({ genreCooldown => 2, mixGenre => 1, journeyMode => 'off' }), 'v1.4.0 genreCooldown auto-pauses when mixGenre is enabled');
+    ok(Plugins::OmniFlow::Plugin::_isGenreCooldownActive({ genreCooldown => 2, mixGenre => 0, journeyMode => 'off' }), 'v1.4.0 genreCooldown activates normally');
+
+    my $sjProf = { journeyMode => 'seed_jump', seedJumpInterval => 4 };
+    ok(!Plugins::OmniFlow::Plugin::_isSeedJumpDue($sjProf, 0), 'v1.4.0 seed jump not due at count=0');
+    ok(!Plugins::OmniFlow::Plugin::_isSeedJumpDue($sjProf, 3), 'v1.4.0 seed jump not due at count=3');
+    ok(Plugins::OmniFlow::Plugin::_isSeedJumpDue($sjProf, 4), 'v1.4.0 seed jump due at count=4');
+
+    my $gcClient = MockClient->new('cc:dd:ee:00:00:01');
+    my $gcTrackRock = MockTrack->new(id => 9901, url => 'file:///music/v14/rock1.flac', title => 'Rock One', artist => 'RA', album => 'RAlb', genre => 'Rock', secs => 200);
+    my $gcTrackRock2 = MockTrack->new(id => 9902, url => 'file:///music/v14/rock2.flac', title => 'Rock Two', artist => 'RB', album => 'RAlb2', genre => 'Rock', secs => 200);
+    my $gcTrackPop = MockTrack->new(id => 9903, url => 'file:///music/v14/pop1.flac', title => 'Pop One', artist => 'PA', album => 'PAlb', genre => 'Pop', secs => 200);
+    my $gcSnap = {
+        combined => [{ url => $gcTrackRock->url, artist => 'ra', album => 'ralb', genre => 'rock', songKey => '' }],
+        seen     => { $gcTrackRock->url => 1 },
+        songKeys => {},
+    };
+    my $gcProf = { genreCooldown => 2, mixGenre => 0, journeyMode => 'off', trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, dedupeSongVersions => 0 };
+    is(Plugins::OmniFlow::Plugin::_violatesCooldown($gcClient, $gcTrackRock2, [], $gcProf, $gcSnap, 0), 3, 'v1.4.0 _violatesCooldown returns 3 for genreCooldown');
+    is(Plugins::OmniFlow::Plugin::_violatesCooldown($gcClient, $gcTrackRock2, [], $gcProf, $gcSnap, 1), 0, 'v1.4.0 _violatesCooldown ignores genreCooldown when fallback flag set');
+    is(Plugins::OmniFlow::Plugin::_violatesCooldown($gcClient, $gcTrackPop, [], $gcProf, $gcSnap, 0), 0, 'v1.4.0 _violatesCooldown allows different genre');
+    is(Plugins::OmniFlow::Plugin::_violatesCooldown($gcClient, $gcTrackRock2, [], { %$gcProf, mixGenre => 1 }, $gcSnap, 0), 0, 'v1.4.0 _violatesCooldown ignores genreCooldown when mixGenre=1');
+
+    # Safe fallback in _evaluateCandidateTracks when genreCooldown blocks all candidates
+    local $main::TRACKS_BY_URL{$gcTrackRock->url}  = $gcTrackRock;
+    local $main::TRACKS_BY_URL{$gcTrackRock2->url} = $gcTrackRock2;
+    local $main::TRACKS_BY_URL{$gcTrackPop->url}   = $gcTrackPop;
+    local $main::MOCK_PERSISTENT{$gcTrackRock->url}  = { rating => 80 };
+    local $main::MOCK_PERSISTENT{$gcTrackRock2->url} = { rating => 80 };
+    local $main::MOCK_PERSISTENT{$gcTrackPop->url}   = { rating => 80 };
+    my $fbState = {
+        client => $gcClient,
+        profile => { %$gcProf, id => 'default', name => 'GC', minRating => 60, unratedMode => 'exclude', mixSource => 'musicip', popularityMode => 'off', tasteSource => 'off', wanted => 1 },
+        libraryId => '', seeds => [$gcTrackRock], seedUrlSet => { $gcTrackRock->url => 1 },
+        wanted => 1, selected => [], fallbackUnrated => [], seenUrls => {},
+        dryRun => 1, dryRunHistory => [{ url => $gcTrackRock->url, artist => 'ra', album => 'ralb', genre => 'rock', songKey => '' }],
+        unratedSlots => 0, elapsedMs => 0, tasteCached => 0, tasteChecked => 0, tasteHits => 0,
+        skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+    };
+    Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($fbState, $gcTrackRock, [$gcTrackRock2], 'MusicIP');
+    is(scalar(@{$fbState->{selected}}), 1, 'v1.4.0 genreCooldown falls back instead of starving mix to 0 tracks');
+    is($fbState->{skipStats}{genreCooldown}, 1, 'v1.4.0 genreCooldown records blocked attempt before fallback');
+
+    # Drift rotation selects deeper candidate
+    my $driftState = {
+        client => $gcClient,
+        profile => { %$gcProf, genreCooldown => 0, journeyMode => 'drift', driftStrength => 50, id => 'default', name => 'Drift', minRating => 60, unratedMode => 'exclude', mixSource => 'musicip', popularityMode => 'off', tasteSource => 'off' },
+        libraryId => '', seeds => [$gcTrackRock], seedUrlSet => { $gcTrackRock->url => 1 },
+        wanted => 1, selected => [], fallbackUnrated => [], seenUrls => {},
+        dryRun => 1, dryRunHistory => [],
+        unratedSlots => 0, elapsedMs => 0, tasteCached => 0, tasteChecked => 0, tasteHits => 0,
+        skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+    };
+    Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($driftState, $gcTrackRock, [$gcTrackRock2, $gcTrackPop], 'MusicIP');
+    is(($driftState->{selected}[0] ? $driftState->{selected}[0]->url : ''), $gcTrackPop->url, 'v1.4.0 drift mode shifts selection deeper in candidate list');
+
+    # Regression test: _findExplorationSeedTrack runs cleanly with exclusions, duration, and rating filters (no undefined subs)
+    {
+        my $seedShort = MockTrack->new(id => 9910, url => 'file:///music/v14/short_pop.flac', title => 'Short Pop', artist => 'PA', album => 'PAlb', genre => 'Pop', secs => 45);
+        my $seedExcl  = MockTrack->new(id => 9911, url => 'file:///music/v14/Holiday/excl_pop.flac', title => 'Excl Pop', artist => 'PB', album => 'PAlb', genre => 'Pop', secs => 210);
+        my $seedGood  = MockTrack->new(id => 9912, url => 'file:///music/v14/good_pop.flac', title => 'Good Pop', artist => 'PC', album => 'PAlb', genre => 'Pop', secs => 220);
+        local $main::TRACKS_BY_URL{$seedShort->url} = $seedShort;
+        local $main::TRACKS_BY_URL{$seedExcl->url}  = $seedExcl;
+        local $main::TRACKS_BY_URL{$seedGood->url}  = $seedGood;
+        local $main::MOCK_PERSISTENT{$seedShort->url} = { rating => 90 };
+        local $main::MOCK_PERSISTENT{$seedExcl->url}  = { rating => 90 };
+        local $main::MOCK_PERSISTENT{$seedGood->url}  = { rating => 85 };
+        my $fakeSth = bless { rows => [ [$seedShort->url], [$seedExcl->url], [$seedGood->url] ], idx => 0 }, 'LocalSeedSth';
+        {
+            no warnings 'once';
+            *LocalSeedSth::execute = sub { 1 };
+            *LocalSeedSth::fetchrow_array = sub {
+                my $s = shift;
+                return () if $s->{idx} >= @{$s->{rows}};
+                return @{$s->{rows}[$s->{idx}++]};
+            };
+            *LocalSeedSth::finish = sub { 1 };
+        }
+        my $fakeDbh = bless { sth => $fakeSth }, 'LocalSeedDbh';
+        {
+            no warnings 'once';
+            *LocalSeedDbh::prepare_cached = sub { shift->{sth} };
+            *LocalSeedDbh::selectall_arrayref = sub {
+                my ($self, $sql, $attr, @urls) = @_;
+                return [ map {
+                    my $m = $main::MOCK_PERSISTENT{$_} || {};
+                    [ $_, $m->{rating}, $m->{lastPlayed} || 0 ];
+                } @urls ];
+            };
+        }
+        no warnings 'redefine';
+        local *Slim::Schema::dbh = sub { $fakeDbh };
+        my $seedProf = {
+            minRating => 60,
+            unratedMode => 'exclude',
+            minDurationSec => 90,
+            maxDurationSec => 400,
+            excludedPathPatterns => '/Holiday/',
+        };
+        my $foundSeed = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack($seedProf, '', 'Pop', '', {});
+        is(($foundSeed ? $foundSeed->url : ''), $seedGood->url, 'v1.4.0 _findExplorationSeedTrack skips short/excluded tracks and returns eligible target genre seed');
+
+        # _findExplorationSeedTracks returns up to N target seeds for retry attempts
+        my $seedGood2 = MockTrack->new(id => 9913, url => 'file:///music/v14/good_pop2.flac', title => 'Good Pop 2', artist => 'PD', album => 'PAlb2', genre => 'Pop', secs => 230);
+        local $main::TRACKS_BY_URL{$seedGood2->url} = $seedGood2;
+        local $main::MOCK_PERSISTENT{$seedGood2->url} = { rating => 85 };
+        $fakeSth->{rows} = [ [$seedGood->url], [$seedGood2->url] ];
+        $fakeSth->{idx} = 0;
+        my $multiSeeds = Plugins::OmniFlow::Plugin::_findExplorationSeedTracks($seedProf, '', 'Pop', '', {}, 3);
+        is(scalar(@$multiSeeds), 2, 'v1.4.0 _findExplorationSeedTracks returns multiple eligible target seeds for Journey retries');
+
+        # Seed jump avoidGenre respects genreFamilies flag
+        my $houseSeed = MockTrack->new(id => 99131, url => 'file:///music/v14/house_one.flac', title => 'House One', artist => 'HO', album => 'HAlb', genre => 'House', secs => 220);
+        local $main::TRACKS_BY_URL{$houseSeed->url} = $houseSeed;
+        local $main::MOCK_PERSISTENT{$houseSeed->url} = { rating => 85 };
+        $fakeSth->{rows} = [ [$houseSeed->url] ];
+        $fakeSth->{idx} = 0;
+        my $jumpAvoidFam = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack({ %$seedProf, genreFamilies => 1 }, '', '', 'Electronic', {});
+        ok(!$jumpAvoidFam, 'v1.4.0 seed_jump avoidGenre skips House when jumping from Electronic with genreFamilies=1');
+        $fakeSth->{idx} = 0;
+        my $jumpAvoidStrict = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack({ %$seedProf, genreFamilies => 0 }, '', '', 'Electronic', {});
+        is(($jumpAvoidStrict ? $jumpAvoidStrict->url : ''), $houseSeed->url, 'v1.4.0 seed_jump avoidGenre allows House when jumping from Electronic with genreFamilies=0');
+
+        # _finalizeSelectionImpl fallbackUnrated prioritizes journeyTarget first and falls back to rest when none match
+        my $fbRock = MockTrack->new(id => 9914, url => 'file:///music/v14/unr_rock.flac', title => 'Unr Rock', artist => 'UR1', album => 'UAlb1', genre => 'Rock', secs => 200);
+        my $fbDisco = MockTrack->new(id => 9915, url => 'file:///music/v14/unr_disco.flac', title => 'Unr Disco', artist => 'UD1', album => 'UAlb2', genre => 'Disco', secs => 200);
+        local $main::TRACKS_BY_URL{$fbRock->url}  = $fbRock;
+        local $main::TRACKS_BY_URL{$fbDisco->url} = $fbDisco;
+        my $jFbState = {
+            client          => MockClient->new('cc:dd:ee:00:00:99'),
+            profile         => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'jfb', name => 'JFB', unratedMode => 'ratio', fallbackBehavior => 'retry_next_seed', journeyMode => 'genre_journey', genreJourney => 'Disco', genreFamilies => 1, tasteSource => 'off', popularityMode => 'off' },
+            libraryId       => '',
+            libraryViewSize => 0,
+            seeds           => [],
+            extraViewSeeds  => [],
+            seedUrlSet      => {},
+            attempt         => 1,
+            maxRetries      => 1,
+            wanted          => 1,
+            unratedSlots    => 0,
+            journeyTarget   => 'Disco',
+            explorationNote => 'Journey: Disco (1/2)',
+            selected        => [],
+            fallbackUnrated => [
+                { track => $fbRock, acoustic => 95, pop => 0 },
+                { track => $fbDisco, acoustic => 60, pop => 0 },
+            ],
+            seenUrls        => {},
+            elapsedMs       => 1,
+            skipStats       => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+            cb              => sub {},
+        };
+        Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($jFbState);
+        is(($jFbState->{selected}[0] ? $jFbState->{selected}[0]->url : ''), $fbDisco->url, 'v1.4.0 fallbackUnrated prioritizes journeyTarget (Disco) over higher-acoustic non-match (Rock)');
+
+        my $jFbNoneState = {
+            %$jFbState,
+            selected        => [],
+            journeyTarget   => 'Classical',
+            fallbackUnrated => [ { track => $fbRock, acoustic => 95, pop => 0 } ],
+            cb              => sub {},
+        };
+        Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($jFbNoneState);
+        is(($jFbNoneState->{selected}[0] ? $jFbNoneState->{selected}[0]->url : ''), $fbRock->url, 'v1.4.0 fallbackUnrated safely falls back to existing candidate when no track matches journeyTarget');
+
+        # _getLibraryGenresWithCounts returns sorted genre list with counts
+        {
+            my $gDbh = bless {}, 'LocalGenreDbh';
+            {
+                no warnings 'once';
+                *LocalGenreDbh::selectall_arrayref = sub {
+                    return [ ['Rock', 120], ['Electronic', 45], ['Hip-Hop', 18] ];
+                };
+            }
+            local *Slim::Schema::dbh = sub { $gDbh };
+            my $libGenres = Plugins::OmniFlow::Plugin::_getLibraryGenresWithCounts(60);
+            is(scalar(@$libGenres), 3, 'v1.4.0 _getLibraryGenresWithCounts returns library genres');
+            is("$libGenres->[0]{name}:$libGenres->[0]{count}", 'Rock:120', 'v1.4.0 _getLibraryGenresWithCounts preserves name and count');
+        }
+
+        # Deferred Journey retry behavior: Attempt 1 with only non-matching rated track defers it so Attempt 2 can pick target genre
+        my $defSeed  = MockTrack->new(id => 9919, url => 'file:///music/v14/def_seed.flac', title => 'Def Seed', artist => 'DS', album => 'DSAlb', genre => 'Disco', secs => 200);
+        my $defPop   = MockTrack->new(id => 9920, url => 'file:///music/v14/def_pop.flac', title => 'Def Pop', artist => 'DP', album => 'DPAlb', genre => 'Pop', secs => 200);
+        my $defDisco = MockTrack->new(id => 9921, url => 'file:///music/v14/def_disco.flac', title => 'Def Disco', artist => 'DD', album => 'DDAlb', genre => 'Disco', secs => 200);
+        my $defUnr   = MockTrack->new(id => 9922, url => 'file:///music/v14/def_unr.flac', title => 'Def Unr', artist => 'DU', album => 'DUAlb', genre => 'Pop', secs => 200);
+        local $main::TRACKS_BY_URL{$defSeed->url}  = $defSeed;
+        local $main::TRACKS_BY_URL{$defPop->url}   = $defPop;
+        local $main::TRACKS_BY_URL{$defDisco->url} = $defDisco;
+        local $main::TRACKS_BY_URL{$defUnr->url}   = $defUnr;
+        local $main::MOCK_PERSISTENT{$defSeed->url}  = { rating => 90 };
+        local $main::MOCK_PERSISTENT{$defPop->url}   = { rating => 90 };
+        local $main::MOCK_PERSISTENT{$defDisco->url} = { rating => 80 };
+        local $main::MOCK_PERSISTENT{$defUnr->url}   = {};
+
+        my $defState = {
+            client               => MockClient->new('cc:dd:ee:00:00:88'),
+            profile              => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'jdef', name => 'JDef', minRating => 60, unratedMode => 'ratio', unratedRatioCount => 1, unratedRatioInterval => 10, fallbackBehavior => 'retry_next_seed', journeyMode => 'genre_journey', genreJourney => 'Disco', genreFamilies => 1, tasteSource => 'off', popularityMode => 'off', maxRetries => 2 },
+            libraryId            => '',
+            libraryViewSize      => 0,
+            seeds                => [$defSeed],
+            extraViewSeeds       => [],
+            seedUrlSet           => { $defSeed->url => 1 },
+            attempt              => 1,
+            maxRetries           => 2,
+            wanted               => 1,
+            unratedSlots         => 0,
+            journeyTarget        => 'Disco',
+            explorationNote      => 'Journey: Disco (1/2)',
+            selected             => [],
+            fallbackJourneyRated => [],
+            fallbackUnrated      => [],
+            seenUrls             => {},
+            elapsedMs            => 1,
+            skipStats            => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+            cb                   => sub {},
+        };
+        no warnings 'redefine';
+        local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub { };
+        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($defState, $defSeed, [{ track => $defPop, url => $defPop->url, lmsPath => '/music/v14/def_pop.flac' }], 'MusicIP');
+        is(scalar(@{$defState->{selected}}), 0, 'v1.4.0 Attempt 1 defers non-matching rated candidate when retries remain');
+        is(scalar(@{$defState->{fallbackJourneyRated}}), 1, 'v1.4.0 deferred non-matching rated track queued in fallbackJourneyRated');
+
+        $defState->{attempt} = 2;
+        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($defState, $defSeed, [{ track => $defDisco, url => $defDisco->url, lmsPath => '/music/v14/def_disco.flac' }], 'MusicIP');
+        is(($defState->{selected}[0] ? $defState->{selected}[0]->url : ''), $defDisco->url, 'v1.4.0 Attempt 2 accepts target-genre match (Disco) instead of Attempt 1 Pop track');
+
+        # When all retries yield 0 target-genre matches, _finalizeSelectionImpl falls back to deferred rated before unrated fallback
+        my $defFbState = {
+            %$defState,
+            attempt              => 2,
+            selected             => [],
+            fallbackJourneyRated => [ { track => $defPop, rating => 90, scoreInfo => { acoustic => 80, taste => 0, tasteBasis => 'off', pop => 0, total => 80, route => 'rated' }, acoustic => 80, total => 80 } ],
+            fallbackUnrated      => [ { track => $defUnr, acoustic => 95, pop => 0 } ],
+            cb                   => sub {},
+        };
+        Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($defFbState);
+        is(($defFbState->{selected}[0] ? $defFbState->{selected}[0]->url : ''), $defPop->url, 'v1.4.0 _finalizeSelectionImpl prefers deferred rated fallback over unrated fallback when retries find no genre match');
+    }
 }
 
 print "1..$tests\n";
