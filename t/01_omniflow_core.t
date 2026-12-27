@@ -2665,7 +2665,11 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 selected        => [],
                 roundRunnerUps  => [],
                 rejectedSamples => [{ reason => 'ratingLow', title => 'Evict Test', artist => 'Artist' }],
-                skipStats       => {},
+                skipStats       => {
+                    lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0,
+                    excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0,
+                    unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0,
+                },
             };
         };
         my @evClients = map { MockClient->new(sprintf('aa:bb:cc:00:00:%02x', $_)) } (1 .. 33);

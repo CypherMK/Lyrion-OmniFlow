@@ -78,32 +78,7 @@ def check_html(mod: str) -> None:
 
 
 def check_integrity(mod: str) -> None:
-    with open(f"{mod}/Plugin.pm", "r", encoding="utf-8") as f:
-        m = re.search(r"our\s+\$VERSION\s*=\s*'([^']+)'", f.read())
-    plugin_ver = m.group(1) if m else None
-
-    tree = ET.parse(f"{mod}/install.xml")
-    install_ver = tree.getroot().findtext("version")
-    assert install_ver, f"Could not find <version> in {mod}/install.xml"
-
-    if os.path.exists("repo.xml"):
-        repo_tree = ET.parse("repo.xml")
-        repo_plugin = repo_tree.getroot().find("./plugins/plugin")
-        assert repo_plugin is not None and repo_plugin.attrib.get("version"), "Missing <plugin version> in repo.xml"
-        repo_url = (repo_plugin.findtext("url") or "").strip()
-        assert repo_url.startswith("https://"), f"Invalid repo.xml <url>: {repo_url}"
-        repo_sha = (repo_plugin.findtext("sha") or "").strip()
-        if not re.fullmatch(r"[0-9a-f]{40}", repo_sha):
-            print(
-                f"ERROR: repo.xml <sha> must be a 40-char hex SHA-1 (got {repo_sha!r}); "
-                "let release.yml update repo.xml after publishing the zip.",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-        repo_ver = repo_plugin.attrib.get("version")
-    else:
-        repo_ver = "pending-first-release"
-
+    # Run control-byte and ASCII checks before XML/text parsing so corrupted files emit clean errors.
     for rel in [
         f"{mod}/Plugin.pm",
         f"{mod}/Settings.pm",
@@ -129,11 +104,38 @@ def check_integrity(mod: str) -> None:
         f"{mod}/HTML/EN/plugins/{mod}/html/images/icon.svg",
         f"{mod}/install.xml",
         f"{mod}/repo.xml",
+        "repo.xml",
     ]:
         p = pathlib.Path(rel)
         if p.is_file() and any(b > 127 for b in p.read_bytes()):
             print(f"ERROR: non-ASCII byte found in {rel}", file=sys.stderr)
             sys.exit(1)
+
+    with open(f"{mod}/Plugin.pm", "r", encoding="utf-8") as f:
+        m = re.search(r"our\s+\$VERSION\s*=\s*'([^']+)'", f.read())
+    plugin_ver = m.group(1) if m else None
+
+    tree = ET.parse(f"{mod}/install.xml")
+    install_ver = tree.getroot().findtext("version")
+    assert install_ver, f"Could not find <version> in {mod}/install.xml"
+
+    if os.path.exists("repo.xml"):
+        repo_tree = ET.parse("repo.xml")
+        repo_plugin = repo_tree.getroot().find("./plugins/plugin")
+        assert repo_plugin is not None and repo_plugin.attrib.get("version"), "Missing <plugin version> in repo.xml"
+        repo_url = (repo_plugin.findtext("url") or "").strip()
+        assert repo_url.startswith("https://"), f"Invalid repo.xml <url>: {repo_url}"
+        repo_sha = (repo_plugin.findtext("sha") or "").strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", repo_sha):
+            print(
+                f"ERROR: repo.xml <sha> must be a 40-char hex SHA-1 (got {repo_sha!r}); "
+                "let release.yml update repo.xml after publishing the zip.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        repo_ver = repo_plugin.attrib.get("version")
+    else:
+        repo_ver = "pending-first-release"
 
     plugin_pm_path = pathlib.Path(f"{mod}/Plugin.pm")
     if plugin_pm_path.is_file():
