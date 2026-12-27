@@ -2008,7 +2008,7 @@
 
       var sk = data.skipSummary || {};
       var skipParts = [];
-      ['ratingLow', 'notPopular', 'unrated', 'unratedNoSlot', 'repeatDays', 'songVersion', 'cooldown', 'excluded', 'duration', 'year', 'genre', 'libraryView', 'dups', 'notInDb'].forEach(function (k) {
+      ['ratingLow', 'notPopular', 'unrated', 'unratedNoSlot', 'repeatDays', 'songVersion', 'cooldown', 'genreCooldown', 'excluded', 'duration', 'year', 'genre', 'libraryView', 'dups', 'notInDb'].forEach(function (k) {
         if (sk[k]) skipParts.push(k + '=' + sk[k]);
       });
 

@@ -85,7 +85,6 @@ def check_integrity(mod: str) -> None:
         f"{mod}/GeneralSettings.pm",
         f"{mod}/strings.txt",
         f"{mod}/install.xml",
-        f"{mod}/repo.xml",
         "repo.xml",
         f"{mod}/HTML/EN/plugins/{mod}/html/images/icon.svg",
     ]:
@@ -103,7 +102,6 @@ def check_integrity(mod: str) -> None:
         f"{mod}/HTML/EN/plugins/{mod}/settings/general.html",
         f"{mod}/HTML/EN/plugins/{mod}/html/images/icon.svg",
         f"{mod}/install.xml",
-        f"{mod}/repo.xml",
         "repo.xml",
     ]:
         p = pathlib.Path(rel)

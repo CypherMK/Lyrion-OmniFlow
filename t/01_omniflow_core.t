@@ -2961,15 +2961,21 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             skipStats            => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
             cb                   => sub {},
         };
-        no warnings 'redefine';
-        local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub { };
-        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($defState, $defSeed, [{ track => $defPop, url => $defPop->url, lmsPath => '/music/v14/def_pop.flac' }], 'MusicIP');
-        is(scalar(@{$defState->{selected}}), 0, 'v1.4.0 Attempt 1 defers non-matching rated candidate when retries remain');
-        is(scalar(@{$defState->{fallbackJourneyRated}}), 1, 'v1.4.0 deferred non-matching rated track queued in fallbackJourneyRated');
+        {
+            no warnings 'redefine';
+            local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub { };
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($defState, $defSeed, [{ track => $defPop, url => $defPop->url, lmsPath => '/music/v14/def_pop.flac' }], 'MusicIP');
+            is(scalar(@{$defState->{selected}}), 0, 'v1.4.0 Attempt 1 defers non-matching rated candidate when retries remain');
+            is(scalar(@{$defState->{fallbackJourneyRated}}), 1, 'v1.4.0 deferred non-matching rated track queued in fallbackJourneyRated');
 
-        $defState->{attempt} = 2;
-        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($defState, $defSeed, [{ track => $defDisco, url => $defDisco->url, lmsPath => '/music/v14/def_disco.flac' }], 'MusicIP');
-        is(($defState->{selected}[0] ? $defState->{selected}[0]->url : ''), $defDisco->url, 'v1.4.0 Attempt 2 accepts target-genre match (Disco) instead of Attempt 1 Pop track');
+            # N-16: repeating the same deferred track across attempts does not duplicate fallbackJourneyRated
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($defState, $defSeed, [{ track => $defPop, url => $defPop->url, lmsPath => '/music/v14/def_pop.flac' }], 'MusicIP');
+            is(scalar(@{$defState->{fallbackJourneyRated}}), 1, 'v1.4.0 N-16 fallbackJourneyRated deduplicates repeated candidate URLs across attempts');
+
+            $defState->{attempt} = 2;
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($defState, $defSeed, [{ track => $defDisco, url => $defDisco->url, lmsPath => '/music/v14/def_disco.flac' }], 'MusicIP');
+            is(($defState->{selected}[0] ? $defState->{selected}[0]->url : ''), $defDisco->url, 'v1.4.0 Attempt 2 accepts target-genre match (Disco) instead of Attempt 1 Pop track');
+        }
 
         # When all retries yield 0 target-genre matches, _finalizeSelectionImpl falls back to deferred rated before unrated fallback
         my $defFbState = {
@@ -2982,6 +2988,237 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         };
         Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($defFbState);
         is(($defFbState->{selected}[0] ? $defFbState->{selected}[0]->url : ''), $defPop->url, 'v1.4.0 _finalizeSelectionImpl prefers deferred rated fallback over unrated fallback when retries find no genre match');
+
+        # M30: Live DSTM Feed records explorationNote from finalized live round
+        my $liveNotesClient = MockClient->new('cc:dd:ee:00:00:77');
+        my $liveNoteState = {
+            client               => $liveNotesClient,
+            profile              => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'jlive', name => 'JLive', journeyMode => 'genre_journey', genreJourney => 'Disco, Pop', tasteSource => 'off', popularityMode => 'off' },
+            libraryId            => '',
+            libraryViewSize      => 0,
+            seeds                => [$defSeed],
+            extraViewSeeds       => [],
+            seedUrlSet           => { $defSeed->url => 1 },
+            attempt              => 1,
+            maxRetries           => 1,
+            wanted               => 1,
+            unratedSlots         => 0,
+            journeyTarget        => 'Disco',
+            explorationNote      => 'Journey: Disco (1/2)',
+            selected             => [$defDisco],
+            fallbackJourneyRated => [],
+            fallbackUnrated      => [],
+            seenUrls             => {},
+            elapsedMs            => 1,
+            skipStats            => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+            cb                   => sub {},
+        };
+        Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($liveNoteState);
+        my $liveNoteFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($liveNotesClient->id);
+        is(($liveNoteFeed->{rounds}[0] ? $liveNoteFeed->{rounds}[0]{explorationNote} : ''), 'Journey: Disco (1/2)', 'v1.4.0 M30 getLiveDstmFeed preserves explorationNote');
+
+        # N-12: ratio-fallback maps genreCooldown ($cd == 3) to genreCooldown (not cooldown) and relaxes safely
+        my $cdDiscoHist = MockTrack->new(id => 9923, url => 'file:///music/v14/cd_disco_h.flac', title => 'CD Disco H', artist => 'CDH', album => 'CDAlb1', genre => 'Disco', secs => 200);
+        my $cdDiscoUnr  = MockTrack->new(id => 9924, url => 'file:///music/v14/cd_disco_u.flac', title => 'CD Disco U', artist => 'CDU', album => 'CDAlb2', genre => 'Disco', secs => 200);
+        local $main::TRACKS_BY_URL{$cdDiscoHist->url} = $cdDiscoHist;
+        local $main::TRACKS_BY_URL{$cdDiscoUnr->url}  = $cdDiscoUnr;
+        local $main::MOCK_PERSISTENT{$cdDiscoUnr->url} = {};
+        my $cdRatioClient = MockClient->new('cc:dd:ee:00:00:66');
+        my $cdRatioState = {
+            client               => $cdRatioClient,
+            profile              => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'cdratio', name => 'CDRatio', minRating => 60, unratedMode => 'ratio', trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, genreCooldown => 2, dedupeSongVersions => 0, mixGenre => 0, journeyMode => 'off', tasteSource => 'off', popularityMode => 'off' },
+            libraryId            => '',
+            libraryViewSize      => 0,
+            seeds                => [$cdDiscoHist],
+            extraViewSeeds       => [],
+            seedUrlSet           => { $cdDiscoHist->url => 1 },
+            attempt              => 1,
+            maxRetries           => 1,
+            wanted               => 1,
+            unratedSlots         => 0,
+            selected             => [],
+            fallbackJourneyRated => [],
+            fallbackUnrated      => [ { track => $cdDiscoUnr, acoustic => 80, pop => 0 } ],
+            seenUrls             => {},
+            elapsedMs            => 1,
+            skipStats            => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+            cb                   => sub {},
+        };
+        local *Slim::Player::Playlist::playList = sub { [$cdDiscoHist] };
+        Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($cdRatioState);
+        is($cdRatioState->{skipStats}{genreCooldown}, 1, 'v1.4.0 N-12 ratio-fallback counts $cd==3 under genreCooldown');
+        is($cdRatioState->{skipStats}{cooldown}, 0, 'v1.4.0 N-12 ratio-fallback does not miscount $cd==3 as cooldown');
+        is(($cdRatioState->{selected}[0] ? $cdRatioState->{selected}[0]->url : ''), $cdDiscoUnr->url, 'v1.4.0 N-12 ratio-fallback relaxes genreCooldown safely when no other track remains');
+
+        # M29 & N-12 LV-fallback: Library View fallback prioritizes journeyTarget and handles genreCooldown cleanly
+        {
+            my $lvRock  = MockTrack->new(id => 9925, url => 'file:///music/v14/lv_rock.flac', title => 'LV Rock', artist => 'LVR', album => 'LVAlb1', genre => 'Rock', secs => 200);
+            my $lvDisco = MockTrack->new(id => 9926, url => 'file:///music/v14/lv_disco.flac', title => 'LV Disco', artist => 'LVD', album => 'LVAlb2', genre => 'Disco', secs => 200);
+            local $main::TRACKS_BY_URL{$lvRock->url}  = $lvRock;
+            local $main::TRACKS_BY_URL{$lvDisco->url} = $lvDisco;
+            local $main::MOCK_PERSISTENT{$lvRock->url}  = { rating => 90 };
+            local $main::MOCK_PERSISTENT{$lvDisco->url} = { rating => 80 };
+            my $lvSth = bless { rows => [ [$lvRock->url], [$lvDisco->url] ], idx => 0 }, 'LvFbSth';
+            {
+                no warnings 'once';
+                *LvFbSth::execute = sub { 1 };
+                *LvFbSth::fetchrow_array = sub {
+                    my $s = shift;
+                    return () if $s->{idx} >= @{$s->{rows}};
+                    return @{$s->{rows}[$s->{idx}++]};
+                };
+                *LvFbSth::finish = sub { 1 };
+            }
+            my $lvDbh = bless { sth => $lvSth }, 'LvFbDbh';
+            {
+                no warnings 'once';
+                *LvFbDbh::prepare_cached = sub { shift->{sth} };
+                *LvFbDbh::selectall_arrayref = sub {
+                    my ($self, $sql, $attr, @urls) = @_;
+                    return [ map {
+                        my $m = $main::MOCK_PERSISTENT{$_} || {};
+                        [ $_, $m->{rating}, $m->{lastPlayed} || 0 ];
+                    } @urls ];
+                };
+            }
+            local *Slim::Schema::dbh = sub { $lvDbh };
+            my $lvClient = MockClient->new('cc:dd:ee:00:00:55');
+            local *Slim::Player::Playlist::playList = sub { [] };
+            my $lvState = {
+                client               => $lvClient,
+                profile              => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'jlv', name => 'JLV', minRating => 60, unratedMode => 'exclude', trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, genreCooldown => 0, journeyMode => 'genre_journey', genreJourney => 'Disco, Pop', genreFamilies => 1, tasteSource => 'off', popularityMode => 'off' },
+                libraryId            => 'lib_v14',
+                libraryViewSize      => 2,
+                seeds                => [$defSeed],
+                extraViewSeeds       => [],
+                seedUrlSet           => { $defSeed->url => 1 },
+                attempt              => 1,
+                maxRetries           => 1,
+                wanted               => 1,
+                unratedSlots         => 0,
+                journeyTarget        => 'Disco',
+                explorationNote      => 'Journey: Disco (1/2)',
+                selected             => [],
+                fallbackJourneyRated => [],
+                fallbackUnrated      => [],
+                seenUrls             => {},
+                elapsedMs            => 1,
+                skipStats            => { lines => 0, dups => 0, notInDb => 0, libraryView => 2, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                cb                   => sub {},
+            };
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($lvState);
+            is(($lvState->{selected}[0] ? $lvState->{selected}[0]->url : ''), $lvDisco->url, 'v1.4.0 M29 Library View fallback prioritizes journeyTarget (Disco) over Rock');
+
+            # Check LV genreCooldown classification + relaxation
+            $lvSth->{rows} = [ [$lvDisco->url] ];
+            $lvSth->{idx} = 0;
+            local *Slim::Player::Playlist::playList = sub { [$cdDiscoHist] };
+            my $lvCdState = {
+                %$lvState,
+                profile   => { %{$lvState->{profile}}, journeyMode => 'off', genreCooldown => 2 },
+                journeyTarget => '',
+                selected  => [],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 2, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                cb        => sub {},
+            };
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($lvCdState);
+            is($lvCdState->{skipStats}{genreCooldown}, 1, 'v1.4.0 N-12 LV-fallback counts $cd==3 under genreCooldown');
+            is($lvCdState->{skipStats}{cooldown}, 0, 'v1.4.0 N-12 LV-fallback does not miscount $cd==3 as cooldown');
+            is(($lvCdState->{selected}[0] ? $lvCdState->{selected}[0]->url : ''), $lvDisco->url, 'v1.4.0 N-12 LV-fallback relaxes genreCooldown safely when view has no other genre');
+        }
+
+        # N-13: multi-genre tracks match secondary genres in _findExplorationSeedTracks, splitByJourney, and avoidGenre
+        {
+            my $multiTr = MockTrack->new(id => 9927, url => 'file:///music/v14/multi_rd.flac', title => 'Rock Disco', artist => 'MD', album => 'MAlb', genre => 'Rock', genres => ['Rock', 'Disco'], secs => 210);
+            local $main::TRACKS_BY_URL{$multiTr->url} = $multiTr;
+            local $main::MOCK_PERSISTENT{$multiTr->url} = { rating => 85 };
+            $fakeSth->{rows} = [ [$multiTr->url] ];
+            $fakeSth->{idx} = 0;
+            my $mgSeed = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack($seedProf, '', 'Disco', '', {});
+            is(($mgSeed ? $mgSeed->url : ''), $multiTr->url, 'v1.4.0 N-13 _findExplorationSeedTrack accepts multi-genre track matching secondary tag Disco');
+            $fakeSth->{idx} = 0;
+            my $mgAvoid = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack($seedProf, '', '', 'Disco', {});
+            ok(!$mgAvoid, 'v1.4.0 N-13 seed_jump avoidGenre rejects multi-genre track carrying Disco as secondary tag');
+
+            my $mgState = {
+                %$defState,
+                attempt              => 1,
+                maxRetries           => 1,
+                selected             => [],
+                fallbackJourneyRated => [],
+                cb                   => sub {},
+            };
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($mgState, $defSeed, [
+                { track => $defPop,  url => $defPop->url,  lmsPath => '/music/v14/def_pop.flac' },
+                { track => $multiTr, url => $multiTr->url, lmsPath => '/music/v14/multi_rd.flac' },
+            ], 'MusicIP');
+            is(($mgState->{selected}[0] ? $mgState->{selected}[0]->url : ''), $multiTr->url, 'v1.4.0 N-13 splitByJourney selects multi-genre track matching secondary Disco tag ahead of Pop');
+        }
+
+        # M28: dontStopTheMusic puts journey target seed first
+        my $m28Client = MockClient->new('cc:dd:ee:00:00:44');
+        my $rockPlaying = MockTrack->new(id => 9928, url => 'file:///music/v14/m28_rock.flac', title => 'M28 Rock', artist => 'M28R', album => 'M28Alb', genre => 'Rock', secs => 210);
+        {
+            $fakeSth->{rows} = [ [$defDisco->url] ];
+            $fakeSth->{idx} = 0;
+            local $main::TRACKS_BY_URL{$rockPlaying->url} = $rockPlaying;
+            local *Slim::Player::Playlist::playList = sub { [$rockPlaying] };
+            local $main::CLIENT_PREFS{$m28Client->id}{activeProfileId} = 'm28_prof';
+            my $prefs = Slim::Utils::Prefs::preferences('plugin.omniflow');
+            my $origProfilesJson = $prefs->get('profilesJson');
+            my $m28ProfilesJson = Plugins::OmniFlow::Plugin::to_json([{
+                %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+                id                => 'm28_prof',
+                name              => 'M28 Journey',
+                journeyMode       => 'genre_journey',
+                genreJourney      => 'Disco, Pop',
+                genreJourneySteps => 2,
+                genreFamilies     => 1,
+                mixSource         => 'musicip',
+            }]);
+            $prefs->set('profilesJson', $m28ProfilesJson);
+            my $capturedFirstSeedUrl = '';
+            local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {
+                my ($st) = @_;
+                $capturedFirstSeedUrl = ($st->{seeds} && $st->{seeds}[0]) ? $st->{seeds}[0]->url : '';
+                $st->{cb}->($m28Client, [$defDisco->url]) if $st->{cb};
+            };
+            my @dstmOut;
+            Plugins::OmniFlow::Plugin::dontStopTheMusic($m28Client, sub { my ($c, $u) = @_; @dstmOut = @{$u || []}; });
+            is($capturedFirstSeedUrl, $defDisco->url, 'v1.4.0 M28 dontStopTheMusic places Genre Journey target seed (Disco) first in seed list');
+            $prefs->set('profilesJson', $origProfilesJson);
+        }
+
+        # N-14: startProfileTestRun in genre_journey mode selects target-genre seed for dry run
+        {
+            my $n14Disco2 = MockTrack->new(id => 9929, url => 'file:///music/v14/n14_disco2.flac', title => 'N14 Disco 2', artist => 'N14D', album => 'N14Alb', genre => 'Disco', secs => 210);
+            local $main::TRACKS_BY_URL{$rockPlaying->url} = $rockPlaying;
+            local $main::TRACKS_BY_URL{$n14Disco2->url} = $n14Disco2;
+            local $main::MOCK_PERSISTENT{$n14Disco2->url} = { rating => 85 };
+            $fakeSth->{rows} = [ [$defDisco->url] ];
+            $fakeSth->{idx} = 0;
+            local *Plugins::OmniFlow::Plugin::_getFrequentSeedTracks = sub { [$rockPlaying] };
+            local $main::NEXT_HTTP_BODY = "/music/v14/n14_disco2.flac\n";
+            my $tpJobId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+                profile     => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'n14', name => 'N14', journeyMode => 'genre_journey', genreJourney => 'Disco, Pop', genreJourneySteps => 2, genreFamilies => 1, minRating => 60, unratedMode => 'exclude', mixSource => 'musicip', tasteSource => 'off', popularityMode => 'off' },
+                client      => $m28Client,
+                targetCount => 1,
+                maxRounds   => 2,
+                deterministicSeed => 1,
+            });
+            my $tpStatus = Plugins::OmniFlow::Plugin::getProfileTestStatus($tpJobId);
+            is($tpStatus->{status}, 'done', 'v1.4.0 N-14 Test Profile finishes cleanly in genre_journey mode');
+            is(($tpStatus->{tracks}[0] ? $tpStatus->{tracks}[0]{url} : ''), $n14Disco2->url, 'v1.4.0 N-14 Test Profile produces target-genre track from Genre Journey seed');
+        }
+
+        # N-17: missing dbh returns defined arrayref [] (never undef) from _findExplorationSeedTracks and _getLibraryGenresWithCounts
+        {
+            local *Slim::Schema::dbh = sub { undef };
+            my $undefSeeds = Plugins::OmniFlow::Plugin::_findExplorationSeedTracks($seedProf, '', 'Disco', '', {});
+            my $undefGenres = Plugins::OmniFlow::Plugin::_getLibraryGenresWithCounts(10);
+            ok(ref($undefSeeds) eq 'ARRAY' && scalar(@$undefSeeds) == 0, 'v1.4.0 N-17 _findExplorationSeedTracks returns [] when dbh is undef');
+            ok(ref($undefGenres) eq 'ARRAY' && scalar(@$undefGenres) == 0, 'v1.4.0 N-17 _getLibraryGenresWithCounts returns [] when dbh is undef');
+        }
     }
 }
 

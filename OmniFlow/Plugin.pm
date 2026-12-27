@@ -2236,10 +2236,8 @@ sub dontStopTheMusic {
                 }
             }
             elsif (_isSeedJumpDue($profile, $baseCount)) {
-                my $curGenre = '';
-                if ($seedTracks->[0] && $seedTracks->[0]->can('genre') && $seedTracks->[0]->genre) {
-                    $curGenre = $seedTracks->[0]->genre->name || '';
-                }
+                my @curGenres = $seedTracks->[0] ? _getTrackGenreNames($seedTracks->[0]) : ();
+                my $curGenre = join('|', @curGenres);
                 my %curSeedSet = map { $_->url => 1 } @$seedTracks;
                 my $jumpSeed = _findExplorationSeedTrack($profile, $activeLibraryId, '', $curGenre, \%curSeedSet);
                 if ($jumpSeed && $jumpSeed->can('url')) {
@@ -3603,8 +3601,7 @@ sub _evaluateCandidateTracks {
         my $splitByJourney = sub {
             my ($listRef, $matchRef, $restRef) = @_;
             for my $tr (@$listRef) {
-                my $gn = ($tr && $tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
-                if (_matchesGenreToken($gn, $journeyTarget, $useFamilies)) {
+                if (_trackMatchesGenreToken($tr, $journeyTarget, $useFamilies)) {
                     push @$matchRef, $tr;
                 }
                 else {
@@ -3691,9 +3688,14 @@ sub _evaluateCandidateTracks {
     # so subsequent target-genre seeds get a full chance before falling back to other genres.
     if ($deferJourneyRest && @journeyRestRated) {
         $state->{fallbackJourneyRated} ||= [];
+        my %seenDeferredUrls = map {
+            ($_ && $_->{track} && $_->{track}->can('url')) ? ($_->{track}->url => 1) : ()
+        } @{$state->{fallbackJourneyRated}};
         my $deferredNew = 0;
         for my $rTrack (@journeyRestRated) {
             my $ru = $rTrack->url;
+            next if !$ru || $seenDeferredUrls{$ru};
+            $seenDeferredUrls{$ru} = 1;
             my $rRating = _getTrackRating($rTrack, $metaMap);
             my $rsi = $evalScoreByUrl{$ru}
                 ? { %{$evalScoreByUrl{$ru}} }
@@ -3978,15 +3980,50 @@ sub _matchesGenreToken {
     return 0;
 }
 
+sub _getTrackGenreNames {
+    my ($track) = @_;
+    return () unless $track;
+    my @names;
+    my %seen;
+    if ($track->can('genres')) {
+        my @gObjs = eval { $track->genres };
+        for my $g (@gObjs) {
+            next unless $g;
+            my $n = ref($g) && $g->can('name') ? ($g->name || '') : (!ref($g) ? "$g" : '');
+            next unless length $n;
+            my $k = lc($n);
+            next if $seen{$k}++;
+            push @names, $n;
+        }
+    }
+    if (!@names && $track->can('genre') && $track->genre) {
+        my $g = $track->genre;
+        my $n = ref($g) && $g->can('name') ? ($g->name || '') : (!ref($g) ? "$g" : '');
+        if (length $n && !$seen{lc($n)}++) {
+            push @names, $n;
+        }
+    }
+    return @names;
+}
+
+sub _trackMatchesGenreToken {
+    my ($track, $token, $useFamilies) = @_;
+    my @names = _getTrackGenreNames($track);
+    for my $n (@names) {
+        return 1 if _matchesGenreToken($n, $token, $useFamilies);
+    }
+    return 0;
+}
+
 sub _getLibraryGenresWithCounts {
     my ($limit) = @_;
     $limit = defined $limit ? int($limit) : 60;
     $limit = 1 if $limit < 1;
     $limit = 200 if $limit > 200;
+    my $dbh = eval { Slim::Schema->dbh };
+    return [] unless $dbh;
     my @genres;
     eval {
-        my $dbh = Slim::Schema->dbh;
-        return unless $dbh;
         my $sql = 'SELECT g.name, COUNT(DISTINCT gt.track) FROM genres g JOIN genre_track gt ON gt.genre = g.id GROUP BY g.id, g.name ORDER BY 2 DESC, g.name ASC LIMIT ?';
         my $rows = $dbh->selectall_arrayref($sql, undef, $limit);
         if ($rows && ref $rows eq 'ARRAY') {
@@ -4048,11 +4085,10 @@ sub _findExplorationSeedTracks {
     my $wantTarget = defined $targetGenre && length $targetGenre;
     my $wantAvoid = defined $avoidGenre && length $avoidGenre;
     my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
+    my $dbh = eval { Slim::Schema->dbh };
+    return [] unless $dbh;
     my $urls = [];
     eval {
-        my $dbh = Slim::Schema->dbh;
-        return unless $dbh;
-
         # Prefer targeted genre_track query when looking for a specific Journey step so rare genres are found reliably.
         if ($wantTarget && $dbh->can('selectall_arrayref')) {
             my $gRows = eval { $dbh->selectall_arrayref('SELECT id, name FROM genres') };
@@ -4117,9 +4153,8 @@ sub _findExplorationSeedTracks {
         next unless _isLocalFileUrl($u);
         my $tr = _resolveTrackObject($u);
         next unless $tr && $tr->can('url');
-        my $gn = ($tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
-        next if $wantTarget && !_matchesGenreToken($gn, $targetGenre, $useFamilies);
-        next if $wantAvoid && length $gn && _matchesGenreToken($gn, $avoidGenre, $useFamilies);
+        next if $wantTarget && !_trackMatchesGenreToken($tr, $targetGenre, $useFamilies);
+        next if $wantAvoid && _trackMatchesGenreToken($tr, $avoidGenre, $useFamilies);
         my $lmsPath = $u;
         $lmsPath =~ s{^file://}{};
         $lmsPath = eval { uri_unescape($lmsPath) } || $lmsPath;
@@ -5596,11 +5631,13 @@ sub _isExcludedTrack {
 
     my @genres = _parseList($profile->{excludedGenres});
     if (@genres) {
-        my $g = lc($track->genre ? $track->genre->name : '');
-        for my $entry (@genres) {
-            if ($g eq $entry || index($g, $entry) >= 0) {
-                $log->debug("Skip (excluded genre '$entry'): " . $track->title);
-                return 1;
+        my @gList = map { lc($_) } _getTrackGenreNames($track);
+        for my $g (@gList) {
+            for my $entry (@genres) {
+                if ($g eq $entry || index($g, $entry) >= 0) {
+                    $log->debug("Skip (excluded genre '$entry'): " . $track->title);
+                    return 1;
+                }
             }
         }
     }
@@ -5827,12 +5864,14 @@ sub _buildCooldownSnapshot {
             next unless $u;
             next if $plSeen{$u}++;
             $plUrls{$u} = 1;
-            my $gName  = ($item->can('genre') && $item->genre) ? ($item->genre->name || '') : '';
+            my @gNorms = map { _normalizeGenreKey($_) } _getTrackGenreNames($item);
+            my $gName  = @gNorms ? $gNorms[0] : '';
             unshift @plEntries, {
                 url     => $u,
                 artist  => _normalizeArtistKey($artist),
                 album   => _normalizeAlbumKey($item->albumname || ''),
-                genre   => _normalizeGenreKey($gName),
+                genre   => $gName,
+                genres  => \@gNorms,
                 songKey => $sk,
             };
         }
@@ -5868,12 +5907,14 @@ sub _buildCooldownSnapshot {
             $songKeys{$sk} = 1 if $sk;
             next if !$u || $seen{$u};
             $seen{$u} = 1;
-            my $gName  = ($p->can('genre') && $p->genre) ? ($p->genre->name || '') : '';
+            my @gNorms = map { _normalizeGenreKey($_) } _getTrackGenreNames($p);
+            my $gName  = @gNorms ? $gNorms[0] : '';
             push @combined, {
                 url     => $u,
                 artist  => _normalizeArtistKey($artist),
                 album   => _normalizeAlbumKey($p->albumname || ''),
-                genre   => _normalizeGenreKey($gName),
+                genre   => $gName,
+                genres  => \@gNorms,
                 songKey => $sk,
             };
         }
@@ -5896,12 +5937,14 @@ sub _appendCooldownSnapshot {
     $snap->{songKeys}->{$sk} = 1 if $sk;
     return if !$u || $snap->{seen}->{$u};
     $snap->{seen}->{$u} = 1;
-    my $gName  = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+    my @gNorms = map { _normalizeGenreKey($_) } _getTrackGenreNames($track);
+    my $gName  = @gNorms ? $gNorms[0] : '';
     push @{$snap->{combined}}, {
         url     => $u,
         artist  => _normalizeArtistKey($artist),
         album   => _normalizeAlbumKey($track->albumname || ''),
-        genre   => _normalizeGenreKey($gName),
+        genre   => $gName,
+        genres  => \@gNorms,
         songKey => $sk,
     };
 }
@@ -5918,10 +5961,10 @@ sub _violatesCooldown {
     my $genreCd     = (!$ignoreGenreCooldown && _isGenreCooldownActive($profile)) ? ($profile->{genreCooldown} || 0) : 0;
     my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
 
-    my $candUrl    = $track->url;
-    my $candArtist = _normalizeArtistKey($track->artistName || '');
-    my $candAlbum  = _normalizeAlbumKey($track->albumname  || '');
-    my $candGenre  = _normalizeGenreKey(($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '');
+    my $candUrl     = $track->url;
+    my $candArtist  = _normalizeArtistKey($track->artistName || '');
+    my $candAlbum   = _normalizeAlbumKey($track->albumname  || '');
+    my @candGenres  = grep { length $_ } map { _normalizeGenreKey($_) } _getTrackGenreNames($track);
 
     if ($dedupeSongs) {
         my $title = $track->can('title') ? ($track->title || '') : '';
@@ -5955,11 +5998,18 @@ sub _violatesCooldown {
         }
     }
 
-    if ($genreCd > 0 && $candGenre) {
+    if ($genreCd > 0 && @candGenres) {
+        my %candGSet = map { $_ => 1 } @candGenres;
         my $start = @$combined > $genreCd ? @$combined - $genreCd : 0;
         for my $i ($start .. $#$combined) {
-            my $histGenre = _normalizeGenreKey($combined->[$i]->{genre} || '');
-            return 3 if $histGenre && $histGenre eq $candGenre;
+            my $entry = $combined->[$i];
+            my @histGenres = ($entry->{genres} && ref $entry->{genres} eq 'ARRAY' && @{$entry->{genres}})
+                ? @{$entry->{genres}}
+                : (defined $entry->{genre} && length $entry->{genre} ? ($entry->{genre}) : ());
+            for my $hg (@histGenres) {
+                my $hgNorm = _normalizeGenreKey($hg || '');
+                return 3 if $hgNorm && $candGSet{$hgNorm};
+            }
         }
     }
 
@@ -6023,6 +6073,7 @@ sub _finalizeSelectionImpl {
         my %seenDeferredRunner = map { ($_ && $_->{url}) ? ($_->{url} => 1) : () } @{$state->{roundRunnerUps}};
         $seenDeferredRunner{$_->url} = 1 for @{$state->{selected}};
 
+        my @fbJourneyGenreBlocked;
         for my $cand (@rankedDeferred) {
             my $needSelect = scalar(@{$state->{selected}}) < $state->{wanted};
             last if !$needSelect && scalar(@{$state->{roundRunnerUps}}) >= 5;
@@ -6033,6 +6084,7 @@ sub _finalizeSelectionImpl {
                     my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
                     $st->{$cdReason}++;
                     _pushRejectedSample($state, $track, $cdReason, '');
+                    push @fbJourneyGenreBlocked, $cand if $cd == 3;
                 }
                 next;
             }
@@ -6061,6 +6113,23 @@ sub _finalizeSelectionImpl {
             elsif (!$seenDeferredRunner{$track->url} && scalar(@{$state->{roundRunnerUps}}) < 5) {
                 $seenDeferredRunner{$track->url} = 1;
                 push @{$state->{roundRunnerUps}}, _buildCandidateEntry($track, $si, $cand->{rating});
+            }
+        }
+        if (scalar(@{$state->{selected}}) < $state->{wanted} && @fbJourneyGenreBlocked && _isGenreCooldownActive($profile)) {
+            for my $cand (@fbJourneyGenreBlocked) {
+                last if scalar(@{$state->{selected}}) >= $state->{wanted};
+                my $track = $cand->{track};
+                next if !$track || $alreadySelected{$track->url};
+                next if _violatesCooldown($client, $track, $state->{selected}, $profile, $jFbCooldownSnap, 1);
+                my $si = $cand->{scoreInfo}
+                    ? { %{$cand->{scoreInfo}} }
+                    : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50, route => 'rated' };
+                $state->{scoreByUrl} ||= {};
+                $state->{scoreByUrl}{$track->url} = $si;
+                push @{$state->{selected}}, $track;
+                _appendCooldownSnapshot($jFbCooldownSnap, $track);
+                $alreadySelected{$track->url} = 1;
+                $seenDeferredRunner{$track->url} = 1;
             }
         }
     }
@@ -6114,8 +6183,7 @@ sub _finalizeSelectionImpl {
             my (@fbMatch, @fbRest);
             for my $cand (@rankedFallback) {
                 my $tr = $cand->{track};
-                my $gn = ($tr && $tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
-                if (_matchesGenreToken($gn, $fbJourneyTarget, $useFamilies)) {
+                if (_trackMatchesGenreToken($tr, $fbJourneyTarget, $useFamilies)) {
                     push @fbMatch, $cand;
                 }
                 else {
@@ -6130,6 +6198,7 @@ sub _finalizeSelectionImpl {
         $state->{roundRunnerUps} ||= [];
         my %seenFbRunner = map { ($_ && $_->{url}) ? ($_->{url} => 1) : () } @{$state->{roundRunnerUps}};
         $seenFbRunner{$_->url} = 1 for @{$state->{selected}};
+        my @fbUnratedGenreBlocked;
         for my $cand (@rankedFallback) {
             my $needSelect = scalar(@{$state->{selected}}) < $state->{wanted};
             last if !$needSelect && scalar(@{$state->{roundRunnerUps}}) >= 5;
@@ -6137,9 +6206,10 @@ sub _finalizeSelectionImpl {
             next if !$track || $alreadySelected{$track->url};
             if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $fbCooldownSnap)) {
                 if ($needSelect) {
-                    my $cdReason = $cd == 2 ? 'songVersion' : 'cooldown';
+                    my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
                     $st->{$cdReason}++;
                     _pushRejectedSample($state, $track, $cdReason, '');
+                    push @fbUnratedGenreBlocked, $cand if $cd == 3;
                 }
                 next;
             }
@@ -6173,6 +6243,28 @@ sub _finalizeSelectionImpl {
             elsif (!$seenFbRunner{$track->url} && scalar(@{$state->{roundRunnerUps}}) < 5) {
                 $seenFbRunner{$track->url} = 1;
                 push @{$state->{roundRunnerUps}}, _buildCandidateEntry($track, $si, undef);
+            }
+        }
+        if (scalar(@{$state->{selected}}) < $state->{wanted} && @fbUnratedGenreBlocked && _isGenreCooldownActive($profile)) {
+            for my $cand (@fbUnratedGenreBlocked) {
+                last if scalar(@{$state->{selected}}) >= $state->{wanted};
+                my $track = $cand->{track};
+                next if !$track || $alreadySelected{$track->url};
+                next if _violatesCooldown($client, $track, $state->{selected}, $profile, $fbCooldownSnap, 1);
+                my $si = {
+                    acoustic   => int($cand->{acoustic}),
+                    taste      => int($cand->{taste}),
+                    tasteBasis => ($cand->{tasteBasis} || 'off'),
+                    pop        => int($cand->{pop} || 0),
+                    total      => int(($cand->{score} || 0) + 0.5),
+                    route      => 'fallback_unrated',
+                };
+                $state->{scoreByUrl} ||= {};
+                $state->{scoreByUrl}{$track->url} = $si;
+                push @{$state->{selected}}, $track;
+                _appendCooldownSnapshot($fbCooldownSnap, $track);
+                $alreadySelected{$track->url} = 1;
+                $seenFbRunner{$track->url} = 1;
             }
         }
     }
@@ -6319,8 +6411,7 @@ sub _finalizeSelectionImpl {
                 return unless @$listRef > 1;
                 my (@m, @r);
                 for my $tr (@$listRef) {
-                    my $gn = ($tr && $tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
-                    if (_matchesGenreToken($gn, $lvJourneyTarget, $useFamilies)) {
+                    if (_trackMatchesGenreToken($tr, $lvJourneyTarget, $useFamilies)) {
                         push @m, $tr;
                     }
                     else {
@@ -6337,15 +6428,17 @@ sub _finalizeSelectionImpl {
         my %seenLvRunner = map { ($_ && $_->{url}) ? ($_->{url} => 1) : () } @{$state->{roundRunnerUps}};
         $seenLvRunner{$_->url} = 1 for @{$state->{selected}};
 
+        my @lvRatedGenreBlocked;
         for my $track (@lvRated) {
             my $needSelect = scalar(@{$state->{selected}}) < $state->{wanted};
             last if !$needSelect && scalar(@{$state->{roundRunnerUps}}) >= 5;
             next if $alreadySelected{$track->url};
             if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap)) {
                 if ($needSelect) {
-                    my $cdReason = $cd == 2 ? 'songVersion' : 'cooldown';
+                    my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
                     $st->{$cdReason}++;
                     _pushRejectedSample($state, $track, $cdReason, '');
+                    push @lvRatedGenreBlocked, $track if $cd == 3;
                 }
                 next;
             }
@@ -6381,17 +6474,42 @@ sub _finalizeSelectionImpl {
                 push @{$state->{roundRunnerUps}}, _buildCandidateEntry($track, $si, $lvRt);
             }
         }
+        if (scalar(@{$state->{selected}}) < $state->{wanted} && @lvRatedGenreBlocked && _isGenreCooldownActive($profile)) {
+            for my $track (@lvRatedGenreBlocked) {
+                last if scalar(@{$state->{selected}}) >= $state->{wanted};
+                next if $alreadySelected{$track->url};
+                next if _violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap, 1);
+                my $td = $lvTasteDetails{$track->url} || ($tasteSource ne 'off' ? _getTasteScoreDetails($track, $profile) : { score => 0, basis => 'off' });
+                my $tScore = int($td->{score} || 0);
+                my $si = {
+                    acoustic   => 0,
+                    taste      => $tScore,
+                    tasteBasis => ($td->{basis} || 'off'),
+                    pop        => 0,
+                    total      => $tScore,
+                    route      => 'library_view',
+                };
+                $state->{scoreByUrl} ||= {};
+                $state->{scoreByUrl}{$track->url} = $si;
+                push @{$state->{selected}}, $track;
+                _appendCooldownSnapshot($lvCooldownSnap, $track);
+                $alreadySelected{$track->url} = 1;
+                $seenLvRunner{$track->url} = 1;
+            }
+        }
 
         if ($unratedMode eq 'ratio') {
+            my @lvUnratedGenreBlocked;
             for my $track (@lvUnrated) {
                 my $needSelect = scalar(@{$state->{selected}}) < $state->{wanted};
                 last if !$needSelect && scalar(@{$state->{roundRunnerUps}}) >= 5;
                 next if $alreadySelected{$track->url};
                 if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap)) {
                     if ($needSelect) {
-                        my $cdReason = $cd == 2 ? 'songVersion' : 'cooldown';
+                        my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
                         $st->{$cdReason}++;
                         _pushRejectedSample($state, $track, $cdReason, '');
+                        push @lvUnratedGenreBlocked, $track if $cd == 3;
                     }
                     next;
                 }
@@ -6422,6 +6540,29 @@ sub _finalizeSelectionImpl {
                 elsif (!$seenLvRunner{$track->url} && scalar(@{$state->{roundRunnerUps}}) < 5) {
                     $seenLvRunner{$track->url} = 1;
                     push @{$state->{roundRunnerUps}}, _buildCandidateEntry($track, $si, undef);
+                }
+            }
+            if (scalar(@{$state->{selected}}) < $state->{wanted} && @lvUnratedGenreBlocked && _isGenreCooldownActive($profile)) {
+                for my $track (@lvUnratedGenreBlocked) {
+                    last if scalar(@{$state->{selected}}) >= $state->{wanted};
+                    next if $alreadySelected{$track->url};
+                    next if _violatesCooldown($client, $track, $state->{selected}, $profile, $lvCooldownSnap, 1);
+                    my $td = $lvTasteDetails{$track->url} || ($tasteSource ne 'off' ? _getTasteScoreDetails($track, $profile) : { score => 0, basis => 'off' });
+                    my $tScore = int($td->{score} || 0);
+                    my $si = {
+                        acoustic   => 0,
+                        taste      => $tScore,
+                        tasteBasis => ($td->{basis} || 'off'),
+                        pop        => 0,
+                        total      => $tScore,
+                        route      => 'library_view',
+                    };
+                    $state->{scoreByUrl} ||= {};
+                    $state->{scoreByUrl}{$track->url} = $si;
+                    push @{$state->{selected}}, $track;
+                    _appendCooldownSnapshot($lvCooldownSnap, $track);
+                    $alreadySelected{$track->url} = 1;
+                    $seenLvRunner{$track->url} = 1;
                 }
             }
         }
@@ -6803,12 +6944,99 @@ sub _startNextDryRunRound {
         return;
     }
 
+    my $remaining = $job->{targetCount} - scalar(@{$job->{tracks}});
+    my $profile   = $job->{profile};
+    my $source    = $profile->{mixSource} || 'musicip';
+
+    my $baseStep = $profile->{tracksToAdd} || 2;
+    $baseStep = 10 if $baseStep < 10;
+    $baseStep = 15 if $baseStep > 15;
+    my $stepWanted = $remaining < $baseStep ? $remaining : $baseStep;
+
+    my $baseCount       = scalar(@{$job->{tracks}});
+    my $jMode           = $profile->{journeyMode} || 'off';
+    my $journeyTarget   = '';
+    my $explorationNote = '';
     my $seed;
-    while (@{$job->{seedQueue}}) {
-        my $cand = shift @{$job->{seedQueue}};
-        if ($cand && $cand->can('url') && !$job->{usedSeedUrls}{$cand->url}) {
-            $seed = $cand;
-            last;
+
+    if ($jMode eq 'genre_journey') {
+        my $route = _parseGenreJourney($profile->{genreJourney} || '');
+        my ($tgt, $stepIn, $stepsTotal) = _getJourneyTargetGenre($profile, $baseCount);
+        if (defined $tgt && length $tgt && @$route) {
+            my $stepRem = $stepsTotal - ($baseCount % $stepsTotal);
+            $stepWanted = $stepRem if $stepRem > 0 && $stepRem < $stepWanted;
+
+            my $startIdx = 0;
+            my $tgtNorm = _normalizeGenreKey($tgt);
+            for my $i (0 .. $#$route) {
+                if (_normalizeGenreKey($route->[$i]) eq $tgtNorm) {
+                    $startIdx = $i;
+                    last;
+                }
+            }
+            my $resolvedTarget = $tgt;
+            my @skippedSteps;
+            my $allowJourneySeedSwitch = ($job->{rounds} > 0 || ($job->{seedOrigin} || '') ne 'custom') ? 1 : 0;
+            if ($allowJourneySeedSwitch) {
+                for my $hop (0 .. $#$route) {
+                    my $candIdx   = ($startIdx + $hop) % scalar(@$route);
+                    my $candGenre = $route->[$candIdx];
+                    my $gSeed     = _findExplorationSeedTrack($profile, $job->{libraryId}, $candGenre, '', $job->{usedSeedUrls});
+                    if ($gSeed && $gSeed->can('url') && !$job->{usedSeedUrls}{$gSeed->url}) {
+                        $resolvedTarget = $candGenre;
+                        $seed = $gSeed;
+                        last;
+                    }
+                    push @skippedSteps, $candGenre;
+                }
+            }
+            $journeyTarget = $resolvedTarget;
+            if ($seed) {
+                $explorationNote = @skippedSteps
+                    ? "Journey: $resolvedTarget ($stepIn/$stepsTotal, skipped " . join(', ', @skippedSteps) . ')'
+                    : "Journey: $resolvedTarget ($stepIn/$stepsTotal)";
+            }
+            else {
+                $explorationNote = "Journey: $tgt ($stepIn/$stepsTotal, fallback)";
+            }
+        }
+    }
+    elsif ($jMode eq 'seed_jump') {
+        my $interval = defined $profile->{seedJumpInterval} ? int($profile->{seedJumpInterval}) : 5;
+        $interval = 2 if $interval < 2;
+        $interval = 50 if $interval > 50;
+        if (_isSeedJumpDue($profile, $baseCount)) {
+            my $curGenre = '';
+            if (@{$job->{tracks}} && defined $job->{tracks}[-1]{genre} && length $job->{tracks}[-1]{genre}) {
+                $curGenre = $job->{tracks}[-1]{genre};
+            }
+            elsif (@{$job->{seedsUsed}}) {
+                $curGenre = join('|', _getTrackGenreNames($job->{seedsUsed}[-1]));
+            }
+            my $jumpSeed = _findExplorationSeedTrack($profile, $job->{libraryId}, '', $curGenre, $job->{usedSeedUrls});
+            if ($jumpSeed && $jumpSeed->can('url') && !$job->{usedSeedUrls}{$jumpSeed->url}) {
+                $seed = $jumpSeed;
+                my $newGenre = ($jumpSeed->can('genre') && $jumpSeed->genre) ? ($jumpSeed->genre->name || '') : '';
+                $explorationNote = length $newGenre ? "Seed jump: $newGenre" : 'Seed jump';
+            }
+        }
+        my $toJump = $interval - ($baseCount % $interval);
+        $stepWanted = $toJump if $toJump > 0 && $toJump < $stepWanted;
+    }
+    elsif ($jMode eq 'drift') {
+        my $ds = defined $profile->{driftStrength} ? int($profile->{driftStrength}) : 40;
+        $ds = 1 if $ds < 1;
+        $ds = 100 if $ds > 100;
+        $explorationNote = "Drift: $ds%";
+    }
+
+    if (!$seed) {
+        while (@{$job->{seedQueue}}) {
+            my $cand = shift @{$job->{seedQueue}};
+            if ($cand && $cand->can('url') && !$job->{usedSeedUrls}{$cand->url}) {
+                $seed = $cand;
+                last;
+            }
         }
     }
     if (!$seed) {
@@ -6828,16 +7056,6 @@ sub _startNextDryRunRound {
     push @{$job->{seedsUsed}}, $seed;
     $job->{rounds}++;
 
-    my $remaining = $job->{targetCount} - scalar(@{$job->{tracks}});
-    my $profile   = $job->{profile};
-    my $source    = $profile->{mixSource} || 'musicip';
-
-    my $baseStep = $profile->{tracksToAdd} || 2;
-    $baseStep = 10 if $baseStep < 10;
-    $baseStep = 15 if $baseStep > 15;
-    my $stepWanted = $remaining < $baseStep ? $remaining : $baseStep;
-
-    my $baseCount    = scalar(@{$job->{tracks}});
     my $unratedSlots = 0;
     if (($profile->{unratedMode} || 'exclude') eq 'ratio') {
         my $uCount    = $profile->{unratedRatioCount} || 0;
@@ -6856,32 +7074,35 @@ sub _startNextDryRunRound {
     $seenUrls{$seed->url} = 1;
 
     my $state = {
-        client          => $job->{client},
-        cb              => undef,
-        finalized       => 0,
-        dryRun          => 1,
-        testJobId       => $job->{id},
-        dryRunHistory   => $job->{dryRunHistory},
-        profile         => $profile,
-        libraryId       => $job->{libraryId},
-        libraryViewSize => $job->{libraryViewSize},
-        seeds           => [$seed],
-        extraViewSeeds  => [],
-        seedUrlSet      => { $seed->url => 1 },
-        attempt         => 0,
-        maxRetries      => 1,
-        wanted          => $stepWanted,
-        unratedSlots    => $unratedSlots,
-        selected        => [],
-        fallbackUnrated => [],
-        seenUrls        => \%seenUrls,
-        triedSeeds      => {},
-        latin1Retried   => {},
-        tasteHits       => 0,
-        tasteChecked    => 0,
-        tasteCached     => 0,
-        elapsedMs       => 0,
-        skipStats       => {
+        client               => $job->{client},
+        cb                   => undef,
+        finalized            => 0,
+        dryRun               => 1,
+        testJobId            => $job->{id},
+        dryRunHistory        => $job->{dryRunHistory},
+        profile              => $profile,
+        libraryId            => $job->{libraryId},
+        libraryViewSize      => $job->{libraryViewSize},
+        seeds                => [$seed],
+        extraViewSeeds       => [],
+        seedUrlSet           => { $seed->url => 1 },
+        attempt              => 0,
+        maxRetries           => 1,
+        wanted               => $stepWanted,
+        unratedSlots         => $unratedSlots,
+        journeyTarget        => $journeyTarget,
+        explorationNote      => $explorationNote,
+        selected             => [],
+        fallbackJourneyRated => [],
+        fallbackUnrated      => [],
+        seenUrls             => \%seenUrls,
+        triedSeeds           => {},
+        latin1Retried        => {},
+        tasteHits            => 0,
+        tasteChecked         => 0,
+        tasteCached          => 0,
+        elapsedMs            => 0,
+        skipStats            => {
             lines         => 0,
             dups          => 0,
             notInDb       => 0,
@@ -6991,6 +7212,7 @@ sub _finalizeDryRunRound {
             artist  => _normalizeArtistKey($artist),
             album   => _normalizeAlbumKey($album),
             genre   => _normalizeGenreKey($genre),
+            genres  => [ map { _normalizeGenreKey($_) } _getTrackGenreNames($track) ],
             songKey => _buildSongVersionKey($artist, $title),
         };
         push @{$job->{seedQueue}}, $track;
@@ -7085,6 +7307,7 @@ sub startProfileTestRun {
             ratingLow     => 0,
             notPopular    => 0,
             cooldown      => 0,
+            genreCooldown => 0,
         },
     };
     $profileTestJobs{$jobId} = $job;

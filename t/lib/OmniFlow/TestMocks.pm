@@ -156,6 +156,10 @@ sub reset_state {
     sub secs       { return defined $_[0]->{secs} ? $_[0]->{secs} : 200; }
     sub year       { return $_[0]->{year}; }
     sub genre      { return defined $_[0]->{genre} ? MockGenre->new($_[0]->{genre}) : undef; }
+    sub genres     {
+        return map { MockGenre->new($_) } @{$_[0]->{genres}} if ref($_[0]->{genres}) eq 'ARRAY';
+        return defined $_[0]->{genre} ? (MockGenre->new($_[0]->{genre})) : ();
+    }
     sub album      {
         return undef unless defined $_[0]->{album} || defined $_[0]->{compilation};
         return MockAlbum->new(title => $_[0]->{album} || '', compilation => $_[0]->{compilation});
