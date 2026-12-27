@@ -2242,7 +2242,8 @@ sub dontStopTheMusic {
                 my $jumpSeed = _findExplorationSeedTrack($profile, $activeLibraryId, '', $curGenre, \%curSeedSet);
                 if ($jumpSeed && $jumpSeed->can('url')) {
                     $seedTracks = [ $jumpSeed, grep { $_->url ne $jumpSeed->url } @$seedTracks ];
-                    my $newGenre = ($jumpSeed->can('genre') && $jumpSeed->genre) ? ($jumpSeed->genre->name || '') : '';
+                    my @jGenres = _getTrackGenreNames($jumpSeed);
+                    my $newGenre = @jGenres ? join(', ', @jGenres) : '';
                     $explorationNote = length $newGenre ? "Seed jump: $newGenre" : 'Seed jump';
                 }
             }
@@ -3656,7 +3657,7 @@ sub _evaluateCandidateTracks {
             next;
         }
 
-        my $uGenre = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+        my $uGenre = join(', ', _getTrackGenreNames($track));
         $log->info(sprintf(
             'Accepted unrated ratio track "%s" by %s (genre=%s)',
             ($track->title || $track->url),
@@ -3738,7 +3739,7 @@ sub _evaluateCandidateTracks {
         }
 
         my $rating = _getTrackRating($track, $metaMap);
-        my $rGenre = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+        my $rGenre = join(', ', _getTrackGenreNames($track));
         $log->info(sprintf(
             'Accepted track "%s" by %s (rating=%s, genre=%s)',
             ($track->title || $track->url),
@@ -3818,6 +3819,7 @@ sub _buildCandidateEntry {
         artist    => ($track && $track->can('artistName')) ? ($track->artistName || '') : '',
         album     => ($track && $track->can('albumname'))  ? ($track->albumname || '')  : '',
         genre     => ($track && $track->can('genre') && $track->genre) ? ($track->genre->name || '') : '',
+        genres    => [ _getTrackGenreNames($track) ],
         secs      => ($track && $track->can('secs') && defined $track->secs) ? int($track->secs) : 0,
         rating    => ($isUnrated ? undef : int($rating)),
         unrated   => $isUnrated,
@@ -3986,7 +3988,21 @@ sub _getTrackGenreNames {
     my @names;
     my %seen;
     if ($track->can('genres')) {
-        my @gObjs = eval { $track->genres };
+        my @raw = eval { $track->genres };
+        my @gObjs;
+        for my $item (@raw) {
+            next unless defined $item;
+            if (ref($item) && $item->can('all')) {
+                my @allObjs = eval { $item->all };
+                push @gObjs, @allObjs if @allObjs;
+            }
+            elsif (ref($item) eq 'ARRAY') {
+                push @gObjs, @$item;
+            }
+            else {
+                push @gObjs, $item;
+            }
+        }
         for my $g (@gObjs) {
             next unless $g;
             my $n = ref($g) && $g->can('name') ? ($g->name || '') : (!ref($g) ? "$g" : '');
@@ -6092,7 +6108,7 @@ sub _finalizeSelectionImpl {
                 ? { %{$cand->{scoreInfo}} }
                 : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50, route => 'rated' };
             if ($needSelect) {
-                my $fbGenre = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+                my $fbGenre = join(', ', _getTrackGenreNames($track));
                 $log->info(sprintf(
                     'Accepted %s Journey fallback rated track "%s" by %s (rating=%s, genre=%s, score=%d) after retries found insufficient "%s" matches',
                     $sourceLabel,
@@ -6222,7 +6238,7 @@ sub _finalizeSelectionImpl {
                 route      => 'fallback_unrated',
             };
             if ($needSelect) {
-                my $fbGenre = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+                my $fbGenre = join(', ', _getTrackGenreNames($track));
                 $log->info(sprintf(
                     'Accepted unrated %s fallback track "%s" by %s (genre=%s, acoustic=%d, taste=%d, score=%.1f) to avoid Nummermix',
                     $sourceLabel,
@@ -6453,7 +6469,7 @@ sub _finalizeSelectionImpl {
                 route      => 'library_view',
             };
             if ($needSelect) {
-                my $lvG = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+                my $lvG = join(', ', _getTrackGenreNames($track));
                 $log->info(sprintf(
                     'Accepted Library View fallback track "%s" by %s (libraryView=%s, genre=%s, taste-aware).',
                     ($track->title || $track->url),
@@ -6625,12 +6641,15 @@ sub _finalizeSelectionImpl {
     $clientHistory{$cid} ||= [];
     for my $track (@{$state->{selected}}) {
         push @urls, $track->url;
-        my $gName = ($track->can('genre') && $track->genre) ? ($track->genre->name || '') : '';
+        my @tGenres = _getTrackGenreNames($track);
+        my $gName   = @tGenres ? $tGenres[0] : '';
+        my @gNorms  = grep { length $_ } map { _normalizeGenreKey($_) } @tGenres;
         push @{$clientHistory{$cid}}, {
             url     => $track->url,
             artist  => _normalizeArtistKey($track->artistName || ''),
             album   => _normalizeAlbumKey($track->albumname  || ''),
             genre   => _normalizeGenreKey($gName),
+            genres  => \@gNorms,
             songKey => _buildSongVersionKey($track->artistName || '', $track->can('title') ? ($track->title || '') : ''),
         };
     }
@@ -7016,7 +7035,8 @@ sub _startNextDryRunRound {
             my $jumpSeed = _findExplorationSeedTrack($profile, $job->{libraryId}, '', $curGenre, $job->{usedSeedUrls});
             if ($jumpSeed && $jumpSeed->can('url') && !$job->{usedSeedUrls}{$jumpSeed->url}) {
                 $seed = $jumpSeed;
-                my $newGenre = ($jumpSeed->can('genre') && $jumpSeed->genre) ? ($jumpSeed->genre->name || '') : '';
+                my @jGenres = _getTrackGenreNames($jumpSeed);
+                my $newGenre = @jGenres ? join(', ', @jGenres) : '';
                 $explorationNote = length $newGenre ? "Seed jump: $newGenre" : 'Seed jump';
             }
         }
@@ -7055,6 +7075,8 @@ sub _startNextDryRunRound {
     $job->{usedSeedUrls}{$seed->url} = 1;
     push @{$job->{seedsUsed}}, $seed;
     $job->{rounds}++;
+    $job->{lastExplorationNote} = $explorationNote if length $explorationNote;
+    $job->{lastJourneyTarget}   = $journeyTarget   if length $journeyTarget;
 
     my $unratedSlots = 0;
     if (($profile->{unratedMode} || 'exclude') eq 'ratio') {
@@ -7195,24 +7217,26 @@ sub _finalizeDryRunRound {
             : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50, route => 'rated' };
 
         push @{$job->{tracks}}, {
-            url       => $u,
-            title     => $title,
-            artist    => $artist,
-            album     => $album,
-            genre     => $genre,
-            secs      => $secs,
-            rating    => ($isUnrated ? undef : int($rating)),
-            unrated   => $isUnrated,
-            round     => $job->{rounds},
-            seedTitle => $seedTitle,
-            scoreInfo => $si,
+            url             => $u,
+            title           => $title,
+            artist          => $artist,
+            album           => $album,
+            genre           => $genre,
+            secs            => $secs,
+            rating          => ($isUnrated ? undef : int($rating)),
+            unrated         => $isUnrated,
+            round           => $job->{rounds},
+            seedTitle       => $seedTitle,
+            journeyTarget   => ($state->{journeyTarget}   || ''),
+            explorationNote => ($state->{explorationNote} || ''),
+            scoreInfo       => $si,
         };
         push @{$job->{dryRunHistory}}, {
             url     => $u,
             artist  => _normalizeArtistKey($artist),
             album   => _normalizeAlbumKey($album),
             genre   => _normalizeGenreKey($genre),
-            genres  => [ map { _normalizeGenreKey($_) } _getTrackGenreNames($track) ],
+            genres  => [ grep { length $_ } map { _normalizeGenreKey($_) } _getTrackGenreNames($track) ],
             songKey => _buildSongVersionKey($artist, $title),
         };
         push @{$job->{seedQueue}}, $track;
@@ -7414,6 +7438,8 @@ sub getProfileTestStatus {
         targetCount     => $job->{targetCount} || 50,
         foundCount      => scalar(@tracksView),
         tracks          => \@tracksView,
+        journeyTarget   => ($job->{lastJourneyTarget}   || ''),
+        explorationNote => ($job->{lastExplorationNote} || ''),
         rejectedSamples => $job->{rejectedSamples} || [],
         skipSummary     => $job->{skipSummary} || {},
     };
@@ -7653,11 +7679,20 @@ sub replaceLiveDstmTrack {
     $round->{topCandidates} = \@nextTop;
 
     $clientHistory{$cid} ||= [];
+    my @candGenres = (ref($cand->{genres}) eq 'ARRAY' && @{$cand->{genres}})
+        ? @{$cand->{genres}}
+        : (length($cand->{genre} || '') ? ($cand->{genre}) : ());
+    if (!@candGenres && length($newUrl)) {
+        my $newTrack = eval { Slim::Schema->objectForUrl({ url => $newUrl }) };
+        @candGenres = _getTrackGenreNames($newTrack) if $newTrack;
+    }
+    my @candNorms = grep { length $_ } map { _normalizeGenreKey($_) } @candGenres;
     push @{$clientHistory{$cid}}, {
         url     => $newUrl,
         artist  => _normalizeArtistKey($cand->{artist} || ''),
         album   => _normalizeAlbumKey($cand->{album}  || ''),
-        genre   => _normalizeGenreKey($cand->{genre}  || ''),
+        genre   => _normalizeGenreKey($cand->{genre} || ($candGenres[0] || '')),
+        genres  => \@candNorms,
         songKey => _buildSongVersionKey($cand->{artist} || '', $cand->{title} || ''),
     };
     if (@{$clientHistory{$cid}} > 100) {

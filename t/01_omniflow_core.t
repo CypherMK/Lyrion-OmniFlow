@@ -3127,9 +3127,19 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             is(($lvCdState->{selected}[0] ? $lvCdState->{selected}[0]->url : ''), $lvDisco->url, 'v1.4.0 N-12 LV-fallback relaxes genreCooldown safely when view has no other genre');
         }
 
-        # N-13: multi-genre tracks match secondary genres in _findExplorationSeedTracks, splitByJourney, and avoidGenre
+        # N-13 & N-18: multi-genre tracks via ResultSet->all match secondary genres in extraction, exclusions, seed search, splitByJourney, and cooldown history
         {
             my $multiTr = MockTrack->new(id => 9927, url => 'file:///music/v14/multi_rd.flac', title => 'Rock Disco', artist => 'MD', album => 'MAlb', genre => 'Rock', genres => ['Rock', 'Disco'], secs => 210);
+            my $rs = $multiTr->genres;
+            ok(ref($rs) eq 'MockGenreRS' && $rs->can('all') && !$rs->can('name'), 'v1.4.0 N-18 MockTrack->genres mimics DBIx::Class::ResultSet (requires ->all, no ->name)');
+            ok(!eval { my $n = scalar(@$rs); 1 }, 'v1.4.0 N-18 ResultSet mock does not overload array dereference');
+            my @extNames = Plugins::OmniFlow::Plugin::_getTrackGenreNames($multiTr);
+            is(join(',', @extNames), 'Rock,Disco', 'v1.4.0 N-18 _getTrackGenreNames unpacks ResultSet->all to all genres');
+
+            # M38: _isExcludedTrack honors secondary genre tags
+            ok(Plugins::OmniFlow::Plugin::_isExcludedTrack($multiTr, '/music/v14/multi_rd.flac', { excludedGenres => 'Disco' }), 'v1.4.0 M38 _isExcludedTrack excludes multi-genre track via secondary tag Disco');
+            ok(!Plugins::OmniFlow::Plugin::_isExcludedTrack($multiTr, '/music/v14/multi_rd.flac', { excludedGenres => 'Jazz' }), 'v1.4.0 M38 _isExcludedTrack allows multi-genre track when no tag matches excludedGenres');
+
             local $main::TRACKS_BY_URL{$multiTr->url} = $multiTr;
             local $main::MOCK_PERSISTENT{$multiTr->url} = { rating => 85 };
             $fakeSth->{rows} = [ [$multiTr->url] ];
@@ -3153,6 +3163,105 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 { track => $multiTr, url => $multiTr->url, lmsPath => '/music/v14/multi_rd.flac' },
             ], 'MusicIP');
             is(($mgState->{selected}[0] ? $mgState->{selected}[0]->url : ''), $multiTr->url, 'v1.4.0 N-13 splitByJourney selects multi-genre track matching secondary Disco tag ahead of Pop');
+
+            # N-19 & M39: clientHistory preserves genres array from _finalizeSelectionImpl & replaceLiveDstmTrack for empty-playlist cooldown window
+            my $histClient = MockClient->new('cc:dd:ee:00:00:33');
+            local *Slim::Player::Playlist::playList = sub { [] };
+            my $histState = {
+                client               => $histClient,
+                profile              => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'n19', name => 'N19', genreCooldown => 2, journeyMode => 'off', tasteSource => 'off', popularityMode => 'off' },
+                libraryId            => '',
+                libraryViewSize      => 0,
+                seeds                => [],
+                extraViewSeeds       => [],
+                seedUrlSet           => {},
+                attempt              => 1,
+                maxRetries           => 1,
+                wanted               => 1,
+                unratedSlots         => 0,
+                selected             => [$multiTr],
+                fallbackJourneyRated => [],
+                fallbackUnrated      => [],
+                seenUrls             => {},
+                elapsedMs            => 1,
+                skipStats            => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                cb                   => sub {},
+            };
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($histState);
+            my $histSnap = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($histClient, [], []);
+            is(Plugins::OmniFlow::Plugin::_violatesCooldown($histClient, $defDisco, [], { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, genreCooldown => 2, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, dedupeSongVersions => 0 }, $histSnap), 3, 'v1.4.0 M39 clientHistory genres blocks secondary Disco tag after track leaves playlist');
+
+            # N-19 replaceLiveDstmTrack also writes genres array into clientHistory
+            my $repOldTr = MockTrack->new(id => 9931, url => 'file:///music/v14/rep_old.flac', title => 'Rep Old', artist => 'RO', album => 'RAlb', genre => 'Pop', secs => 200);
+            my $repMultiTr = MockTrack->new(id => 9932, url => 'file:///music/v14/rep_multi.flac', title => 'Rep Multi', artist => 'RM', album => 'RAlb2', genre => 'Jazz', genres => ['Jazz', 'Funk'], secs => 200);
+            my $funkTr = MockTrack->new(id => 9933, url => 'file:///music/v14/funk_check.flac', title => 'Funk Check', artist => 'FC', album => 'FAlb', genre => 'Funk', secs => 200);
+            my $repClient = MockClient->new('cc:dd:ee:00:00:22');
+            local @main::CLIENTS = ($repClient);
+            local $main::MOCK_PERSISTENT{$repOldTr->url}   = { rating => 80 };
+            local $main::MOCK_PERSISTENT{$repMultiTr->url} = { rating => 85 };
+            local $main::TRACKS_BY_URL{$repOldTr->url}   = $repOldTr;
+            local $main::TRACKS_BY_URL{$repMultiTr->url} = $repMultiTr;
+            local *Slim::Player::Playlist::playList = sub { [$repOldTr] };
+            local *Slim::Player::Playlist::shuffle  = sub { 0 };
+            my $repState = {
+                %$histState,
+                client   => $repClient,
+                selected => [$repOldTr],
+                roundRunnerUps => [ Plugins::OmniFlow::Plugin::_buildCandidateEntry($repMultiTr, { acoustic => 70, taste => 0, tasteBasis => 'off', pop => 0, total => 70, route => 'rated' }, 85) ],
+                cb => sub {},
+            };
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl($repState);
+            my $repFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($repClient->id);
+            my $repSeq  = ($repFeed->{rounds}[0] && defined $repFeed->{rounds}[0]{seq}) ? $repFeed->{rounds}[0]{seq} : -1;
+            my $repRes = Plugins::OmniFlow::Plugin::replaceLiveDstmTrack({ player => $repClient->id, seq => $repSeq, replaceIndex => 0, candidateUrl => $repMultiTr->url });
+            ok($repRes && $repRes->{status} eq 'ok', 'v1.4.0 N-19 replaceLiveDstmTrack succeeds in test fixture');
+            local *Slim::Player::Playlist::playList = sub { [] };
+            my $repSnap = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($repClient, [], []);
+            is(Plugins::OmniFlow::Plugin::_violatesCooldown($repClient, $funkTr, [], { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, genreCooldown => 3, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, dedupeSongVersions => 0 }, $repSnap), 3, 'v1.4.0 N-19 replaceLiveDstmTrack records secondary genre Funk in clientHistory cooldown window');
+
+            # M40: dontStopTheMusic seed_jump skips track whose secondary genre matches current track
+            my $sjClient = MockClient->new('cc:dd:ee:00:00:11');
+            my $jazzTr = MockTrack->new(id => 9934, url => 'file:///music/v14/sj_jazz.flac', title => 'SJ Jazz', artist => 'SJJ', album => 'SJAlb', genre => 'Jazz', secs => 210);
+            local $main::TRACKS_BY_URL{$jazzTr->url} = $jazzTr;
+            local $main::MOCK_PERSISTENT{$jazzTr->url} = { rating => 85 };
+            local $main::CURRENT_TRACK = $multiTr;
+            local $main::CURRENT_SONG  = $multiTr;
+            local *Slim::Player::Playlist::playList = sub { [$multiTr, $repOldTr] };
+            # Advance $clientAddedCount{$sjClient->id} to 2 so seedJumpInterval => 2 triggers on next DSTM call
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl({
+                %$histState,
+                client   => $sjClient,
+                selected => [$multiTr, $repOldTr],
+                cb       => sub {},
+            });
+            local $main::CLIENT_PREFS{$sjClient->id}{activeProfileId} = 'sj_prof';
+            my $sjPrefs = Slim::Utils::Prefs::preferences('plugin.omniflow');
+            my $origSjProfiles = $sjPrefs->get('profilesJson');
+            $sjPrefs->set('profilesJson', Plugins::OmniFlow::Plugin::to_json([{
+                %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+                id               => 'sj_prof',
+                name             => 'SJ Multi',
+                journeyMode      => 'seed_jump',
+                seedJumpInterval => 2,
+                genreFamilies    => 0,
+                mixSource        => 'musicip',
+            }]));
+            $fakeSth->{rows} = [ [$defDisco->url], [$jazzTr->url] ];
+            $fakeSth->{idx}  = 0;
+            my ($sjFirstSeed, $sjNote) = ('', '');
+            {
+                no warnings 'redefine';
+                local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {
+                    my ($st) = @_;
+                    $sjFirstSeed = ($st->{seeds} && $st->{seeds}[0]) ? $st->{seeds}[0]->url : '';
+                    $sjNote = $st->{explorationNote} || '';
+                    $st->{cb}->($sjClient, [$jazzTr->url]) if $st->{cb};
+                };
+                Plugins::OmniFlow::Plugin::dontStopTheMusic($sjClient, sub {});
+            }
+            is($sjFirstSeed, $jazzTr->url, 'v1.4.0 M40 dontStopTheMusic seed_jump avoids secondary genre Disco of playing track and jumps to Jazz');
+            ok($sjNote =~ /^Seed jump: Jazz/, 'v1.4.0 N-21 seed_jump explorationNote displays target jump genre');
+            $sjPrefs->set('profilesJson', $origSjProfiles);
         }
 
         # M28: dontStopTheMusic puts journey target seed first
@@ -3189,7 +3298,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             $prefs->set('profilesJson', $origProfilesJson);
         }
 
-        # N-14: startProfileTestRun in genre_journey mode selects target-genre seed for dry run
+        # N-14 & M36: startProfileTestRun in genre_journey mode selects target-genre seed and records journeyTarget & explorationNote
         {
             my $n14Disco2 = MockTrack->new(id => 9929, url => 'file:///music/v14/n14_disco2.flac', title => 'N14 Disco 2', artist => 'N14D', album => 'N14Alb', genre => 'Disco', secs => 210);
             local $main::TRACKS_BY_URL{$rockPlaying->url} = $rockPlaying;
@@ -3209,6 +3318,9 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             my $tpStatus = Plugins::OmniFlow::Plugin::getProfileTestStatus($tpJobId);
             is($tpStatus->{status}, 'done', 'v1.4.0 N-14 Test Profile finishes cleanly in genre_journey mode');
             is(($tpStatus->{tracks}[0] ? $tpStatus->{tracks}[0]{url} : ''), $n14Disco2->url, 'v1.4.0 N-14 Test Profile produces target-genre track from Genre Journey seed');
+            is($tpStatus->{journeyTarget}, 'Disco', 'v1.4.0 M36 dry-run status exposes computed journeyTarget');
+            is($tpStatus->{explorationNote}, 'Journey: Disco (1/2)', 'v1.4.0 M36 dry-run status exposes computed explorationNote');
+            is(($tpStatus->{tracks}[0] ? $tpStatus->{tracks}[0]{explorationNote} : ''), 'Journey: Disco (1/2)', 'v1.4.0 M36 dry-run track entry preserves explorationNote');
         }
 
         # N-17: missing dbh returns defined arrayref [] (never undef) from _findExplorationSeedTracks and _getLibraryGenresWithCounts

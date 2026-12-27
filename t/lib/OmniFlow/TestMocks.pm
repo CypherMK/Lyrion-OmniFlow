@@ -129,6 +129,26 @@ sub reset_state {
 }
 
 {
+    package MockGenreRS;
+    use overload
+        '0+'     => sub { scalar @{$_[0]->{items} || []} },
+        'bool'   => sub { scalar(@{$_[0]->{items} || []}) > 0 },
+        fallback => 1;
+    sub new {
+        my ($class, @items) = @_;
+        return bless { items => \@items }, $class;
+    }
+    sub all {
+        my ($self) = @_;
+        return @{$self->{items} || []};
+    }
+    sub count {
+        my ($self) = @_;
+        return scalar @{$self->{items} || []};
+    }
+}
+
+{
     package MockAlbum;
     sub new         { my ($class, %args) = @_; return bless \%args, $class; }
     sub title       { return $_[0]->{title} || ''; }
@@ -157,8 +177,14 @@ sub reset_state {
     sub year       { return $_[0]->{year}; }
     sub genre      { return defined $_[0]->{genre} ? MockGenre->new($_[0]->{genre}) : undef; }
     sub genres     {
-        return map { MockGenre->new($_) } @{$_[0]->{genres}} if ref($_[0]->{genres}) eq 'ARRAY';
-        return defined $_[0]->{genre} ? (MockGenre->new($_[0]->{genre})) : ();
+        my @objs;
+        if (ref($_[0]->{genres}) eq 'ARRAY') {
+            @objs = map { MockGenre->new($_) } @{$_[0]->{genres}};
+        }
+        elsif (defined $_[0]->{genre}) {
+            @objs = (MockGenre->new($_[0]->{genre}));
+        }
+        return MockGenreRS->new(@objs);
     }
     sub album      {
         return undef unless defined $_[0]->{album} || defined $_[0]->{compilation};
