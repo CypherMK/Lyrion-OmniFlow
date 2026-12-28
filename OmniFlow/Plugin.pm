@@ -12,7 +12,7 @@ use base qw(Slim::Plugin::Base);
 our $VERSION = '1.4.0';
 
 use Encode ();
-use Scalar::Util qw(blessed);
+use Scalar::Util qw(blessed refaddr);
 use Time::HiRes qw(gettimeofday tv_interval);
 use URI::Escape qw(uri_escape uri_escape_utf8 uri_unescape);
 use JSON::XS::VersionOneAndTwo;
@@ -501,6 +501,7 @@ sub _sanitizeProfile {
     for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords excludedTracks fallbackBehavior tasteSource tasteRange tasteLevel popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode journeyMode genreJourney)) {
         $merged{$strKey} = defined $merged{$strKey} ? "$merged{$strKey}" : ($base->{$strKey} || '');
     }
+    $merged{genreJourney} = substr($merged{genreJourney}, 0, 500) if length($merged{genreJourney}) > 500;
     $merged{tasteLevel} = 'artist' unless $merged{tasteLevel} =~ /^(?:artist|track|both)$/;
     $merged{popularityMode} = 'off' unless $merged{popularityMode} =~ /^(?:off|prefer|only)$/;
     $merged{popularityStrictness} = 'normal' unless $merged{popularityStrictness} =~ /^(?:relaxed|normal|strict)$/;
@@ -2175,12 +2176,18 @@ sub dontStopTheMusic {
         my $cid = $client->id;
         my $baseCount = $clientAddedCount{$cid} || 0;
         my $wanted = $profile->{tracksToAdd} || 2;
+        $wanted = _getExplorationStepWanted($profile, $baseCount, $wanted) unless $seedOverride;
         my $unratedSlots = 0;
         my $journeyTarget = '';
         my $explorationNote = '';
         my $jMode = $profile->{journeyMode} || 'off';
 
         if (!$seedOverride) {
+            my $lblJourney  = _explText($client, 'JOURNEY', 'Journey');
+            my $lblSkipped  = _explText($client, 'SKIPPED', 'skipped');
+            my $lblFallback = _explText($client, 'FALLBACK', 'fallback');
+            my $lblSeedJump = _explText($client, 'SEED_JUMP', 'Seed jump');
+            my $lblDrift    = _explText($client, 'DRIFT', 'Drift');
             if ($jMode eq 'genre_journey') {
                 my $route = _parseGenreJourney($profile->{genreJourney} || '');
                 my ($tgt, $stepIn, $stepsTotal) = _getJourneyTargetGenre($profile, $baseCount);
@@ -2202,7 +2209,7 @@ sub dontStopTheMusic {
                     for my $hop (0 .. $#$route) {
                         my $candIdx = ($startIdx + $hop) % scalar(@$route);
                         my $candGenre = $route->[$candIdx];
-                        my $gSeeds = _findExplorationSeedTracks($profile, $activeLibraryId, $candGenre, '', \%curSeedSet, $seedLimit);
+                        my $gSeeds = _findExplorationSeedTracks($profile, $activeLibraryId, $candGenre, '', \%curSeedSet, $seedLimit, { client => $client });
                         if ($gSeeds && @$gSeeds) {
                             $resolvedTarget = $candGenre;
                             $resolvedSeeds = $gSeeds;
@@ -2220,10 +2227,10 @@ sub dontStopTheMusic {
                                 join(', ', @skippedSteps),
                                 $resolvedTarget
                             ));
-                            $explorationNote = "Journey: $resolvedTarget ($stepIn/$stepsTotal, skipped " . join(', ', @skippedSteps) . ')';
+                            $explorationNote = "$lblJourney: $resolvedTarget ($stepIn/$stepsTotal, $lblSkipped " . join(', ', @skippedSteps) . ')';
                         }
                         else {
-                            $explorationNote = "Journey: $resolvedTarget ($stepIn/$stepsTotal)";
+                            $explorationNote = "$lblJourney: $resolvedTarget ($stepIn/$stepsTotal)";
                         }
                     }
                     else {
@@ -2231,7 +2238,7 @@ sub dontStopTheMusic {
                             'Journey route has no eligible matches starting at "%s"; falling back to current seed',
                             $tgt
                         ));
-                        $explorationNote = "Journey: $tgt ($stepIn/$stepsTotal, fallback)";
+                        $explorationNote = "$lblJourney: $tgt ($stepIn/$stepsTotal, $lblFallback)";
                     }
                 }
             }
@@ -2239,19 +2246,19 @@ sub dontStopTheMusic {
                 my @curGenres = $seedTracks->[0] ? _getTrackGenreNames($seedTracks->[0]) : ();
                 my $curGenre = join('|', @curGenres);
                 my %curSeedSet = map { $_->url => 1 } @$seedTracks;
-                my $jumpSeed = _findExplorationSeedTrack($profile, $activeLibraryId, '', $curGenre, \%curSeedSet);
+                my $jumpSeed = _findExplorationSeedTrack($profile, $activeLibraryId, '', $curGenre, \%curSeedSet, { client => $client });
                 if ($jumpSeed && $jumpSeed->can('url')) {
                     $seedTracks = [ $jumpSeed, grep { $_->url ne $jumpSeed->url } @$seedTracks ];
                     my @jGenres = _getTrackGenreNames($jumpSeed);
                     my $newGenre = @jGenres ? join(', ', @jGenres) : '';
-                    $explorationNote = length $newGenre ? "Seed jump: $newGenre" : 'Seed jump';
+                    $explorationNote = length $newGenre ? "$lblSeedJump: $newGenre" : $lblSeedJump;
                 }
             }
             elsif ($jMode eq 'drift') {
                 my $ds = defined $profile->{driftStrength} ? int($profile->{driftStrength}) : 40;
                 $ds = 1 if $ds < 1;
                 $ds = 100 if $ds > 100;
-                $explorationNote = "Drift: $ds%";
+                $explorationNote = "$lblDrift: $ds%";
             }
         }
 
@@ -3886,6 +3893,23 @@ my @GENRE_SYNONYMS = (
     [ 'lofi', 'lo fi' ],
 );
 
+my %EXPL_STRING_KEYS = (
+    JOURNEY   => 'PLUGIN_OMNIFLOW_EXPL_JOURNEY',
+    SEED_JUMP => 'PLUGIN_OMNIFLOW_EXPL_SEED_JUMP',
+    DRIFT     => 'PLUGIN_OMNIFLOW_EXPL_DRIFT',
+    SKIPPED   => 'PLUGIN_OMNIFLOW_EXPL_SKIPPED',
+    FALLBACK  => 'PLUGIN_OMNIFLOW_EXPL_FALLBACK',
+);
+
+my %EXPL_GENRE_CACHE;
+
+sub _explText {
+    my ($client, $suffix, $defaultEn) = @_;
+    my $strKey = $EXPL_STRING_KEYS{$suffix} || ('PLUGIN_OMNIFLOW_EXPL_' . ($suffix || ''));
+    my $txt = eval { Slim::Utils::Strings::cstring($client, $strKey) };
+    return (defined $txt && length $txt && $txt ne $strKey) ? $txt : $defaultEn;
+}
+
 sub _parseGenreJourney {
     my ($raw) = @_;
     return [] unless defined $raw && length $raw;
@@ -3898,6 +3922,7 @@ sub _parseGenreJourney {
         next unless length $k;
         next if $seen{$k}++;
         push @out, $part;
+        last if scalar(@out) >= 20;
     }
     return \@out;
 }
@@ -3992,12 +4017,12 @@ sub _getTrackGenreNames {
         my @gObjs;
         for my $item (@raw) {
             next unless defined $item;
-            if (ref($item) && $item->can('all')) {
+            if (ref($item) eq 'ARRAY') {
+                push @gObjs, @$item;
+            }
+            elsif (blessed($item) && $item->can('all')) {
                 my @allObjs = eval { $item->all };
                 push @gObjs, @allObjs if @allObjs;
-            }
-            elsif (ref($item) eq 'ARRAY') {
-                push @gObjs, @$item;
             }
             else {
                 push @gObjs, $item;
@@ -4091,125 +4116,211 @@ sub _isSeedJumpDue {
     return ($count > 0 && ($count % $interval) == 0) ? 1 : 0;
 }
 
+sub _getExplorationStepWanted {
+    my ($profile, $baseCount, $wanted) = @_;
+    $wanted = defined $wanted ? int($wanted) : 2;
+    $wanted = 1 if $wanted < 1;
+    return $wanted unless $profile && ref $profile eq 'HASH';
+    my $count = defined $baseCount && $baseCount > 0 ? int($baseCount) : 0;
+    my $jMode = $profile->{journeyMode} || 'off';
+    if ($jMode eq 'genre_journey') {
+        my $genres = _parseGenreJourney($profile->{genreJourney} || '');
+        return $wanted unless @$genres;
+        my $steps = defined $profile->{genreJourneySteps} ? int($profile->{genreJourneySteps}) : 3;
+        $steps = 1 if $steps < 1;
+        $steps = 20 if $steps > 20;
+        my $stepRem = $steps - ($count % $steps);
+        return ($stepRem > 0 && $stepRem < $wanted) ? $stepRem : $wanted;
+    }
+    elsif ($jMode eq 'seed_jump') {
+        my $interval = defined $profile->{seedJumpInterval} ? int($profile->{seedJumpInterval}) : 5;
+        $interval = 2 if $interval < 2;
+        $interval = 50 if $interval > 50;
+        my $toJump = $interval - ($count % $interval);
+        return ($toJump > 0 && $toJump < $wanted) ? $toJump : $wanted;
+    }
+    return $wanted;
+}
+
 sub _findExplorationSeedTracks {
-    my ($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef, $limit) = @_;
+    my ($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef, $limit, $opts) = @_;
     return [] unless $profile && ref $profile eq 'HASH';
     $excludeUrlRef ||= {};
+    $opts = {} unless ref $opts eq 'HASH';
     $limit = defined $limit ? int($limit) : 1;
     $limit = 1 if $limit < 1;
     $limit = 10 if $limit > 10;
-    my $wantTarget = defined $targetGenre && length $targetGenre;
-    my $wantAvoid = defined $avoidGenre && length $avoidGenre;
+    my $wantTarget  = defined $targetGenre && length $targetGenre;
+    my $wantAvoid   = defined $avoidGenre && length $avoidGenre;
     my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
+    my $isDryRun    = $opts->{dryRun} ? 1 : 0;
+    my $seedClient  = $opts->{client};
+    my $dryRunHist  = (ref($opts->{dryRunHistory}) eq 'ARRAY') ? $opts->{dryRunHistory} : undef;
+
     my $dbh = eval { Slim::Schema->dbh };
     return [] unless $dbh;
-    my $urls = [];
-    eval {
-        # Prefer targeted genre_track query when looking for a specific Journey step so rare genres are found reliably.
-        if ($wantTarget && $dbh->can('selectall_arrayref')) {
-            my $gRows = eval { $dbh->selectall_arrayref('SELECT id, name FROM genres') };
-            my @matchIds;
-            if ($gRows && ref $gRows eq 'ARRAY') {
-                for my $gr (@$gRows) {
-                    next unless ref $gr eq 'ARRAY' && defined $gr->[0] && defined $gr->[1];
-                    push @matchIds, int($gr->[0]) if _matchesGenreToken($gr->[1], $targetGenre, $useFamilies);
-                }
+
+    my @matchIds;
+    if ($wantTarget && $dbh->can('selectall_arrayref')) {
+        my $dbhKey = (Scalar::Util::refaddr($dbh) || '0');
+        my $nowT   = time();
+        my $cached = $EXPL_GENRE_CACHE{$dbhKey};
+        my $gRows;
+        if ($cached && ($nowT - $cached->{ts}) < 300) {
+            $gRows = $cached->{rows};
+        }
+        else {
+            my $rawRows = eval { $dbh->selectall_arrayref('SELECT id, name FROM genres') };
+            if ($rawRows && ref $rawRows eq 'ARRAY') {
+                my @validRows = grep { ref $_ eq 'ARRAY' && defined $_->[0] && $_->[0] =~ /^\d+$/ && defined $_->[1] } @$rawRows;
+                $gRows = \@validRows;
+                $EXPL_GENRE_CACHE{$dbhKey} = { ts => $nowT, rows => $gRows } if @validRows;
             }
+        }
+        if ($gRows && ref $gRows eq 'ARRAY') {
+            for my $gr (@$gRows) {
+                next unless ref $gr eq 'ARRAY' && defined $gr->[0] && defined $gr->[1];
+                push @matchIds, int($gr->[0]) if _matchesGenreToken($gr->[1], $targetGenre, $useFamilies);
+            }
+        }
+    }
+
+    my $minRating      = defined $profile->{minRating} ? $profile->{minRating} : 0;
+    my $unratedMode    = $profile->{unratedMode} || 'exclude';
+    my $minDur         = $profile->{minDurationSec} || 0;
+    my $maxDur         = $profile->{maxDurationSec} || 0;
+    my $rawMinYear     = int($profile->{minYear} || 0);
+    my $rawMaxYear     = int($profile->{maxYear} || 0);
+    my $repeatDays     = int($profile->{trackRepeatDays} || 0);
+    my $dedupeSongs    = $profile->{dedupeSongVersions} ? 1 : 0;
+    my $popMode        = $profile->{popularityMode} || 'off';
+    my $popActive      = ($popMode eq 'only') ? 1 : 0;
+    my $popThreshold   = $popActive ? _getPopularityThreshold($profile->{popularityStrictness} || 'normal') : 0;
+    my $recentSongKeys = ($repeatDays > 0 && $dedupeSongs) ? _batchFetchRecentSongKeys($repeatDays) : undef;
+
+    my $cdSnap;
+    if ($seedClient && (($profile->{trackCooldown} || 0) > 0 || ($profile->{artistCooldown} || 0) > 0 || ($profile->{albumCooldown} || 0) > 0 || ($profile->{genreCooldown} || 0) > 0 || $dedupeSongs)) {
+        $cdSnap = _buildCooldownSnapshot($seedClient, [], [], $dryRunHist);
+    }
+
+    my @found;
+    my %seenFound;
+    my %seenCandUrl;
+
+    for my $batchLimit (25, 75, 150) {
+        my @rawUrls;
+        eval {
             if (@matchIds) {
                 my $ph = join(',', ('?') x scalar(@matchIds));
                 my ($gSql, @gArgs);
                 if (defined $libraryId && length $libraryId) {
-                    $gSql = "SELECT DISTINCT t.url FROM tracks t JOIN genre_track gt ON gt.track = t.id JOIN library_track lt ON lt.track = t.id WHERE lt.library = ? AND t.audio = 1 AND gt.genre IN ($ph) ORDER BY RANDOM() LIMIT 60";
-                    @gArgs = ($libraryId, @matchIds);
+                    $gSql = "SELECT DISTINCT t.url FROM tracks t JOIN genre_track gt ON gt.track = t.id JOIN library_track lt ON lt.track = t.id WHERE lt.library = ? AND t.audio = 1 AND gt.genre IN ($ph) ORDER BY RANDOM() LIMIT ?";
+                    @gArgs = ($libraryId, @matchIds, $batchLimit);
                 }
                 else {
-                    $gSql = "SELECT DISTINCT t.url FROM tracks t JOIN genre_track gt ON gt.track = t.id WHERE t.audio = 1 AND gt.genre IN ($ph) ORDER BY RANDOM() LIMIT 60";
-                    @gArgs = (@matchIds);
+                    $gSql = "SELECT DISTINCT t.url FROM tracks t JOIN genre_track gt ON gt.track = t.id WHERE t.audio = 1 AND gt.genre IN ($ph) ORDER BY RANDOM() LIMIT ?";
+                    @gArgs = (@matchIds, $batchLimit);
                 }
                 my $tRows = eval { $dbh->selectall_arrayref($gSql, undef, @gArgs) };
                 if ($tRows && ref $tRows eq 'ARRAY') {
                     for my $tr (@$tRows) {
-                        push @$urls, $tr->[0] if ref $tr eq 'ARRAY' && defined $tr->[0] && length $tr->[0];
+                        push @rawUrls, $tr->[0] if ref $tr eq 'ARRAY' && defined $tr->[0] && length $tr->[0];
                     }
                 }
             }
-        }
-
-        if (!@$urls) {
-            my $sql;
-            my @args;
-            if (defined $libraryId && length $libraryId) {
-                $sql = 'SELECT t.url FROM library_track lt JOIN tracks t ON t.id = lt.track WHERE lt.library = ? AND t.audio = 1 ORDER BY RANDOM() LIMIT 60';
-                @args = ($libraryId);
-            }
             else {
-                $sql = 'SELECT t.url FROM tracks t WHERE t.audio = 1 ORDER BY RANDOM() LIMIT 60';
+                my ($sql, @args);
+                if (defined $libraryId && length $libraryId) {
+                    $sql = 'SELECT t.url FROM library_track lt JOIN tracks t ON t.id = lt.track WHERE lt.library = ? AND t.audio = 1 ORDER BY RANDOM() LIMIT ?';
+                    @args = ($libraryId, $batchLimit);
+                }
+                else {
+                    $sql = 'SELECT t.url FROM tracks t WHERE t.audio = 1 ORDER BY RANDOM() LIMIT ?';
+                    @args = ($batchLimit);
+                }
+                my $sth = $dbh->prepare_cached($sql);
+                $sth->execute(@args);
+                while (my ($u) = $sth->fetchrow_array) {
+                    push @rawUrls, $u if defined $u && length $u;
+                }
+                $sth->finish;
             }
-            my $sth = $dbh->prepare_cached($sql);
-            $sth->execute(@args);
-            while (my ($u) = $sth->fetchrow_array) {
-                push @$urls, $u if defined $u && length $u;
-            }
-            $sth->finish;
-        }
-    };
-    return [] unless @$urls;
+        };
 
-    my $metaMap = eval { _batchFetchPersistentMeta($urls) } || {};
-    my $minRating = defined $profile->{minRating} ? $profile->{minRating} : 0;
-    my $unratedMode = $profile->{unratedMode} || 'exclude';
-    my $minDur = $profile->{minDurationSec} || 0;
-    my $maxDur = $profile->{maxDurationSec} || 0;
-    my $rawMinYear = int($profile->{minYear} || 0);
-    my $rawMaxYear = int($profile->{maxYear} || 0);
-    my @found;
-    my %seenFound;
-    for my $u (@$urls) {
-        next if $excludeUrlRef->{$u} || $seenFound{$u};
-        next unless _isLocalFileUrl($u);
-        my $tr = _resolveTrackObject($u);
-        next unless $tr && $tr->can('url');
-        next if $wantTarget && !_trackMatchesGenreToken($tr, $targetGenre, $useFamilies);
-        next if $wantAvoid && _trackMatchesGenreToken($tr, $avoidGenre, $useFamilies);
-        my $lmsPath = $u;
-        $lmsPath =~ s{^file://}{};
-        $lmsPath = eval { uri_unescape($lmsPath) } || $lmsPath;
-        next if _isExcludedTrack($tr, $lmsPath, $profile);
-        my $secs = ($tr->can('secs') && defined $tr->secs) ? $tr->secs : 0;
-        next if $minDur > 0 && $secs > 0 && $secs < $minDur;
-        next if $maxDur > 0 && $secs > 0 && $secs > $maxDur;
-        if ($rawMinYear > 0 || $rawMaxYear > 0) {
-            my $minYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMaxYear : $rawMinYear;
-            my $maxYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMinYear : $rawMaxYear;
-            my $yrInfo = _resolveEffectiveTrackYear($tr, $profile, 0);
-            my $trYear = int(($yrInfo && $yrInfo->{year}) || 0);
-            if ($trYear <= 0) {
-                next if ($profile->{unknownYearMode} || 'allow') eq 'exclude' && !($yrInfo && $yrInfo->{pending});
-            }
-            else {
-                next if $minYear > 0 && $trYear < $minYear;
-                next if $maxYear > 0 && $trYear > $maxYear;
-            }
+        my @batchUrls;
+        for my $u (@rawUrls) {
+            next if $seenCandUrl{$u}++;
+            next if $excludeUrlRef->{$u} || $seenFound{$u};
+            push @batchUrls, $u;
         }
-        if ($minRating > 0) {
-            my $rt = _getTrackRating($tr, $metaMap);
-            if (!defined $rt || $rt <= 0) {
-                next if $unratedMode eq 'exclude';
+        last unless @batchUrls;
+
+        my @localBatch = grep { _isLocalFileUrl($_) } @batchUrls;
+        next unless @localBatch;
+
+        my $metaMap = eval { _batchFetchPersistentMeta(\@localBatch) } || {};
+        for my $u (@localBatch) {
+            next if $excludeUrlRef->{$u} || $seenFound{$u};
+            my $tr = _resolveTrackObject($u);
+            next unless $tr && $tr->can('url');
+            next if $wantTarget && !_trackMatchesGenreToken($tr, $targetGenre, $useFamilies);
+            next if $wantAvoid && _trackMatchesGenreToken($tr, $avoidGenre, $useFamilies);
+            my $lmsPath = $u;
+            $lmsPath =~ s{^file://}{};
+            $lmsPath = eval { uri_unescape($lmsPath) } || $lmsPath;
+            next if _isExcludedTrack($tr, $lmsPath, $profile);
+            my $secs = ($tr->can('secs') && defined $tr->secs) ? $tr->secs : 0;
+            next if $minDur > 0 && $secs > 0 && $secs < $minDur;
+            next if $maxDur > 0 && $secs > 0 && $secs > $maxDur;
+            if ($rawMinYear > 0 || $rawMaxYear > 0) {
+                my $minYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMaxYear : $rawMinYear;
+                my $maxYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMinYear : $rawMaxYear;
+                my $yrInfo = _resolveEffectiveTrackYear($tr, $profile, $isDryRun);
+                my $trYear = int(($yrInfo && $yrInfo->{year}) || 0);
+                if ($trYear <= 0) {
+                    next if ($profile->{unknownYearMode} || 'allow') eq 'exclude' && !($yrInfo && $yrInfo->{pending});
+                }
+                else {
+                    next if $minYear > 0 && $trYear < $minYear;
+                    next if $maxYear > 0 && $trYear > $maxYear;
+                }
             }
-            elsif ($rt < $minRating) {
-                next;
+            if ($repeatDays > 0) {
+                my $lastPlayed = _getTrackLastPlayed($tr, $metaMap);
+                next if defined $lastPlayed && $lastPlayed > 0 && (time() - $lastPlayed) < ($repeatDays * 86400);
+                if ($dedupeSongs && $recentSongKeys) {
+                    my $sk = _buildSongVersionKey(($tr->can('artistName') ? ($tr->artistName || '') : ''), ($tr->can('title') ? ($tr->title || '') : ''));
+                    next if $sk && defined $recentSongKeys->{$sk} && (time() - $recentSongKeys->{$sk}) < ($repeatDays * 86400);
+                }
             }
+            if ($minRating > 0 || $unratedMode eq 'exclude') {
+                my $rt = _getTrackRating($tr, $metaMap);
+                if (!defined $rt || $rt <= 0) {
+                    next if $unratedMode eq 'exclude';
+                }
+                elsif ($minRating > 0 && $rt < $minRating) {
+                    next;
+                }
+            }
+            if ($popActive) {
+                my $popInfo = _getTrackPopularityScore($tr, $profile);
+                next if $popInfo->{hasAnyData} && !$popInfo->{pending} && ($popInfo->{score} || 0) < $popThreshold;
+            }
+            if ($cdSnap) {
+                next if _violatesCooldown($seedClient, $tr, [], $profile, $cdSnap, 0) > 0;
+            }
+            $seenFound{$u} = 1;
+            push @found, $tr;
+            last if scalar(@found) >= $limit;
         }
-        $seenFound{$u} = 1;
-        push @found, $tr;
         last if scalar(@found) >= $limit;
     }
     return \@found;
 }
 
 sub _findExplorationSeedTrack {
-    my ($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef) = @_;
-    my $list = _findExplorationSeedTracks($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef, 1);
+    my ($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef, $opts) = @_;
+    my $list = _findExplorationSeedTracks($profile, $libraryId, $targetGenre, $avoidGenre, $excludeUrlRef, 1, $opts);
     return ($list && @$list) ? $list->[0] : undef;
 }
 
@@ -6973,18 +7084,23 @@ sub _startNextDryRunRound {
     my $stepWanted = $remaining < $baseStep ? $remaining : $baseStep;
 
     my $baseCount       = scalar(@{$job->{tracks}});
+    $stepWanted         = _getExplorationStepWanted($profile, $baseCount, $stepWanted);
     my $jMode           = $profile->{journeyMode} || 'off';
     my $journeyTarget   = '';
     my $explorationNote = '';
     my $seed;
+    my $seedClient  = $job->{client};
+    my $seedOpts    = { dryRun => 1, client => $seedClient, dryRunHistory => $job->{dryRunHistory} };
+    my $lblJourney  = _explText($seedClient, 'JOURNEY', 'Journey');
+    my $lblSkipped  = _explText($seedClient, 'SKIPPED', 'skipped');
+    my $lblFallback = _explText($seedClient, 'FALLBACK', 'fallback');
+    my $lblSeedJump = _explText($seedClient, 'SEED_JUMP', 'Seed jump');
+    my $lblDrift    = _explText($seedClient, 'DRIFT', 'Drift');
 
     if ($jMode eq 'genre_journey') {
         my $route = _parseGenreJourney($profile->{genreJourney} || '');
         my ($tgt, $stepIn, $stepsTotal) = _getJourneyTargetGenre($profile, $baseCount);
         if (defined $tgt && length $tgt && @$route) {
-            my $stepRem = $stepsTotal - ($baseCount % $stepsTotal);
-            $stepWanted = $stepRem if $stepRem > 0 && $stepRem < $stepWanted;
-
             my $startIdx = 0;
             my $tgtNorm = _normalizeGenreKey($tgt);
             for my $i (0 .. $#$route) {
@@ -7000,7 +7116,7 @@ sub _startNextDryRunRound {
                 for my $hop (0 .. $#$route) {
                     my $candIdx   = ($startIdx + $hop) % scalar(@$route);
                     my $candGenre = $route->[$candIdx];
-                    my $gSeed     = _findExplorationSeedTrack($profile, $job->{libraryId}, $candGenre, '', $job->{usedSeedUrls});
+                    my $gSeed     = _findExplorationSeedTrack($profile, $job->{libraryId}, $candGenre, '', $job->{usedSeedUrls}, $seedOpts);
                     if ($gSeed && $gSeed->can('url') && !$job->{usedSeedUrls}{$gSeed->url}) {
                         $resolvedTarget = $candGenre;
                         $seed = $gSeed;
@@ -7012,18 +7128,15 @@ sub _startNextDryRunRound {
             $journeyTarget = $resolvedTarget;
             if ($seed) {
                 $explorationNote = @skippedSteps
-                    ? "Journey: $resolvedTarget ($stepIn/$stepsTotal, skipped " . join(', ', @skippedSteps) . ')'
-                    : "Journey: $resolvedTarget ($stepIn/$stepsTotal)";
+                    ? "$lblJourney: $resolvedTarget ($stepIn/$stepsTotal, $lblSkipped " . join(', ', @skippedSteps) . ')'
+                    : "$lblJourney: $resolvedTarget ($stepIn/$stepsTotal)";
             }
             else {
-                $explorationNote = "Journey: $tgt ($stepIn/$stepsTotal, fallback)";
+                $explorationNote = "$lblJourney: $tgt ($stepIn/$stepsTotal, $lblFallback)";
             }
         }
     }
     elsif ($jMode eq 'seed_jump') {
-        my $interval = defined $profile->{seedJumpInterval} ? int($profile->{seedJumpInterval}) : 5;
-        $interval = 2 if $interval < 2;
-        $interval = 50 if $interval > 50;
         if (_isSeedJumpDue($profile, $baseCount)) {
             my $curGenre = '';
             if (@{$job->{tracks}} && defined $job->{tracks}[-1]{genre} && length $job->{tracks}[-1]{genre}) {
@@ -7032,22 +7145,20 @@ sub _startNextDryRunRound {
             elsif (@{$job->{seedsUsed}}) {
                 $curGenre = join('|', _getTrackGenreNames($job->{seedsUsed}[-1]));
             }
-            my $jumpSeed = _findExplorationSeedTrack($profile, $job->{libraryId}, '', $curGenre, $job->{usedSeedUrls});
+            my $jumpSeed = _findExplorationSeedTrack($profile, $job->{libraryId}, '', $curGenre, $job->{usedSeedUrls}, $seedOpts);
             if ($jumpSeed && $jumpSeed->can('url') && !$job->{usedSeedUrls}{$jumpSeed->url}) {
                 $seed = $jumpSeed;
                 my @jGenres = _getTrackGenreNames($jumpSeed);
                 my $newGenre = @jGenres ? join(', ', @jGenres) : '';
-                $explorationNote = length $newGenre ? "Seed jump: $newGenre" : 'Seed jump';
+                $explorationNote = length $newGenre ? "$lblSeedJump: $newGenre" : $lblSeedJump;
             }
         }
-        my $toJump = $interval - ($baseCount % $interval);
-        $stepWanted = $toJump if $toJump > 0 && $toJump < $stepWanted;
     }
     elsif ($jMode eq 'drift') {
         my $ds = defined $profile->{driftStrength} ? int($profile->{driftStrength}) : 40;
         $ds = 1 if $ds < 1;
         $ds = 100 if $ds > 100;
-        $explorationNote = "Drift: $ds%";
+        $explorationNote = "$lblDrift: $ds%";
     }
 
     if (!$seed) {
@@ -7075,8 +7186,8 @@ sub _startNextDryRunRound {
     $job->{usedSeedUrls}{$seed->url} = 1;
     push @{$job->{seedsUsed}}, $seed;
     $job->{rounds}++;
-    $job->{lastExplorationNote} = $explorationNote if length $explorationNote;
-    $job->{lastJourneyTarget}   = $journeyTarget   if length $journeyTarget;
+    $job->{lastExplorationNote} = $explorationNote;
+    $job->{lastJourneyTarget}   = $journeyTarget;
 
     my $unratedSlots = 0;
     if (($profile->{unratedMode} || 'exclude') eq 'ratio') {

@@ -3331,6 +3331,322 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             ok(ref($undefSeeds) eq 'ARRAY' && scalar(@$undefSeeds) == 0, 'v1.4.0 N-17 _findExplorationSeedTracks returns [] when dbh is undef');
             ok(ref($undefGenres) eq 'ARRAY' && scalar(@$undefGenres) == 0, 'v1.4.0 N-17 _getLibraryGenresWithCounts returns [] when dbh is undef');
         }
+
+        # N-23 & M49: _getTrackGenreNames handles unblessed ARRAY ref safely alongside ResultSet->all
+        {
+            {
+                package LocalArrTrack;
+                sub new { my ($c, $raw) = @_; bless { raw => $raw }, $c }
+                sub genres { return $_[0]->{raw}; }
+                sub genre  { return undef; }
+            }
+            my $arrTr = LocalArrTrack->new([ MockGenre->new('Funk'), 'Soul' ]);
+            my @arrNames = Plugins::OmniFlow::Plugin::_getTrackGenreNames($arrTr);
+            is(join(',', @arrNames), 'Funk,Soul', 'v1.4.0 M49 N-23 _getTrackGenreNames handles unblessed ARRAY ref without dying');
+        }
+
+        # M47: seed_jump with multi-genre jumpSeed records all genres in explorationNote
+        {
+            my $sjMultiClient = MockClient->new('cc:dd:ee:00:00:a1');
+            my $sjPlaying = MockTrack->new(id => 9940, url => 'file:///music/v14/sj_play_m47.flac', title => 'M47 Play', artist => 'M47P', album => 'M47A', genre => 'Pop', secs => 200);
+            my $sjJumpMulti = MockTrack->new(id => 9941, url => 'file:///music/v14/sj_jump_m47.flac', title => 'M47 Jump', artist => 'M47J', album => 'M47B', genre => 'Rock', genres => ['Rock', 'Disco'], secs => 200);
+            local $main::TRACKS_BY_URL{$sjPlaying->url}   = $sjPlaying;
+            local $main::TRACKS_BY_URL{$sjJumpMulti->url} = $sjJumpMulti;
+            local $main::MOCK_PERSISTENT{$sjJumpMulti->url} = { rating => 85 };
+            local *Slim::Player::Playlist::playList = sub { [$sjPlaying] };
+            local $main::CURRENT_TRACK = $sjPlaying;
+            local $main::CURRENT_SONG  = $sjPlaying;
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl({
+                client   => $sjMultiClient,
+                profile  => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'm47_init', name => 'M47I', genreCooldown => 0, tasteSource => 'off', popularityMode => 'off' },
+                attempt  => 1,
+                wanted   => 2,
+                selected => [$sjPlaying, $sjPlaying],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                cb       => sub {},
+            });
+            local $main::CLIENT_PREFS{$sjMultiClient->id}{activeProfileId} = 'm47_prof';
+            my $prefs = Slim::Utils::Prefs::preferences('plugin.omniflow');
+            my $origJson = $prefs->get('profilesJson');
+            $prefs->set('profilesJson', Plugins::OmniFlow::Plugin::to_json([{
+                %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+                id => 'm47_prof', name => 'M47', journeyMode => 'seed_jump', seedJumpInterval => 2, trackRepeatDays => 0, artistCooldown => 0, albumCooldown => 0, trackCooldown => 0, genreCooldown => 0, mixSource => 'musicip',
+            }]));
+            $fakeSth->{rows} = [ [$sjJumpMulti->url] ];
+            $fakeSth->{idx}  = 0;
+            my $m47Note = '';
+            {
+                no warnings 'redefine';
+                local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {
+                    my ($st) = @_;
+                    $m47Note = $st->{explorationNote} || '';
+                    $st->{cb}->($sjMultiClient, [$sjJumpMulti->url]) if $st->{cb};
+                };
+                Plugins::OmniFlow::Plugin::dontStopTheMusic($sjMultiClient, sub {});
+            }
+            is($m47Note, 'Seed jump: Rock, Disco', 'v1.4.0 M47 seed_jump explorationNote lists all genres of multi-genre jumpSeed');
+            $prefs->set('profilesJson', $origJson);
+        }
+
+        # M48: replaceLiveDstmTrack uses Slim::Schema->objectForUrl fallback when candidate omits genres & genre
+        {
+            my $m48Old = MockTrack->new(id => 9942, url => 'file:///music/v14/m48_old.flac', title => 'M48 Old', artist => 'M48A', album => 'M48A1', genre => 'Pop', secs => 200);
+            my $m48Cand = MockTrack->new(id => 9943, url => 'file:///music/v14/m48_cand.flac', title => 'M48 Cand', artist => 'M48B', album => 'M48B1', genre => 'Jazz', genres => ['Jazz', 'Afrobeat'], secs => 200);
+            my $m48Check = MockTrack->new(id => 9944, url => 'file:///music/v14/m48_chk.flac', title => 'M48 Chk', artist => 'M48C', album => 'M48C1', genre => 'Afrobeat', secs => 200);
+            my $m48Client = MockClient->new('cc:dd:ee:00:00:a2');
+            local @main::CLIENTS = ($m48Client);
+            local $main::TRACKS_BY_URL{$m48Old->url}  = $m48Old;
+            local $main::TRACKS_BY_URL{$m48Cand->url} = $m48Cand;
+            local $main::MOCK_PERSISTENT{$m48Old->url}  = { rating => 80 };
+            local $main::MOCK_PERSISTENT{$m48Cand->url} = { rating => 85 };
+            local *Slim::Player::Playlist::playList = sub { [$m48Old] };
+            local *Slim::Player::Playlist::shuffle  = sub { 0 };
+            my $runner = Plugins::OmniFlow::Plugin::_buildCandidateEntry($m48Cand, { acoustic => 70, taste => 0, tasteBasis => 'off', pop => 0, total => 70, route => 'rated' }, 85);
+            delete $runner->{genres};
+            $runner->{genre} = '';
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl({
+                client         => $m48Client,
+                profile        => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'm48_p', name => 'M48', genreCooldown => 3, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, dedupeSongVersions => 0, tasteSource => 'off', popularityMode => 'off' },
+                attempt        => 1,
+                wanted         => 1,
+                selected       => [$m48Old],
+                roundRunnerUps => [$runner],
+                skipStats      => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                cb             => sub {},
+            });
+            my $m48Feed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($m48Client->id);
+            my $m48Seq = ($m48Feed->{rounds}[0] && defined $m48Feed->{rounds}[0]{seq}) ? $m48Feed->{rounds}[0]{seq} : -1;
+            my $m48Res = Plugins::OmniFlow::Plugin::replaceLiveDstmTrack({ player => $m48Client->id, seq => $m48Seq, replaceIndex => 0, candidateUrl => $m48Cand->url });
+            ok($m48Res && $m48Res->{status} eq 'ok', 'v1.4.0 M48 replaceLiveDstmTrack succeeds when runner omits genre fields');
+            local *Slim::Player::Playlist::playList = sub { [] };
+            my $m48Snap = Plugins::OmniFlow::Plugin::_buildCooldownSnapshot($m48Client, [], []);
+            is(Plugins::OmniFlow::Plugin::_violatesCooldown($m48Client, $m48Check, [], { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, genreCooldown => 3, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, dedupeSongVersions => 0 }, $m48Snap), 3, 'v1.4.0 M48 replaceLiveDstmTrack resolves secondary genre Afrobeat via objectForUrl fallback');
+        }
+
+        # Live dontStopTheMusic wanted clamping: genreJourneySteps=3 with tracksToAdd=2 & seedJumpInterval=5 with tracksToAdd=2
+        {
+            my $stepProf = { journeyMode => 'genre_journey', genreJourney => 'Rock, Pop', genreJourneySteps => 3 };
+            is(Plugins::OmniFlow::Plugin::_getExplorationStepWanted($stepProf, 0, 2), 2, 'v1.4.0 _getExplorationStepWanted keeps full batch 2 at offset 0 of step 3');
+            is(Plugins::OmniFlow::Plugin::_getExplorationStepWanted($stepProf, 2, 2), 1, 'v1.4.0 _getExplorationStepWanted clamps batch to 1 at offset 2 of step 3');
+
+            my $sjStepProf = { journeyMode => 'seed_jump', seedJumpInterval => 5 };
+            is(Plugins::OmniFlow::Plugin::_getExplorationStepWanted($sjStepProf, 2, 2), 2, 'v1.4.0 _getExplorationStepWanted keeps 2 before seed jump 5');
+            is(Plugins::OmniFlow::Plugin::_getExplorationStepWanted($sjStepProf, 4, 2), 1, 'v1.4.0 _getExplorationStepWanted clamps batch to 1 before seed jump 5');
+
+            my $clClient = MockClient->new('cc:dd:ee:00:00:a3');
+            my $clTrack1 = MockTrack->new(id => 9945, url => 'file:///music/v14/cl_1.flac', title => 'CL 1', artist => 'CL1A', album => 'CLAlb1', genre => 'Rock', secs => 200);
+            my $clTrack2 = MockTrack->new(id => 9946, url => 'file:///music/v14/cl_2.flac', title => 'CL 2', artist => 'CL2A', album => 'CLAlb2', genre => 'Jazz', secs => 200);
+            local $main::TRACKS_BY_URL{$clTrack1->url} = $clTrack1;
+            local $main::TRACKS_BY_URL{$clTrack2->url} = $clTrack2;
+            local $main::MOCK_PERSISTENT{$clTrack1->url} = { rating => 85 };
+            local $main::MOCK_PERSISTENT{$clTrack2->url} = { rating => 85 };
+            local *Slim::Player::Playlist::playList = sub { [$clTrack1] };
+            local $main::CURRENT_TRACK = $clTrack1;
+            local $main::CURRENT_SONG  = $clTrack1;
+            # Advance count to 4 (2 rounds of 2 tracks added)
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl({
+                client => $clClient,
+                profile => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'cl_init', name => 'CLI', genreCooldown => 0, tasteSource => 'off', popularityMode => 'off' },
+                attempt => 1,
+                wanted => 4,
+                selected => [$clTrack1, $clTrack1, $clTrack1, $clTrack1],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                cb => sub {},
+            });
+            local $main::CLIENT_PREFS{$clClient->id}{activeProfileId} = 'cl_prof';
+            my $prefs = Slim::Utils::Prefs::preferences('plugin.omniflow');
+            my $origJson = $prefs->get('profilesJson');
+            $prefs->set('profilesJson', Plugins::OmniFlow::Plugin::to_json([{
+                %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+                id => 'cl_prof', name => 'CL', journeyMode => 'seed_jump', seedJumpInterval => 5, tracksToAdd => 2, trackRepeatDays => 0, artistCooldown => 0, albumCooldown => 0, trackCooldown => 0, genreCooldown => 0, mixSource => 'musicip',
+            }]));
+            $fakeSth->{rows} = [ [$clTrack2->url] ];
+            $fakeSth->{idx}  = 0;
+            my ($wAt4, $nAt4, $wAt5, $nAt5) = (0, '', 0, '');
+            {
+                no warnings 'redefine';
+                local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {
+                    my ($st) = @_;
+                    $wAt4 = $st->{wanted};
+                    $nAt4 = $st->{explorationNote} || '';
+                    $st->{cb}->($clClient, [$clTrack1->url]);
+                };
+                Plugins::OmniFlow::Plugin::dontStopTheMusic($clClient, sub {});
+            }
+            # Finalize 1 track so clientAddedCount hits exactly 5
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl({
+                client => $clClient,
+                profile => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'cl_prof', name => 'CL', journeyMode => 'seed_jump', seedJumpInterval => 5, tracksToAdd => 2, genreCooldown => 0, tasteSource => 'off', popularityMode => 'off' },
+                attempt => 1,
+                wanted => 1,
+                selected => [$clTrack1],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                cb => sub {},
+            });
+            $fakeSth->{rows} = [ [$clTrack2->url] ];
+            $fakeSth->{idx}  = 0;
+            {
+                no warnings 'redefine';
+                local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {
+                    my ($st) = @_;
+                    $wAt5 = $st->{wanted};
+                    $nAt5 = $st->{explorationNote} || '';
+                    $st->{cb}->($clClient, [$clTrack2->url]);
+                };
+                Plugins::OmniFlow::Plugin::dontStopTheMusic($clClient, sub {});
+            }
+            is($wAt4, 1, 'v1.4.0 dontStopTheMusic clamps tracksToAdd=2 to 1 at count=4 before seedJumpInterval=5');
+            is($nAt4, '', 'v1.4.0 dontStopTheMusic does not fire seed jump prematurely at count=4');
+            is($wAt5, 2, 'v1.4.0 dontStopTheMusic uses full tracksToAdd=2 at count=5');
+            ok($nAt5 =~ /^Seed jump: Jazz/, 'v1.4.0 dontStopTheMusic fires seed jump at exact count=5 even when tracksToAdd=2');
+            $prefs->set('profilesJson', $origJson);
+        }
+
+        # Seed hard filters: unratedMode=exclude with minRating=0, popularityMode=only, trackRepeatDays+dedupeSongVersions, dryRun=1 year check, multi-batch fallback
+        {
+            my $sfUnr = MockTrack->new(id => 9950, url => 'file:///music/v14/sf_unr.flac', title => 'SF Unr', artist => 'SFU', album => 'SF1', genre => 'Pop', secs => 200, year => 2000);
+            my $sfObs = MockTrack->new(id => 9951, url => 'file:///music/v14/sf_obs.flac', title => 'SF Obs', artist => 'SFO', album => 'SF2', genre => 'Pop', secs => 200, year => 2000);
+            my $sfRec = MockTrack->new(id => 9952, url => 'file:///music/v14/sf_rec.flac', title => 'Hit Song', artist => 'SFR', album => 'SF3', genre => 'Pop', secs => 200, year => 2000);
+            my $sfVer = MockTrack->new(id => 9953, url => 'file:///music/v14/sf_ver.flac', title => 'Hit Song (Live)', artist => 'SFR', album => 'SF4', genre => 'Pop', secs => 200, year => 2000);
+            my $sfOk  = MockTrack->new(id => 9954, url => 'file:///music/v14/sf_ok.flac',  title => 'Popular Gem', artist => 'SFG', album => 'SF5', genre => 'Pop', secs => 200, year => 2000);
+            local $main::TRACKS_BY_URL{$sfUnr->url} = $sfUnr;
+            local $main::TRACKS_BY_URL{$sfObs->url} = $sfObs;
+            local $main::TRACKS_BY_URL{$sfRec->url} = $sfRec;
+            local $main::TRACKS_BY_URL{$sfVer->url} = $sfVer;
+            local $main::TRACKS_BY_URL{$sfOk->url}  = $sfOk;
+            my $nowTs = time();
+            local $main::MOCK_PERSISTENT{$sfUnr->url} = {};
+            local $main::MOCK_PERSISTENT{$sfObs->url} = { rating => 80 };
+            local $main::MOCK_PERSISTENT{$sfRec->url} = { rating => 80, lastPlayed => ($nowTs - 3600) };
+            local $main::MOCK_PERSISTENT{$sfVer->url} = { rating => 80 };
+            local $main::MOCK_PERSISTENT{$sfOk->url}  = { rating => 80 };
+
+            my $lbRecKey = Plugins::OmniFlow::Plugin::_buildSongVersionKey('SFO', 'SF Obs');
+            my $lbOkKey  = Plugins::OmniFlow::Plugin::_buildSongVersionKey('SFG', 'Popular Gem');
+            Plugins::OmniFlow::Plugin::_cacheSet('lb_global_recordings_1000', {
+                $lbRecKey => 10,
+                $lbOkKey  => 92,
+                Plugins::OmniFlow::Plugin::_buildSongVersionKey('SFR', 'Hit Song') => 90,
+            });
+            Plugins::OmniFlow::Plugin::_cacheSet('lb_global_artists_1000', {});
+
+            # Batch 1 returns sfUnr/sfObs/sfRec/sfVer (all blocked), batch 2 returns sfOk
+            my $batchCall = 0;
+            my $batchRows = [
+                [ [$sfUnr->url], [$sfObs->url], [$sfRec->url], [$sfVer->url] ],
+                [ [$sfOk->url] ],
+            ];
+            my $bSth = bless { rows => [], idx => 0 }, 'LocalBatchSth';
+            {
+                no warnings 'once';
+                *LocalBatchSth::execute = sub {
+                    my $s = shift;
+                    my $idx = $batchCall++;
+                    $s->{rows} = ($idx < @$batchRows) ? $batchRows->[$idx] : [];
+                    $s->{idx}  = 0;
+                    1;
+                };
+                *LocalBatchSth::fetchrow_array = sub {
+                    my $s = shift;
+                    return () if $s->{idx} >= @{$s->{rows}};
+                    return @{$s->{rows}[$s->{idx}++]};
+                };
+                *LocalBatchSth::finish = sub { 1 };
+            }
+            my $bDbh = bless { sth => $bSth }, 'LocalBatchDbh';
+            {
+                no warnings 'once';
+                *LocalBatchDbh::prepare_cached = sub { shift->{sth} };
+                *LocalBatchDbh::selectall_arrayref = sub {
+                    my ($self, $sql, $attr, @args) = @_;
+                    if ($sql =~ /JOIN\s+tracks/i) {
+                        return [ [ 'Hit Song', 'SFR', ($nowTs - 3600) ] ];
+                    }
+                    return [ map {
+                        my $m = $main::MOCK_PERSISTENT{$_} || {};
+                        [ $_, $m->{rating}, $m->{lastPlayed} || 0 ];
+                    } @args ];
+                };
+            }
+            local *Slim::Schema::dbh = sub { $bDbh };
+            my $sfProf = {
+                %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+                minRating => 0,
+                unratedMode => 'exclude',
+                popularityMode => 'only',
+                popularityStrictness => 'normal',
+                popularitySource => 'listenbrainz',
+                trackRepeatDays => 7,
+                dedupeSongVersions => 1,
+                minYear => 1990,
+                maxYear => 2010,
+                yearSource => 'musicbrainz_first',
+            };
+            my $dryFlagSeen = -1;
+            my $mbQueuedCount = 0;
+            {
+                no warnings 'redefine';
+                my $origYear = \&Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear;
+                local *Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear = sub {
+                    my ($t, $p, $dr) = @_;
+                    $dryFlagSeen = $dr ? 1 : 0;
+                    return $origYear->($t, $p, $dr);
+                };
+                local *Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch = sub { $mbQueuedCount++; };
+                my $picked = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack($sfProf, '', 'Pop', '', {}, { dryRun => 1 });
+                is(($picked ? $picked->url : ''), $sfOk->url, 'v1.4.0 seed filter skips unrated (with minRating=0), low-popularity, recent repeat, & song-version duplicate across batches');
+                is($dryFlagSeen, 1, 'v1.4.0 _findExplorationSeedTracks forwards dryRun=1 to _resolveEffectiveTrackYear');
+                is($mbQueuedCount, 0, 'v1.4.0 dry-run seed selection does not queue MusicBrainz HTTP lookups');
+            }
+        }
+
+        # N-25, N-26 & genreJourney caps
+        {
+            my $bigRoute = join(', ', map { "G$_" } (1 .. 30));
+            my $capped = Plugins::OmniFlow::Plugin::_parseGenreJourney($bigRoute);
+            is(scalar(@$capped), 20, 'v1.4.0 _parseGenreJourney caps parsed steps at 20');
+            my $longSan = Plugins::OmniFlow::Plugin::_sanitizeProfile({ id => 'cap', genreJourney => ('Rock,' x 130) }, 'cap');
+            ok(length($longSan->{genreJourney}) <= 500, 'v1.4.0 _sanitizeProfile caps genreJourney string length at 500 chars');
+
+            no warnings 'redefine';
+            local *Slim::Utils::Strings::cstring = sub {
+                my ($c, $k) = @_;
+                return 'Parcours' if $k eq 'PLUGIN_OMNIFLOW_EXPL_JOURNEY';
+                return undef;
+            };
+            is(Plugins::OmniFlow::Plugin::_explText(undef, 'JOURNEY', 'Journey'), 'Parcours', 'v1.4.0 N-26 _explText reads localized cstring when available');
+            is(Plugins::OmniFlow::Plugin::_explText(undef, 'DRIFT', 'Drift'), 'Drift', 'v1.4.0 N-26 _explText falls back to defaultEn when cstring returns undef');
+
+            # N-25: dry-run clears stale lastExplorationNote when round does not jump
+            my $n25Job = {
+                id => 'n25_job',
+                status => 'running',
+                startedAt => [ Time::HiRes::gettimeofday() ],
+                timeLimitSec => 30,
+                maxRounds => 5,
+                rounds => 1,
+                targetCount => 10,
+                tracks => [ { title => 'T1', artist => 'A1', genre => 'Rock' } ],
+                dryRunHistory => [],
+                libraryId => '',
+                libraryViewSize => 0,
+                seedOrigin => 'custom',
+                seedsUsed => [$defDisco],
+                usedSeedUrls => { $defDisco->url => 1 },
+                seedQueue => [$defPop],
+                backupSeeds => [],
+                addedUrlMap => {},
+                lastExplorationNote => 'Seed jump: Jazz',
+                lastJourneyTarget => 'OldTarget',
+                client => $m28Client,
+                profile => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'n25', name => 'N25', journeyMode => 'seed_jump', seedJumpInterval => 5, mixSource => 'musicip', tasteSource => 'off', popularityMode => 'off' },
+                skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+            };
+            local *Plugins::OmniFlow::Plugin::_fetchNextDryRunBatch = sub { };
+            Plugins::OmniFlow::Plugin::_startNextDryRunRound($n25Job);
+            is($n25Job->{lastExplorationNote}, '', 'v1.4.0 N-25 _startNextDryRunRound resets stale lastExplorationNote on non-jump round');
+            is($n25Job->{lastJourneyTarget}, '', 'v1.4.0 N-25 _startNextDryRunRound resets stale lastJourneyTarget on non-journey round');
+        }
     }
 }
 

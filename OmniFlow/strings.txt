@@ -2615,12 +2615,12 @@ PLUGIN_OMNIFLOW_GENRE_JOURNEY_DESC
 	IT	Esempio: Rock|Indie, Pop, Dance|House, Hip-Hop|Rap. Separa le tappe con virgole; usa | o / per alternative. Le tappe vuote vengono saltate.
 
 PLUGIN_OMNIFLOW_GENRE_JOURNEY_PICKER
-	EN	Your library genres (click to append):
-	NL	Jouw bibliotheekgenres (klik om toe te voegen):
-	DE	Ihre Bibliotheksgenres (Klicken zum Anhängen):
-	FR	Genres de votre bibliothèque (cliquer pour ajouter) :
-	ES	Géneros de tu biblioteca (clic para añadir):
-	IT	Generi della libreria (clic per aggiungere):
+	EN	Full-library genres (click to append):
+	NL	Genres uit hele bibliotheek (klik om toe te voegen):
+	DE	Genres aus ganzer Bibliothek (Klicken zum Anhängen):
+	FR	Genres de toute la bibliothèque (cliquer pour ajouter) :
+	ES	Géneros de toda la biblioteca (clic para añadir):
+	IT	Generi dell'intera libreria (clic per aggiungere):
 
 PLUGIN_OMNIFLOW_GENRE_JOURNEY_EXAMPLE_BTN
 	EN	Fill example route
@@ -2669,3 +2669,51 @@ PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN
 	FR	Pause de genre
 	ES	Espera de género
 	IT	Pausa genere
+
+PLUGIN_OMNIFLOW_EXPL_JOURNEY
+	EN	Journey
+	NL	Genre-reis
+	DE	Genre-Reise
+	FR	Parcours
+	ES	Recorrido
+	IT	Percorso
+
+PLUGIN_OMNIFLOW_EXPL_SEED_JUMP
+	EN	Seed jump
+	NL	Seed-sprong
+	DE	Seed-Sprung
+	FR	Saut de seed
+	ES	Salto de semilla
+	IT	Salto seed
+
+PLUGIN_OMNIFLOW_EXPL_DRIFT
+	EN	Drift
+	NL	Drift
+	DE	Drift
+	FR	Dérive
+	ES	Deriva
+	IT	Deriva
+
+PLUGIN_OMNIFLOW_EXPL_SKIPPED
+	EN	skipped
+	NL	overgeslagen
+	DE	übersprungen
+	FR	ignoré
+	ES	omitido
+	IT	saltato
+
+PLUGIN_OMNIFLOW_EXPL_FALLBACK
+	EN	fallback
+	NL	terugval
+	DE	Fallback
+	FR	repli
+	ES	respaldo
+	IT	ripiego
+
+PLUGIN_OMNIFLOW_TEST_EXPLORATION
+	EN	Exploration
+	NL	Verkenning
+	DE	Erkundung
+	FR	Exploration
+	ES	Exploración
+	IT	Esplorazione

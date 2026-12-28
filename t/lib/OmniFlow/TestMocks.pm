@@ -443,12 +443,17 @@ BEGIN {
         eval q{
             package Scalar::Util;
             use base 'Exporter';
-            our @EXPORT_OK = qw(blessed);
+            our @EXPORT_OK = qw(blessed refaddr);
             sub blessed {
                 my $r = ref($_[0]);
                 return undef unless $r;
                 return undef if $r =~ /^(?:SCALAR|ARRAY|HASH|CODE|REF|GLOB|LVALUE|FORMAT|IO|VSTRING|Regexp)$/;
                 return $r;
+            }
+            sub refaddr {
+                my $r = $_[0];
+                return undef unless ref($r);
+                return ("$r" =~ /\(0x([0-9a-fA-F]+)\)/) ? hex($1) : 0;
             }
             1;
         };

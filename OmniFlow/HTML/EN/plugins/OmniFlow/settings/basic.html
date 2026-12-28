@@ -564,6 +564,7 @@
     data-reason-cooldown="[% "PLUGIN_OMNIFLOW_REASON_COOLDOWN" | string | html %]"
     data-reason-genre-cooldown="[% "PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN" | string | html %]"
     data-genre-cooldown-paused="[% "PLUGIN_OMNIFLOW_GENRE_COOLDOWN_PAUSED_HINT" | string | html %]"
+    data-test-exploration="[% "PLUGIN_OMNIFLOW_TEST_EXPLORATION" | string | html %]"
     data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]">
   </div>
 
@@ -875,7 +876,7 @@
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_GENRE_JOURNEY" desc="PLUGIN_OMNIFLOW_GENRE_JOURNEY_DESC" %]
-      <input type="text" class="stdedit" id="pf_genreJourney" size="36">
+      <input type="text" class="stdedit" id="pf_genreJourney" size="36" maxlength="500">
       <button type="button" class="of-btn" id="ofJourneyExampleBtn">[% "PLUGIN_OMNIFLOW_GENRE_JOURNEY_EXAMPLE_BTN" | string %]</button>
       [% IF libraryGenres && libraryGenres.size %]
         <div class="of-genre-picker" id="ofGenrePickerWrap">
@@ -1069,6 +1070,7 @@
       reasonCooldown: (i18nEl && i18nEl.getAttribute('data-reason-cooldown')) || 'Artist/album/track cooldown',
       reasonGenreCooldown: (i18nEl && i18nEl.getAttribute('data-reason-genre-cooldown')) || 'Genre cooldown',
       genreCooldownPaused: (i18nEl && i18nEl.getAttribute('data-genre-cooldown-paused')) || 'Paused automatically while Mix Genres or Genre Journey is active.',
+      testExploration: (i18nEl && i18nEl.getAttribute('data-test-exploration')) || 'Exploration',
       reasonDups: (i18nEl && i18nEl.getAttribute('data-reason-dups')) || 'Duplicate candidate'
     };
     var testTabActive = false;
@@ -2028,6 +2030,12 @@
       ));
       summaryEl.appendChild(line1);
 
+      if (data.explorationNote) {
+        var explLine = document.createElement('div');
+        explLine.textContent = i18n.testExploration + ': ' + data.explorationNote;
+        summaryEl.appendChild(explLine);
+      }
+
       if (skipParts.length) {
         var line2 = document.createElement('div');
         line2.textContent = 'Skips: ' + skipParts.join(', ');
@@ -2067,9 +2075,16 @@
             item.unrated ? '-' : (item.rating != null ? String(item.rating) : '-'),
             String(item.round || '')
           ];
-          cells.forEach(function (val) {
+          cells.forEach(function (val, cIdx) {
             var td = document.createElement('td');
             td.textContent = val;
+            if (cIdx === 5 && item.explorationNote) {
+              var noteEl = document.createElement('div');
+              noteEl.className = 'of-hint';
+              noteEl.style.marginTop = '0';
+              noteEl.textContent = item.explorationNote;
+              td.appendChild(noteEl);
+            }
             tr.appendChild(td);
           });
 
