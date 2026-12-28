@@ -1503,12 +1503,12 @@ PLUGIN_OMNIFLOW_TEST_TITLE
 	IT	Testa profilo (anteprima)
 
 PLUGIN_OMNIFLOW_TEST_DESC
-	EN	Build a preview list of up to 50 tracks (30-second limit) using the selected profile without changing your active playlist.
-	NL	Maak een proeflijst van maximaal 50 nummers (tijdlimiet 30 seconden) met het gekozen profiel zonder je actieve afspeellijst aan te passen.
-	DE	Erstellt eine Vorschau mit bis zu 50 Titeln (30s-Limit) für das gewählte Profil, ohne die laufende Wiedergabeliste zu ändern.
-	FR	Génère un aperçu allant jusqu'à 50 pistes (limite 30 s) avec le profil sélectionné sans modifier la liste de lecture active.
-	ES	Genera una vista previa de hasta 50 pistas (límite 30 s) con el perfil seleccionado sin modificar la lista activa.
-	IT	Genera un'anteprima fino a 50 brani (limite 30 s) con il profilo selezionato senza modificare la playlist attiva.
+	EN	Build a preview list of up to 50 tracks (configurable time limit, 60s default) in a single pass per round without changing your active playlist.
+	NL	Maak een proeflijst van maximaal 50 nummers (instelbare tijdlimiet, standaard 60s) met 1 poging per ronde zonder je actieve afspeellijst aan te passen.
+	DE	Erstellt eine Vorschau mit bis zu 50 Titeln (einstellbares Zeitlimit, Standard 60s) in einem Durchlauf pro Runde, ohne die aktive Wiedergabeliste zu ändern.
+	FR	Génère un aperçu allant jusqu'à 50 pistes (durée configurable, 60 s par défaut) en une passe par tour sans modifier la liste de lecture active.
+	ES	Genera una vista previa de hasta 50 pistas (límite configurable, 60 s por defecto) en una pasada por ronda sin modificar la lista activa.
+	IT	Genera un'anteprima fino a 50 brani (limite configurabile, 60 s predefiniti) in un passaggio per round senza modificare la playlist attiva.
 
 PLUGIN_OMNIFLOW_TEST_PROFILE
 	EN	Profile

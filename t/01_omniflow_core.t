@@ -364,7 +364,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     });
     my $st = Plugins::OmniFlow::Plugin::getProfileTestStatus($jobId);
     is($st->{status}, 'done', 'dry-run test profile job finishes cleanly');
-    is($st->{timeLimitSec}, 30, 'dry-run defaults/accepts 30s time limit');
+    is($st->{timeLimitSec}, 30, 'dry-run accepts explicit 30s time limit');
     is($st->{maxRounds}, 100, 'dry-run defaults maxRounds to 100');
     is($st->{seedOrigin}, 'custom', 'dry-run honors explicit artist/title seed');
     is($st->{seedTitle}, 'DryTrack 1', 'dry-run uses matched seed track');
@@ -379,7 +379,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     });
     my $autoSt = Plugins::OmniFlow::Plugin::getProfileTestStatus($autoId);
     is($autoSt->{status}, 'done', 'dry-run with empty seed finishes cleanly');
-    is($autoSt->{timeLimitSec}, 30, 'dry-run defaults to 30s when timeLimitSec omitted');
+    is($autoSt->{timeLimitSec}, 60, 'dry-run defaults to 60s when timeLimitSec omitted');
     is($autoSt->{seedOrigin}, 'frequent', 'dry-run with empty seed picks frequent track');
     is($autoSt->{seedTitle}, 'DryTrack 1', 'dry-run picks highest playCount track deterministically');
 
@@ -3780,6 +3780,33 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                 ok($ovNote =~ /Rock/i, "v1.4.0 Review1-3 profile switch resets journey to step 1 (Rock) & invalid seedOverride does not disable journey (got='$ovNote')");
             }
             $prefs->set('profilesJson', $origJson);
+
+            # Review 8894b70 #2: SQL pre-filtering on duration & tracks_persistent.rating narrows random seed pool
+            my ($seenSeedSql, @seenSeedArgs) = ('');
+            {
+                no warnings 'once';
+                *PrefSqlDbh::selectall_arrayref = sub {
+                    my ($self, $sql, $attr, @args) = @_;
+                    return [ [1, 'Disco'] ] if $sql =~ /FROM genres\s*$/i;
+                    if ($sql =~ /FROM tracks t\s+JOIN genre_track/i) {
+                        $seenSeedSql  = $sql;
+                        @seenSeedArgs = @args;
+                        return [ [$pSeed2->url] ];
+                    }
+                    return [ map {
+                        my $m = $main::MOCK_PERSISTENT{$_} || {};
+                        [ $_, $m->{rating}, $m->{lastPlayed} || 0 ];
+                    } @args ];
+                };
+            }
+            my $prefSqlDbh = bless {}, 'PrefSqlDbh';
+            local *Slim::Schema::dbh = sub { $prefSqlDbh };
+            Plugins::OmniFlow::Plugin::_findExplorationSeedTracks(
+                { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, ratingSource => 'tracks_persistent', minRating => 80, unratedMode => 'exclude', minDurationSec => 90, maxDurationSec => 400, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, genreCooldown => 0, trackRepeatDays => 0 },
+                '', 'Disco', '', {}, 1
+            );
+            ok($seenSeedSql =~ /LEFT JOIN tracks_persistent tp ON tp\.url = t\.url/ && $seenSeedSql =~ /tp\.rating >= \?/, 'v1.4.0 SQL pre-filter joins tracks_persistent and filters tp.rating >= ?');
+            ok($seenSeedSql =~ /t\.secs >= \?/ && $seenSeedSql =~ /t\.secs <= \?/ && grep({ $_ eq '80' } @seenSeedArgs) && grep({ $_ eq '90' } @seenSeedArgs), 'v1.4.0 SQL pre-filter pushes min/max duration and minRating binds into seed query');
         }
     }
 }

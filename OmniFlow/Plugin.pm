@@ -4248,16 +4248,48 @@ sub _findExplorationSeedTracks {
         eval {
             if (@matchIds) {
                 my $ph = join(',', ('?') x scalar(@matchIds));
-                my ($gSql, @gArgs);
-                if (defined $libraryId && length $libraryId) {
-                    $gSql = "SELECT DISTINCT t.url FROM tracks t JOIN genre_track gt ON gt.track = t.id JOIN library_track lt ON lt.track = t.id WHERE lt.library = ? AND t.audio = 1 AND gt.genre IN ($ph) ORDER BY RANDOM() LIMIT ?";
-                    @gArgs = ($libraryId, @matchIds, $batchLimit);
+                my $hasLib = (defined $libraryId && length $libraryId) ? 1 : 0;
+                my $ratingSource = $profile->{ratingSource} || 'tracks_persistent';
+                my $joinTp = ($ratingSource eq 'tracks_persistent' && ($minRating > 0 || $unratedMode eq 'exclude')) ? 1 : 0;
+                my @where = ('t.audio = 1', "gt.genre IN ($ph)");
+                my @baseArgs = (@matchIds);
+                if ($hasLib) {
+                    push @where, 'lt.library = ?';
+                    unshift @baseArgs, $libraryId;
                 }
-                else {
-                    $gSql = "SELECT DISTINCT t.url FROM tracks t JOIN genre_track gt ON gt.track = t.id WHERE t.audio = 1 AND gt.genre IN ($ph) ORDER BY RANDOM() LIMIT ?";
-                    @gArgs = (@matchIds, $batchLimit);
+                if ($minDur > 0) {
+                    push @where, '(t.secs IS NULL OR t.secs = 0 OR t.secs >= ?)';
+                    push @baseArgs, $minDur;
                 }
-                my $tRows = eval { $dbh->selectall_arrayref($gSql, undef, @gArgs) };
+                if ($maxDur > 0) {
+                    push @where, '(t.secs IS NULL OR t.secs = 0 OR t.secs <= ?)';
+                    push @baseArgs, $maxDur;
+                }
+                my $fromClause = 'tracks t JOIN genre_track gt ON gt.track = t.id'
+                    . ($hasLib ? ' JOIN library_track lt ON lt.track = t.id' : '');
+                my @prefWhere = @where;
+                my @prefArgs  = @baseArgs;
+                my $prefFrom  = $fromClause;
+                if ($joinTp) {
+                    $prefFrom .= ' LEFT JOIN tracks_persistent tp ON tp.url = t.url';
+                    if ($minRating > 0 && $unratedMode eq 'exclude') {
+                        push @prefWhere, 'tp.rating >= ?';
+                        push @prefArgs, $minRating;
+                    }
+                    elsif ($minRating == 0 && $unratedMode eq 'exclude') {
+                        push @prefWhere, 'tp.rating IS NOT NULL AND tp.rating > 0';
+                    }
+                    elsif ($minRating > 0) {
+                        push @prefWhere, '(tp.rating IS NULL OR tp.rating <= 0 OR tp.rating >= ?)';
+                        push @prefArgs, $minRating;
+                    }
+                }
+                my $prefSql = "SELECT DISTINCT t.url FROM $prefFrom WHERE " . join(' AND ', @prefWhere) . ' ORDER BY RANDOM() LIMIT ?';
+                my $tRows = eval { $dbh->selectall_arrayref($prefSql, undef, @prefArgs, $batchLimit) };
+                if ($@ || !defined $tRows) {
+                    my $fbSql = "SELECT DISTINCT t.url FROM $fromClause WHERE " . join(' AND ', @where) . ' ORDER BY RANDOM() LIMIT ?';
+                    $tRows = eval { $dbh->selectall_arrayref($fbSql, undef, @baseArgs, $batchLimit) };
+                }
                 if ($tRows && ref $tRows eq 'ARRAY') {
                     for my $tr (@$tRows) {
                         push @rawUrls, $tr->[0] if ref $tr eq 'ARRAY' && defined $tr->[0] && length $tr->[0];
@@ -7411,7 +7443,7 @@ sub startProfileTestRun {
     $targetCount = 1 if $targetCount < 1;
     $targetCount = 50 if $targetCount > 50;
 
-    my $timeLimitSec = $opts->{timeLimitSec} || 30;
+    my $timeLimitSec = $opts->{timeLimitSec} || 60;
     $timeLimitSec = 1 if $timeLimitSec < 1;
     $timeLimitSec = 120 if $timeLimitSec > 120;
 
@@ -7554,7 +7586,7 @@ sub getProfileTestStatus {
     return { status => 'not_found', error => 'not_found' } unless $job;
 
     my $seed = $job->{seedTrack};
-    my $timeLimitSec = $job->{timeLimitSec} || 30;
+    my $timeLimitSec = $job->{timeLimitSec} || 60;
     my $elapsed = $job->{status} eq 'running'
         ? int(tv_interval($job->{startedAt}) * 1000)
         : ($job->{elapsedMs} || 0);
