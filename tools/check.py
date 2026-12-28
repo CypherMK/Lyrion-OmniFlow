@@ -33,9 +33,7 @@ def check_strings(mod: str) -> None:
 
     corpus_parts = []
     for p in [
-        pathlib.Path(f"{mod}/Plugin.pm"),
-        pathlib.Path(f"{mod}/Settings.pm"),
-        pathlib.Path(f"{mod}/GeneralSettings.pm"),
+        *sorted(pathlib.Path(mod).rglob("*.pm")),
         pathlib.Path(f"{mod}/install.xml"),
         *sorted(pathlib.Path(f"{mod}/HTML").rglob("*.html")),
     ]:
@@ -79,10 +77,9 @@ def check_html(mod: str) -> None:
 
 def check_integrity(mod: str) -> None:
     # Run control-byte and ASCII checks before XML/text parsing so corrupted files emit clean errors.
+    pm_files = sorted(pathlib.Path(mod).rglob("*.pm"))
     for rel in [
-        f"{mod}/Plugin.pm",
-        f"{mod}/Settings.pm",
-        f"{mod}/GeneralSettings.pm",
+        *[str(p) for p in pm_files],
         f"{mod}/strings.txt",
         f"{mod}/install.xml",
         "repo.xml",
@@ -95,8 +92,9 @@ def check_integrity(mod: str) -> None:
                 print(f"ERROR: raw 0x08 backspace byte found in {rel}", file=sys.stderr)
                 sys.exit(1)
 
+    pm_files = sorted(pathlib.Path(mod).rglob("*.pm"))
     for rel in [
-        f"{mod}/Plugin.pm",
+        *[str(p) for p in pm_files],
         f"{mod}/HTML/EN/plugins/{mod}/live.html",
         f"{mod}/HTML/EN/plugins/{mod}/settings/basic.html",
         f"{mod}/HTML/EN/plugins/{mod}/settings/general.html",

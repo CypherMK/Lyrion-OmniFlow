@@ -3987,5 +3987,32 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     }
 }
 
+# Candidate lookups must not call objectForUrl() for tracks the database returns
+{
+    package MockBatchRS;
+    sub search { my (undef, $q) = @_; $main::BATCH_QUERIES++; return bless { urls => $q->{url}{-in} }, 'MockBatchRS'; }
+    sub all    { return map { $main::TRACKS_BY_URL{$_} || () } @{ $_[0]{urls} }; }
+    sub single { my (undef, $q) = @_; return $main::TRACKS_BY_URL{ $q->{url} }; }
+
+    package main;
+    no warnings 'redefine';
+    local *Slim::Schema::rs = sub { return bless {}, 'MockBatchRS' };
+    my $fileChecks = 0;
+    local *Slim::Schema::objectForUrl = sub { $fileChecks++; return undef; };
+    local $main::BATCH_QUERIES = 0;
+
+    my @tracks = map { MockTrack->new(id => 9100 + $_, url => "file:///music/batch$_.flac", title => "Batch$_", artist => "A$_", album => 'X', genre => 'Pop', secs => 200) } 1 .. 300;
+    $main::TRACKS_BY_URL{ $_->url } = $_ for @tracks;
+
+    my $found = Plugins::OmniFlow::Plugin::_batchFetchTracksByUrl([ map { $_->url } @tracks ]);
+    is(scalar(keys %$found), 300, 'batch lookup returns every track');
+    is($main::BATCH_QUERIES, 2, 'batch lookup uses one query per 250 URLs');
+    ok(Plugins::OmniFlow::Plugin::_findTrackByUrl($tracks[0]->url), 'single lookup finds the track');
+    is($fileChecks, 0, 'no objectForUrl file check for known tracks');
+    Plugins::OmniFlow::Plugin::_findTrackByUrl('file:///music/onbekend.flac');
+    is($fileChecks, 1, 'unknown URL still falls back to objectForUrl');
+    delete $main::TRACKS_BY_URL{ $_->url } for @tracks;
+}
+
 print "1..$tests\n";
 exit($failures ? 1 : 0);

@@ -814,6 +814,18 @@ $INC{"Plugins/OmniFlow/GeneralSettings.pm"} = __FILE__;
 $INC{"Slim/Control/Request.pm"} = __FILE__;
 $INC{"Slim/Control/Jive.pm"} = __FILE__;
 $INC{"Slim/Menu/TrackInfo.pm"} = __FILE__;
+require "OmniFlow/MixSource/Bliss.pm";
+require "OmniFlow/MixSource/MusicIP.pm";
+require "OmniFlow/Exploration.pm";
+require "OmniFlow/Filters.pm";
+require "OmniFlow/ExternalData.pm";
+require "OmniFlow/Backup.pm";
+$INC{"Plugins/OmniFlow/MixSource/Bliss.pm"} = __FILE__;
+$INC{"Plugins/OmniFlow/MixSource/MusicIP.pm"} = __FILE__;
+$INC{"Plugins/OmniFlow/Exploration.pm"} = __FILE__;
+$INC{"Plugins/OmniFlow/Filters.pm"} = __FILE__;
+$INC{"Plugins/OmniFlow/ExternalData.pm"} = __FILE__;
+$INC{"Plugins/OmniFlow/Backup.pm"} = __FILE__;
 require OmniFlow::Plugin;
 
 1;
