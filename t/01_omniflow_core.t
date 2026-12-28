@@ -1314,12 +1314,30 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         Plugins::OmniFlow::Plugin::_handleWebBackupImport(undef, { backupJson => $payloadJson, mode => 'full' }, undef, MockHttpConn->new('POST'), $impOkRes);
         is($impOkRes->code, 200, '_handleWebBackupImport accepts valid backup POST with HTTP 200');
 
+        my $badModeRes = Plugins::OmniFlow::Plugin::importBackupData({ json => $payloadJson, mode => 'bogus_mode' });
+        is($badModeRes->{status}, 'error', 'importBackupData rejects unknown mode with error status');
+        is($badModeRes->{error}, 'invalid_mode', 'importBackupData returns invalid_mode for unknown mode');
+
+        local $main::PREFS{musicipHost} = '192.168.1.5';
+        my $impBadModeRes = MockWebResponse->new;
+        Plugins::OmniFlow::Plugin::_handleWebBackupImport(undef, { backupJson => $payloadJson, mode => 'bogus_mode' }, undef, MockHttpConn->new('POST'), $impBadModeRes);
+        is($impBadModeRes->code, 400, '_handleWebBackupImport rejects unknown mode with HTTP 400');
+        is($main::PREFS{musicipHost}, '192.168.1.5', '_handleWebBackupImport with unknown mode does not overwrite general settings');
+
         local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
         local @main::PROTECTED_URIS = ();
         local %main::REGISTERED_PAGES = ();
         Plugins::OmniFlow::Plugin->initPlugin();
         ok(scalar(grep { $_ =~ m{backup/export\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on backup/export.json');
         ok(scalar(grep { $_ =~ m{backup/import\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on backup/import.json');
+
+        {
+            no warnings 'redefine';
+            local @main::LOG_MESSAGES = ();
+            local *Slim::Web::Pages::addPageFunction = sub { die 'simulated_route_failure'; };
+            Plugins::OmniFlow::Plugin->initPlugin();
+            ok(scalar(grep { $_->[0] eq 'ERROR' && $_->[1] =~ /simulated_route_failure/ } @main::LOG_MESSAGES) > 0, 'initPlugin logs web route registration eval errors instead of swallowing silently');
+        }
 
         # v1.2.4 hardening checks: strict includeSecrets, merge added/replaced counts, whitelist + round-trip + clamps, HTTP 500 on export error
         for my $falsy ('false', 'no', '0', '') {
@@ -3781,17 +3799,36 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             }
             $prefs->set('profilesJson', $origJson);
 
-            # Review 8894b70 #2: SQL pre-filtering on duration & tracks_persistent.rating narrows random seed pool
+            # Review 8894b70 #2 + Claude Review Blockers #1/#2: SQL pre-filtering, non-empty libraryId bind order & global ratingSource
             my ($seenSeedSql, @seenSeedArgs) = ('');
+            my $pSeedRl = MockTrack->new(id => 9962, url => 'file:///music/v14/p_seed_rl.flac', title => 'RL Seed', artist => 'RLArtist', album => 'RLAlb', genre => 'Disco', secs => 210);
+            local $main::TRACKS_BY_URL{$pSeedRl->url} = $pSeedRl;
+            local $main::MOCK_PERSISTENT{$pSeedRl->url} = { rating => undef };
+            local $main::MOCK_LIBRARY_TRACKS{'lib_hi_res'} = { $pSeed2->id => 1, $pSeedRl->id => 1 };
             {
                 no warnings 'once';
                 *PrefSqlDbh::selectall_arrayref = sub {
                     my ($self, $sql, $attr, @args) = @_;
-                    return [ [1, 'Disco'] ] if $sql =~ /FROM genres\s*$/i;
+                    return [ [1, 'Rock'], [2, 'Disco'] ] if $sql =~ /FROM genres\s*$/i;
                     if ($sql =~ /FROM tracks t\s+JOIN genre_track/i) {
                         $seenSeedSql  = $sql;
                         @seenSeedArgs = @args;
-                        return [ [$pSeed2->url] ];
+                        my $idx = 0;
+                        my $genreArg = $args[$idx++];
+                        my $libArg   = ($sql =~ /lt\.library = \?/) ? $args[$idx++] : '';
+                        my $minDArg  = ($sql =~ /t\.secs >= \?/) ? $args[$idx++] : 0;
+                        my $maxDArg  = ($sql =~ /t\.secs <= \?/) ? $args[$idx++] : 0;
+                        my $ratArg   = ($sql =~ /tp\.rating >= \?/) ? $args[$idx++] : 0;
+                        # Simulate real SQLite placeholder binding so swapped genreId/libraryId returns 0 rows
+                        return [] unless defined $genreArg && "$genreArg" eq '2';
+                        if ($sql =~ /lt\.library = \?/) {
+                            return [] unless defined $libArg && "$libArg" eq 'lib_hi_res';
+                        }
+                        if ($sql =~ /LEFT JOIN tracks_persistent tp/i) {
+                            return [ [$pSeed2->url] ] if !$ratArg || $ratArg <= 90;
+                            return [];
+                        }
+                        return [ [$pSeedRl->url] ];
                     }
                     return [ map {
                         my $m = $main::MOCK_PERSISTENT{$_} || {};
@@ -3801,12 +3838,41 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             }
             my $prefSqlDbh = bless {}, 'PrefSqlDbh';
             local *Slim::Schema::dbh = sub { $prefSqlDbh };
-            Plugins::OmniFlow::Plugin::_findExplorationSeedTracks(
-                { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, ratingSource => 'tracks_persistent', minRating => 80, unratedMode => 'exclude', minDurationSec => 90, maxDurationSec => 400, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, genreCooldown => 0, trackRepeatDays => 0 },
-                '', 'Disco', '', {}, 1
-            );
-            ok($seenSeedSql =~ /LEFT JOIN tracks_persistent tp ON tp\.url = t\.url/ && $seenSeedSql =~ /tp\.rating >= \?/, 'v1.4.0 SQL pre-filter joins tracks_persistent and filters tp.rating >= ?');
-            ok($seenSeedSql =~ /t\.secs >= \?/ && $seenSeedSql =~ /t\.secs <= \?/ && grep({ $_ eq '80' } @seenSeedArgs) && grep({ $_ eq '90' } @seenSeedArgs), 'v1.4.0 SQL pre-filter pushes min/max duration and minRating binds into seed query');
+            {
+                local $main::PREFS{ratingSource} = 'lms_persistent';
+                my $libSeed = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack(
+                    { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, libraryViewMode => 'fixed', libraryViewId => 'lib_hi_res', minRating => 80, unratedMode => 'exclude', minDurationSec => 90, maxDurationSec => 400, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, genreCooldown => 0, trackRepeatDays => 0 },
+                    'lib_hi_res', 'Disco', '', {}
+                );
+                ok($seenSeedSql =~ /JOIN library_track lt ON lt\.track = t\.id/ && $seenSeedSql =~ /lt\.library = \?/, 'v1.4.0 seed query joins library_track when libraryId is non-empty');
+                is(($seenSeedArgs[0] // ''), '2', 'v1.4.0 seed SQL binds genreId before libraryId');
+                is(($seenSeedArgs[1] // ''), 'lib_hi_res', 'v1.4.0 seed SQL binds non-empty libraryId in lt.library = ? position');
+                is(($libSeed ? $libSeed->url : ''), $pSeed2->url, 'v1.4.0 seed selection succeeds with non-empty libraryId when placeholder order matches');
+                ok($seenSeedSql =~ /LEFT JOIN tracks_persistent tp ON tp\.url = t\.url/ && $seenSeedSql =~ /tp\.rating >= \?/, 'v1.4.0 SQL pre-filter joins tracks_persistent when global ratingSource=lms_persistent');
+                ok($seenSeedSql =~ /t\.secs >= \?/ && $seenSeedSql =~ /t\.secs <= \?/ && grep({ $_ eq '80' } @seenSeedArgs) && grep({ $_ eq '90' } @seenSeedArgs), 'v1.4.0 SQL pre-filter pushes min/max duration and minRating binds into seed query');
+            }
+
+            # Claude Blocker #2: global ratingSource=ratings_light / trackstat omits tracks_persistent SQL filter so external-rated seeds are not dropped
+            {
+                local $INC{'Plugins/RatingsLight/Plugin.pm'} = 1;
+                local $INC{'Plugins/TrackStat/Plugin.pm'} = 1;
+                local $Slim::Utils::PluginManager::ENABLED{'Plugins::RatingsLight::Plugin'} = 1;
+                local $Slim::Utils::PluginManager::ENABLED{'Plugins::TrackStat::Plugin'} = 1;
+                no warnings 'redefine', 'once';
+                local *Plugins::RatingsLight::Plugin::getRating = sub { my ($tr) = @_; return ($tr && $tr->url eq $pSeedRl->url) ? 90 : undef; };
+                local *Plugins::TrackStat::Plugin::getRating    = sub { my ($tr) = @_; return ($tr && $tr->url eq $pSeedRl->url) ? 85 : undef; };
+
+                for my $src ('ratings_light', 'trackstat') {
+                    $seenSeedSql = '';
+                    local $main::PREFS{ratingSource} = $src;
+                    my $extSeed = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack(
+                        { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, libraryViewMode => 'fixed', libraryViewId => 'lib_hi_res', minRating => 80, unratedMode => 'exclude', minDurationSec => 90, maxDurationSec => 400, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, genreCooldown => 0, trackRepeatDays => 0 },
+                        'lib_hi_res', 'Disco', '', {}
+                    );
+                    ok($seenSeedSql !~ /tracks_persistent/i, "v1.4.0 seed SQL omits tracks_persistent join when global ratingSource=$src");
+                    is(($extSeed ? $extSeed->url : ''), $pSeedRl->url, "v1.4.0 seed selection picks external-rated track under libraryId + ratingSource=$src");
+                }
+            }
         }
     }
 }

@@ -193,6 +193,9 @@ sub initPlugin {
                 Slim::Web::HTTP::CSRF->protectCommand(['omniflow']);
             }
         };
+        if ($@) {
+            $log->error('Error registering web UI routes / CSRF guards: ' . $@);
+        }
     }
 
     $class->SUPER::initPlugin(@_);
@@ -4249,13 +4252,13 @@ sub _findExplorationSeedTracks {
             if (@matchIds) {
                 my $ph = join(',', ('?') x scalar(@matchIds));
                 my $hasLib = (defined $libraryId && length $libraryId) ? 1 : 0;
-                my $ratingSource = $profile->{ratingSource} || 'tracks_persistent';
-                my $joinTp = ($ratingSource eq 'tracks_persistent' && ($minRating > 0 || $unratedMode eq 'exclude')) ? 1 : 0;
+                my $ratingSource = $prefs->get('ratingSource') || 'lms_persistent';
+                my $joinTp = ($ratingSource eq 'lms_persistent' && ($minRating > 0 || $unratedMode eq 'exclude')) ? 1 : 0;
                 my @where = ('t.audio = 1', "gt.genre IN ($ph)");
                 my @baseArgs = (@matchIds);
                 if ($hasLib) {
                     push @where, 'lt.library = ?';
-                    unshift @baseArgs, $libraryId;
+                    push @baseArgs, $libraryId;
                 }
                 if ($minDur > 0) {
                     push @where, '(t.secs IS NULL OR t.secs = 0 OR t.secs >= ?)';
@@ -8477,7 +8480,8 @@ sub importBackupData {
     return { status => 'error', error => 'empty' } unless length $raw;
 
     my $mode = defined $opts->{mode} ? "$opts->{mode}" : 'full';
-    $mode = 'full' unless $mode =~ /^(?:full|replace_profiles|merge_profiles)$/;
+    return { status => 'error', error => 'invalid_mode' }
+        unless $mode =~ /^(?:full|replace_profiles|merge_profiles)$/;
 
     my $decoded = eval { from_json($raw) };
     return { status => 'error', error => 'invalid_json' } unless defined $decoded && (ref $decoded eq 'HASH' || ref $decoded eq 'ARRAY');

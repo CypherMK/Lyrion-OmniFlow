@@ -601,7 +601,11 @@
             }
             return;
           }
-          setBox(importStatus, (data && data.error) ? i18n.invalidJson : i18n.error, 'err');
+          var errCode = data && data.error;
+          var errMsg = (errCode === 'empty' || errCode === 'invalid_json' || errCode === 'unsupported_schema' || errCode === 'no_profiles')
+            ? i18n.invalidJson
+            : (errCode ? (i18n.error + ' (' + errCode + ')') : i18n.error);
+          setBox(importStatus, errMsg, 'err');
         })
         .catch(function () {
           updatePreview();
