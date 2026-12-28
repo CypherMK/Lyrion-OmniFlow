@@ -61,6 +61,7 @@ my @registeredProfileTokens;
 my %tasteFetchInFlight;
 # Deduplicate concurrent background global popularity cache refreshes
 my %popularityFetchInFlight;
+my $lastfmBadKey = '';
 my @deezerPopQueue;
 my %deezerPopInFlight;
 my $deezerPopTimerActive = 0;
@@ -238,6 +239,7 @@ sub shutdownPlugin {
     $deezerPopBackoffUntil    = 0;
     %tasteFetchInFlight       = ();
     %popularityFetchInFlight  = ();
+    $lastfmBadKey             = '';
     %clientLiveFeed           = ();
     %clientLiveFeedLastAccess = ();
     $liveFeedAccessSeq        = 0;
@@ -298,6 +300,7 @@ sub _redactSecrets {
 }
 
 sub onSettingsSaved {
+    $lastfmBadKey = '';
     _applyLogLevel();
     _registerProfileHandlers();
     _reconcileClientProfiles();
@@ -3127,9 +3130,8 @@ sub _fetchMusicIpMix {
         $mixUrl
     ));
 
-    my $sendRequest;
-    $sendRequest = sub {
-        my ($url, $isLatin1) = @_;
+    my $sendRequest = sub {
+        my ($self, $url, $isLatin1) = @_;
         my $http = Slim::Networking::SimpleAsyncHTTP->new(
             sub {
                 my $response = shift;
@@ -3162,7 +3164,7 @@ sub _fetchMusicIpMix {
                                 $profile
                             );
                             $log->info("Retrying MusicIP with ISO-8859-1 path encoding: $latin1Url");
-                            $sendRequest->($latin1Url, 1);
+                            $self->($self, $latin1Url, 1);
                             return;
                         }
                     }
@@ -3178,7 +3180,7 @@ sub _fetchMusicIpMix {
         $http->get($url);
     };
 
-    $sendRequest->($mixUrl, 0);
+    $sendRequest->($sendRequest, $mixUrl, 0);
 }
 
 sub _encodeSongPath {
@@ -5134,6 +5136,7 @@ sub _queueLastFmArtistPopularityFetch {
     my $lfmKey = $prefs->get('lastfmApiKey') || '';
     $lfmKey =~ s/^\s+|\s+$//g;
     return 0 unless length $lfmKey;
+    return 0 if $lfmKey eq $lastfmBadKey;
 
     my $normArtist = _normalizeArtistKey($artistName);
     return 0 unless length $normArtist;
@@ -5154,10 +5157,22 @@ sub _queueLastFmArtistPopularityFetch {
         sub {
             my $res = shift;
             _runGuarded(undef, 'Last.fm top tracks response', sub {
-                delete $popularityFetchInFlight{$ck};
                 my $data = eval { from_json($res->content) };
+                my $lfmErr = (ref $data eq 'HASH' && defined $data->{error} && $data->{error} =~ /^\d+$/) ? int($data->{error}) : 0;
+                if ($lfmErr == 10 || $lfmErr == 26) {
+                    $lastfmBadKey = $lfmKey;
+                    delete $popularityFetchInFlight{$ck};
+                    $log->warn('Last.fm rejected the API key; skipping Last.fm until the key is changed.');
+                    return;
+                }
+                unless (ref $data eq 'HASH' && (ref $data->{toptracks} eq 'HASH' || $lfmErr == 6)) {
+                    # Leave $popularityFetchInFlight{$ck} set so transient errors back off for 120s
+                    $log->debug("Last.fm top tracks returned invalid/error payload for '$artistName'; skipping cache.");
+                    return;
+                }
+                delete $popularityFetchInFlight{$ck};
                 my %scores;
-                if ($data && ref $data->{toptracks} eq 'HASH' && ref $data->{toptracks}->{track} eq 'ARRAY') {
+                if (ref $data->{toptracks} eq 'HASH' && ref $data->{toptracks}->{track} eq 'ARRAY') {
                     my $list = $data->{toptracks}->{track};
                     my $total = scalar(@$list) || 1;
                     for my $i (0 .. $#$list) {
@@ -5171,16 +5186,24 @@ sub _queueLastFmArtistPopularityFetch {
                         $scores{$normTitle} = $score if !defined $scores{$normTitle} || $score > $scores{$normTitle};
                     }
                 }
-                # Cache even empty results to avoid repeatedly hitting Last.fm for obscure artists
+                # Cache empty only on valid response or error 6 ("artist not found")
                 _cacheSet($ck, \%scores, $ttlSec);
                 $log->debug(sprintf('Cached %d Last.fm top tracks for "%s"', scalar(keys %scores), $artistName));
             });
         },
         sub {
-            my ($httpErr, $error) = @_;
+            my ($httpErr, $error, $response) = @_;
             _runGuarded(undef, 'Last.fm top tracks error', sub {
                 delete $popularityFetchInFlight{$ck};
-                $log->warn("Last.fm top tracks lookup failed for '$artistName': " . _redactSecrets($error));
+                my $errText = defined $error ? "$error" : '';
+                my $errCode = (blessed($response) && $response->can('code')) ? eval { $response->code } : undef;
+                if ((defined $errCode && "$errCode" eq '403') || $errText =~ /\b403\b/) {
+                    $lastfmBadKey = $lfmKey;
+                    $log->warn('Last.fm rejected the API key (HTTP 403); skipping Last.fm until the key is changed.');
+                }
+                else {
+                    $log->warn("Last.fm top tracks lookup failed for '$artistName': " . _redactSecrets($errText));
+                }
             });
         },
         { timeout => 8 }
@@ -5323,7 +5346,7 @@ sub _processDeezerPopQueue {
                 return if $handled++;
                 my $res = shift;
                 my $data = eval { from_json($res->content) };
-                if ($data && ref $data->{error} eq 'HASH' && ($data->{error}{code} || 0) == 4) {
+                if (ref $data eq 'HASH' && ref $data->{error} eq 'HASH' && ($data->{error}{code} || 0) == 4) {
                     $deezerPopBackoffUntil = Time::HiRes::time() + $DEEZER_BACKOFF_SEC;
                     $log->debug("Deezer rate limit reached (code 4) for $item->{label}; backing off ${DEEZER_BACKOFF_SEC}s.");
                     delete $deezerPopInFlight{$ck};
@@ -5331,6 +5354,11 @@ sub _processDeezerPopQueue {
                     return;
                 }
                 delete $deezerPopInFlight{$ck};
+                unless (ref $data eq 'HASH' && ref $data->{data} eq 'ARRAY') {
+                    $log->debug("Deezer returned malformed/error payload for $item->{label}; skipping cache.");
+                    _finishDeezerPopRequest($DEEZER_MIN_INTERVAL_SEC);
+                    return;
+                }
                 my $parsed = _extractDeezerTrackScore($data, $item->{normArtist}, $item->{normTitle});
                 _cacheSet($ck, $parsed, $ttlSec);
                 $log->debug(sprintf('Cached Deezer popularity score=%d (rank=%d) for %s', $parsed->{score}, $parsed->{rank}, $item->{label}));
@@ -5377,7 +5405,7 @@ sub _getTrackPopularityScore {
     $lfmKey =~ s/^\s+|\s+$//g;
 
     my $wantDz  = ($eff eq 'deezer' || $eff eq 'auto');
-    my $wantLfm = ($eff eq 'lastfm' || $eff eq 'both' || $eff eq 'auto') && length($lfmKey);
+    my $wantLfm = ($eff eq 'lastfm' || $eff eq 'both' || $eff eq 'auto') && length($lfmKey) && $lfmKey ne $lastfmBadKey;
     my $wantLb  = ($eff eq 'listenbrainz' || $eff eq 'both' || $eff eq 'auto');
 
     my $dzCached = 0;
@@ -5698,6 +5726,11 @@ sub _processMusicBrainzYearQueue {
                 $musicbrainzConsecutive503 = 0;
                 my $res = shift;
                 my $data = eval { from_json($res->content) };
+                unless (ref $data eq 'HASH' && !defined $data->{error}) {
+                    $log->debug("MusicBrainz returned invalid/error payload for $item->{label}; skipping cache.");
+                    _finishMusicBrainzRequest($MB_MIN_INTERVAL_SEC);
+                    return;
+                }
                 my $yr = _extractEarliestYearFromMusicBrainz($data);
                 _cacheSet($cacheKey, { year => $yr }, $ttlSec);
                 if ($yr > 0) {

@@ -659,15 +659,6 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             $dzLastTimerDelay = $when - $dzNow;
             return 1;
         };
-        local *Plugins::OmniFlow::Plugin::from_json = sub {
-            my ($raw) = @_;
-            return JSON::PP::decode_json($raw) if eval { require JSON::PP; 1 };
-            return { error => { code => 4, message => 'rate limit exceeded' } }
-                if defined $raw && $raw =~ /"code"\s*:\s*4/;
-            return { data => [{ title => 'Hit One', rank => 720000, artist => { name => 'Act Dz' } }] }
-                if defined $raw && $raw =~ /"Hit One"/;
-            return { data => [] };
-        };
 
         my $dzQ1 = MockTrack->new(id => 905, url => 'file:///music/Hit/DzQ1.flac', title => 'Hit One', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
         my $dzQ2 = MockTrack->new(id => 906, url => 'file:///music/Hit/DzQ2.flac', title => 'Hit Two', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
@@ -725,6 +716,22 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         $dzNow += 11;
         Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
         is($dzCount, 6, 'Deezer HTTP 200 error.code 4 queue dispatches 6th item after backoff expires');
+
+        # Do NOT negative-cache HTML error pages or transient JSON errors (e.g. "Service busy")
+        my $dzQ7 = MockTrack->new(id => 911, url => 'file:///music/Hit/DzQ7.flac', title => 'Hit Seven', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        my $dzQ8 = MockTrack->new(id => 912, url => 'file:///music/Hit/DzQ8.flac', title => 'Hit Eight', artist => 'Act Dz', album => 'A', genre => 'Pop', secs => 200);
+        $dzOkCb->(bless { _content => '<html>Service Unavailable</html>' }, 'MockDzRes');
+        is($popCache->get('deezer_pop_act dz::hit six'), undef, 'Deezer HTML error page is NOT cached as score 0');
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ7);
+        Plugins::OmniFlow::Plugin::_queueDeezerTrackPopularityFetch($dzQ8);
+        $dzNow += 2;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 7, 'Deezer queue advances after invalid HTML payload');
+        $dzOkCb->(bless { _content => '{"error":{"code":500,"message":"Service busy"}}' }, 'MockDzRes');
+        is($popCache->get('deezer_pop_act dz::hit seven'), undef, 'Deezer JSON error payload without data[] is NOT cached as score 0');
+        $dzNow += 2;
+        Plugins::OmniFlow::Plugin::_processDeezerPopQueue();
+        is($dzCount, 8, 'Deezer queue advances after JSON error payload');
     }
 
     # N6: shutdownPlugin clears pending queues and kills timers
@@ -796,6 +803,49 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             1;
         };
         ok($crashCaught, '_refreshTasteCacheIfNeeded wraps callbacks in _runGuarded so JSON/callback errors do not escape');
+
+        # Last.fm artist.gettoptracks must skip caching on HTML or transient error!=6, but cache empty on error==6 ("artist not found")
+        delete $popCache->{store}{'lfm_toptracks_err html artist'};
+        local $main::NEXT_HTTP_BODY = '<html><body>Bad Gateway</body></html>';
+        Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Err Html Artist');
+        is($popCache->get('lfm_toptracks_err html artist'), undef, 'Last.fm top tracks skips cache on HTML / malformed JSON');
+
+        delete $popCache->{store}{'lfm_toptracks_err rate artist'};
+        local $main::NEXT_HTTP_BODY = '{"error":29,"message":"Rate limit exceeded"}';
+        Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Err Rate Artist');
+        is($popCache->get('lfm_toptracks_err rate artist'), undef, 'Last.fm top tracks skips cache on transient API error (error=29)');
+
+        delete $popCache->{store}{'lfm_toptracks_missing obscure artist'};
+        local $main::NEXT_HTTP_BODY = '{"error":6,"message":"The artist you supplied could not be found"}';
+        Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Missing Obscure Artist');
+        ok(ref($popCache->get('lfm_toptracks_missing obscure artist')) eq 'HASH', 'Last.fm top tracks caches empty map on error=6 (artist not found)');
+
+        # Transient error (error=29) must keep popularityFetchInFlight active for 120s backoff
+        local $main::LAST_HTTP_POST = undef;
+        is(Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Err Rate Artist'), 0, 'Last.fm transient error keeps 120s in-flight cooldown before retry');
+        ok(!defined $main::LAST_HTTP_POST, 'Last.fm transient error does not immediately re-POST during cooldown');
+
+        # Rejected API key (error=10, error=26, or HTTP 403) disables Last.fm until key changes
+        local $main::PREFS{lastfmApiKey} = 'BAD_LFM_KEY_10';
+        local $main::NEXT_HTTP_BODY = '{"error":10,"message":"Invalid API key"}';
+        delete $popCache->{store}{'lfm_toptracks_bad key act'};
+        is(Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Bad Key Act'), 1, 'Last.fm initial request with bad key dispatches once');
+        is(Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Another Bad Key Act'), 0, 'Last.fm error=10 remembers rejected key and skips further requests');
+        my $badKeyTrack = MockTrack->new(id => 918, url => 'file:///music/Hit/BadKey.flac', title => 'Some Track', artist => 'Another Bad Key Act', album => 'A', genre => 'Pop', secs => 200);
+        my $badKeyPop = Plugins::OmniFlow::Plugin::_getTrackPopularityScore($badKeyTrack, { popularitySource => 'both' });
+        is($badKeyPop->{needLastFm}, 0, 'Last.fm error=10 stops _getTrackPopularityScore from requesting Last.fm');
+        is($badKeyPop->{pending}, 0, 'Last.fm error=10 clears pending flag so Hits only stays active via other sources');
+
+        # Changing the API key immediately re-enables Last.fm lookups
+        local $main::PREFS{lastfmApiKey} = 'NEW_HTTP_403_KEY';
+        local $main::NEXT_HTTP_ERROR = '403 Forbidden';
+        is(Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Key 403 Act'), 1, 'Last.fm retries automatically after API key changes');
+        is(Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Key 403 Act 2'), 0, 'Last.fm HTTP 403 remembers rejected key and skips further requests');
+
+        # onSettingsSaved resets $lastfmBadKey so re-activated key can be tried again
+        Plugins::OmniFlow::Plugin::onSettingsSaved();
+        local $main::NEXT_HTTP_BODY = '{"toptracks":{"track":[{"name":"Recovered"}]}}';
+        is(Plugins::OmniFlow::Plugin::_queueLastFmArtistPopularityFetch('Key Recovered Act'), 1, 'onSettingsSaved resets rejected Last.fm API key state');
         Plugins::OmniFlow::Plugin::shutdownPlugin();
     }
 
@@ -1138,6 +1188,36 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         # HTTP 200 success resets backoff to normal 3.5s spacing
         $mbLastOkCb->($fakeRes);
         ok($mbLastTimerDelay >= 3.4 && $mbLastTimerDelay <= 3.6, "success resets spacing to 3.5s (got=$mbLastTimerDelay)");
+
+        # Drain re-queued $mbQ1 left at the front of @musicbrainzYearQueue from the 503 test above
+        $fakeNow += 4;
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        $mbLastOkCb->($fakeRes);
+        $mbSeqCount = 2;
+
+        # Do NOT negative-cache MusicBrainz HTML error pages or JSON {"error":...} payloads as year=0
+        my $mbQBad  = MockTrack->new(id => 933, url => 'file:///music/Yr/QBad.flac',  title => 'Bad Resp',  artist => 'Act Bad',  album => 'A', genre => 'Pop', secs => 200, year => 0);
+        my $mbQErr  = MockTrack->new(id => 934, url => 'file:///music/Yr/QErr.flac',  title => 'Err Resp',  artist => 'Act Err',  album => 'B', genre => 'Pop', secs => 200, year => 0);
+        my $mbQGood = MockTrack->new(id => 935, url => 'file:///music/Yr/QGood.flac', title => 'Good Resp', artist => 'Act Good', album => 'C', genre => 'Pop', secs => 200, year => 0);
+        Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbQBad);
+        Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbQErr);
+        Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbQGood);
+        $fakeNow += 4;
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        is($mbSeqCount, 3, 'MusicBrainz dispatches HTML-test item');
+        $mbLastOkCb->(bless { _content => '<html>502 Bad Gateway</html>' }, 'MockMbRes');
+        is(Plugins::OmniFlow::Plugin::_cacheGet(Plugins::OmniFlow::Plugin::_getMusicBrainzYearCacheKey($mbQBad)), undef, 'MusicBrainz HTML error page is NOT cached as year=0');
+        $fakeNow += 4;
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        is($mbSeqCount, 4, 'MusicBrainz queue advances after invalid HTML payload');
+        $mbLastOkCb->(bless { _content => '{"error":"Service temporarily unavailable"}' }, 'MockMbRes');
+        is(Plugins::OmniFlow::Plugin::_cacheGet(Plugins::OmniFlow::Plugin::_getMusicBrainzYearCacheKey($mbQErr)), undef, 'MusicBrainz JSON error payload is NOT cached as year=0');
+        $fakeNow += 4;
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        is($mbSeqCount, 5, 'MusicBrainz queue advances after JSON error payload');
+        $mbLastOkCb->($fakeRes);
+        my $mbGoodCached = Plugins::OmniFlow::Plugin::_cacheGet(Plugins::OmniFlow::Plugin::_getMusicBrainzYearCacheKey($mbQGood));
+        is((ref $mbGoodCached eq 'HASH' ? $mbGoodCached->{year} : 0), 1985, 'MusicBrainz valid response after drain caches year=1985 for $mbQGood');
 
         # Prefer original studio release-group over later compilations/remasters & skip low-score hits
         is(
@@ -3872,6 +3952,36 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
                     ok($seenSeedSql !~ /tracks_persistent/i, "v1.4.0 seed SQL omits tracks_persistent join when global ratingSource=$src");
                     is(($extSeed ? $extSeed->url : ''), $pSeedRl->url, "v1.4.0 seed selection picks external-rated track under libraryId + ratingSource=$src");
                 }
+            }
+
+            # MusicIP closure leak regression check: self-passing $sendRequest frees $state immediately after HTTP lifecycle (including Latin-1 retry)
+            if (eval { require Scalar::Util; defined(&Scalar::Util::weaken); }) {
+                my $mipWeak;
+                {
+                    my $mipSeed = MockTrack->new(id => 9963, url => "file:///music/Caf\x{e9}/01.flac", title => 'Cafe', artist => 'Art', album => 'Alb', genre => 'Disco', secs => 200);
+                    my $mipState = {
+                        client          => $perfClient,
+                        profile         => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, mixSource => 'musicip', maxRetries => 1 },
+                        seeds           => [$mipSeed],
+                        selected        => [],
+                        fallbackUnrated => [],
+                        seenUrls        => {},
+                        triedSeeds      => {},
+                        latin1Retried   => {},
+                        attempt         => 0,
+                        maxRetries      => 1,
+                        wanted          => 1,
+                        skipStats       => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                        cb              => sub {},
+                    };
+                    $mipWeak = $mipState;
+                    Scalar::Util::weaken($mipWeak);
+                    local $main::NEXT_HTTP_ERROR = '500 Internal Server Error';
+                    local $main::NEXT_HTTP_BODY  = '';
+                    Plugins::OmniFlow::Plugin::_fetchMusicIpMix($mipState);
+                    is($mipState->{latin1Retried}{$mipSeed->url}, 1, 'v1.4.0 _fetchMusicIpMix retries accented paths with ISO-8859-1 on HTTP 500');
+                }
+                ok(!defined($mipWeak), 'v1.4.0 _fetchMusicIpMix releases state without closure reference cycle leak');
             }
         }
     }
