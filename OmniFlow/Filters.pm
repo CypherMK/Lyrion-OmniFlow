@@ -136,7 +136,7 @@ sub _batchFetchRecentSongKeys {
             for my $row (@$rows) {
                 next unless $row && defined $row->[0] && defined $row->[1] && $row->[1] > 0;
                 my ($url, $lp) = ($row->[0], $row->[1]);
-                my $track = eval { Slim::Schema->objectForUrl({ url => $url }) };
+                my $track = Plugins::OmniFlow::Plugin::_findTrackByUrl($url);
                 next unless $track && $track->can('title');
                 my $artist = $track->can('artistName') ? ($track->artistName || '') : '';
                 my $title  = $track->title || '';

@@ -2360,11 +2360,11 @@ sub _resolveTrackObject {
         return $item;
     }
     if (!ref $item && length $item) {
-        return eval { Slim::Schema->objectForUrl({ url => $item }) };
+        return eval { Slim::Schema->objectForUrl({ url => $item, checkMTime => 0 }) };
     }
     if (ref $item eq 'HASH') {
         if ($item->{url}) {
-            return eval { Slim::Schema->objectForUrl({ url => $item->{url} }) };
+            return eval { Slim::Schema->objectForUrl({ url => $item->{url}, checkMTime => 0 }) };
         }
         if (defined $item->{id} && length $item->{id}) {
             return eval { Slim::Schema->find('Track', $item->{id}) };
@@ -2479,12 +2479,18 @@ sub _encodeSongPath { return Plugins::OmniFlow::MixSource::MusicIP::_encodeSongP
 sub _buildMusicIpMixUrl { return Plugins::OmniFlow::MixSource::MusicIP::_buildMusicIpMixUrl(@_); }
 sub _handleMusicIpResponse { return Plugins::OmniFlow::MixSource::MusicIP::_handleMusicIpResponse(@_); }
 
-# Resolve many URLs with one query. objectForUrl() also validates every file on
-# disk, which can cost hundreds of milliseconds per track on slow storage.
+# Resolve many URLs in batches of 250. objectForUrl() defaults to checkMTime => 1,
+# which validates every file on disk and can cost hundreds of ms per track on slow storage.
 sub _batchFetchTracksByUrl {
     my ($urlsRef) = @_;
     my %byUrl;
-    my @urls = @{ $urlsRef || [] };
+    my %seen;
+    my @urls;
+    for my $u (@{ $urlsRef || [] }) {
+        next unless defined $u && !ref $u && length $u;
+        next if $seen{$u}++;
+        push @urls, $u;
+    }
     while (my @slice = splice(@urls, 0, 250)) {
         eval {
             for my $track (Slim::Schema->rs('Track')->search({ url => { -in => \@slice } })->all) {
@@ -2496,11 +2502,13 @@ sub _batchFetchTracksByUrl {
     return \%byUrl;
 }
 
-# Single lookup without the on-disk check, for loops over many URLs.
+# Single lookup skipping on-disk checkMTime validation. Falls back to
+# objectForUrl(checkMTime => 0) for URL canonicalization, lastTrack cache, and remote/db URLs.
 sub _findTrackByUrl {
     my ($url) = @_;
+    return undef unless defined $url && !ref $url && length $url;
     my $track = eval { Slim::Schema->rs('Track')->single({ url => $url }) };
-    return $track || eval { Slim::Schema->objectForUrl({ url => $url }) };
+    return $track || eval { Slim::Schema->objectForUrl({ url => $url, checkMTime => 0 }) };
 }
 
 sub _evaluateCandidateTracks {
@@ -2542,15 +2550,15 @@ sub _evaluateCandidateTracks {
     $candidatesRef ||= [];
     my @urlsForBatch = map { $_->{url} } grep { $_ && $_->{url} } @$candidatesRef;
     my $metaMap      = _batchFetchPersistentMeta(\@urlsForBatch);
+    my $tracksByUrl  = _batchFetchTracksByUrl([ map { $_->{url} } grep { $_ && $_->{url} && !$_->{track} } @$candidatesRef ]);
     my @eligibleRated;
     my @eligibleUnrated;
 
     my @resolvedTracks;
-    my $tracksByUrl = _batchFetchTracksByUrl([ map { $_->{url} } grep { $_ && $_->{url} && !$_->{track} } @$candidatesRef ]);
     for my $cand (@$candidatesRef) {
         my $lmsPath = $cand->{lmsPath};
         my $url     = $cand->{url};
-        my $track   = $cand->{track} || $tracksByUrl->{$url} || Slim::Schema->objectForUrl({ url => $url });
+        my $track   = $cand->{track} || $tracksByUrl->{$url} || eval { Slim::Schema->objectForUrl({ url => $url, checkMTime => 0 }) };
         if (!$track) {
             $st->{notInDb}++;
             $log->debug("Skip (not in LMS DB): $lmsPath");
@@ -3467,13 +3475,14 @@ sub _finalizeSelectionImpl {
 
         my $lvUrls = _getLibraryViewTrackUrls($libraryId, 200);
         my $lvMetaMap = _batchFetchPersistentMeta($lvUrls);
+        my $lvTracksByUrl = _batchFetchTracksByUrl($lvUrls);
         my $lvCooldownSnap = _buildCooldownSnapshot($client, $state->{selected}, $state->{seeds});
         my @lvRated;
         my @lvUnrated;
 
         for my $url (@$lvUrls) {
             next if $seedUrlSet->{$url} || $alreadySelected{$url};
-            my $track = _findTrackByUrl($url);
+            my $track = $lvTracksByUrl->{$url} || _findTrackByUrl($url);
             next unless $track;
 
             if ($mixGenre && $seedGenre) {
@@ -4002,7 +4011,7 @@ sub _findSeedTrackByQuery {
                 }
                 $score += ($playCount && $playCount > 20 ? 20 : int($playCount || 0));
                 if ($score > $bestScore) {
-                    my $tr = eval { Slim::Schema->objectForUrl({ url => $url }) };
+                    my $tr = _findTrackByUrl($url);
                     if ($tr) {
                         $bestScore = $score;
                         $bestTrack = $tr;

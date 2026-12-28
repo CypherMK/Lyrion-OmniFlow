@@ -482,10 +482,11 @@ sub _findExplorationSeedTracks {
         my @localBatch = grep { Plugins::OmniFlow::Plugin::_isLocalFileUrl($_) } @batchUrls;
         next unless @localBatch;
 
-        my $metaMap = eval { Plugins::OmniFlow::Plugin::_batchFetchPersistentMeta(\@localBatch) } || {};
+        my $metaMap     = eval { Plugins::OmniFlow::Plugin::_batchFetchPersistentMeta(\@localBatch) } || {};
+        my $tracksByUrl = Plugins::OmniFlow::Plugin::_batchFetchTracksByUrl(\@localBatch);
         for my $u (@localBatch) {
             next if $excludeUrlRef->{$u} || $seenFound{$u};
-            my $tr = Plugins::OmniFlow::Plugin::_resolveTrackObject($u);
+            my $tr = $tracksByUrl->{$u} || Plugins::OmniFlow::Plugin::_findTrackByUrl($u);
             next unless $tr && $tr->can('url');
             next if $wantTarget && !_trackMatchesGenreToken($tr, $targetGenre, $useFamilies);
             next if $wantAvoid && _trackMatchesGenreToken($tr, $avoidGenre, $useFamilies);

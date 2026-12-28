@@ -3987,30 +3987,78 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     }
 }
 
-# Candidate lookups must not call objectForUrl() for tracks the database returns
+# Candidate lookups must batch via rs('Track'), deduplicate/filter empty URLs,
+# and pass checkMTime => 0 when falling back to objectForUrl.
 {
     package MockBatchRS;
-    sub search { my (undef, $q) = @_; $main::BATCH_QUERIES++; return bless { urls => $q->{url}{-in} }, 'MockBatchRS'; }
+    sub search {
+        my (undef, $q) = @_;
+        $main::BATCH_QUERIES++;
+        my $urls = $q->{url}{-in} || [];
+        return bless { urls => $urls }, 'MockBatchRS';
+    }
     sub all    { return map { $main::TRACKS_BY_URL{$_} || () } @{ $_[0]{urls} }; }
-    sub single { my (undef, $q) = @_; return $main::TRACKS_BY_URL{ $q->{url} }; }
+    sub single {
+        my (undef, $q) = @_;
+        $main::SINGLE_QUERIES++;
+        return $main::TRACKS_BY_URL{ $q->{url} };
+    }
 
     package main;
     no warnings 'redefine';
     local *Slim::Schema::rs = sub { return bless {}, 'MockBatchRS' };
     my $fileChecks = 0;
-    local *Slim::Schema::objectForUrl = sub { $fileChecks++; return undef; };
-    local $main::BATCH_QUERIES = 0;
+    my @fallbackArgs;
+    local *Slim::Schema::objectForUrl = sub {
+        my (undef, $args) = @_;
+        $fileChecks++;
+        push @fallbackArgs, $args;
+        return undef;
+    };
+    local $main::BATCH_QUERIES  = 0;
+    local $main::SINGLE_QUERIES = 0;
 
     my @tracks = map { MockTrack->new(id => 9100 + $_, url => "file:///music/batch$_.flac", title => "Batch$_", artist => "A$_", album => 'X', genre => 'Pop', secs => 200) } 1 .. 300;
     $main::TRACKS_BY_URL{ $_->url } = $_ for @tracks;
 
-    my $found = Plugins::OmniFlow::Plugin::_batchFetchTracksByUrl([ map { $_->url } @tracks ]);
-    is(scalar(keys %$found), 300, 'batch lookup returns every track');
-    is($main::BATCH_QUERIES, 2, 'batch lookup uses one query per 250 URLs');
-    ok(Plugins::OmniFlow::Plugin::_findTrackByUrl($tracks[0]->url), 'single lookup finds the track');
+    my $inputUrls = [ undef, '', (map { $_->url } @tracks), $tracks[0]->url, $tracks[1]->url ];
+    my $found = Plugins::OmniFlow::Plugin::_batchFetchTracksByUrl($inputUrls);
+    is(scalar(keys %$found), 300, 'batch lookup returns every unique valid track');
+    is($main::BATCH_QUERIES, 2, 'batch lookup deduplicates and uses one query per 250 URLs');
+
+    ok(Plugins::OmniFlow::Plugin::_findTrackByUrl($tracks[0]->url), 'single lookup finds known track');
     is($fileChecks, 0, 'no objectForUrl file check for known tracks');
+
+    ok(!defined(Plugins::OmniFlow::Plugin::_findTrackByUrl(undef)), 'single lookup returns undef for undef URL');
+    ok(!defined(Plugins::OmniFlow::Plugin::_findTrackByUrl('')), 'single lookup returns undef for empty URL');
+    is($main::SINGLE_QUERIES, 1, 'empty/undef URLs do not query Track RS');
+    is($fileChecks, 0, 'empty/undef URLs do not call objectForUrl');
+
     Plugins::OmniFlow::Plugin::_findTrackByUrl('file:///music/onbekend.flac');
     is($fileChecks, 1, 'unknown URL still falls back to objectForUrl');
+    is((ref($fallbackArgs[0]) eq 'HASH' && defined $fallbackArgs[0]{checkMTime} ? $fallbackArgs[0]{checkMTime} : 'missing'), 0, 'fallback objectForUrl passes checkMTime => 0');
+
+    my $evState = {
+        client          => MockClient->new('aa:bb:cc:dd:ee:99'),
+        profile         => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, popularityMode => 'off', tasteSource => 'off' },
+        libraryId       => '',
+        selected        => [],
+        wanted          => 2,
+        unratedSlots    => 0,
+        seeds           => [$tracks[0]],
+        skipStats       => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+        fallbackUnrated => [],
+        seenUrls        => {},
+        elapsedMs       => 0,
+    };
+    {
+        no warnings 'redefine';
+        local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {};
+        @fallbackArgs = ();
+        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($evState, $tracks[0], [{ lmsPath => '/music/missing_ev.flac', url => 'file:///music/missing_ev.flac' }], 'MusicIP');
+    }
+    is((ref($fallbackArgs[0]) eq 'HASH' && defined $fallbackArgs[0]{checkMTime} ? $fallbackArgs[0]{checkMTime} : 'missing'), 0, '_evaluateCandidateTracks fallback passes checkMTime => 0');
+
     delete $main::TRACKS_BY_URL{ $_->url } for @tracks;
 }
 
