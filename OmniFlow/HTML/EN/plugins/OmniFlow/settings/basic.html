@@ -916,6 +916,15 @@
       <div class="of-hint">[% "PLUGIN_OMNIFLOW_TEST_SEED_HINT" | string %]</div>
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_TEST_TIME_LIMIT" desc="PLUGIN_OMNIFLOW_TEST_TIME_LIMIT_DESC" %]
+      <select class="stdedit" id="ofTestTimeLimit">
+        <option value="30">30s</option>
+        <option value="60" selected="selected">60s</option>
+        <option value="90">90s</option>
+        <option value="120">120s</option>
+      </select>
+    [% END %]
+
     <div style="margin:12px 0;">
       <button type="button" class="stdclick" id="ofTestRunBtn">[% "PLUGIN_OMNIFLOW_TEST_RUN" | string %]</button>
       <span id="ofTestStatus" class="of-hint" style="display:inline-block;margin-left:10px;"></span>
@@ -2250,12 +2259,14 @@
       var artistEl = document.getElementById('ofTestArtist');
       var trackEl = document.getElementById('ofTestTrack');
       var playerEl = document.getElementById('ofTestPlayerSelect');
+      var timeLimitEl = document.getElementById('ofTestTimeLimit');
+      var reqLimit = parseInt((timeLimitEl && timeLimitEl.value) ? timeLimitEl.value : '60', 10) || 60;
       var btn = document.getElementById('ofTestRunBtn');
       if (btn) btn.disabled = true;
 
       testLastFound = 0;
       testLastTarget = 50;
-      testTimeLimitSec = 30;
+      testTimeLimitSec = reqLimit;
       testStartedAtMs = Date.now();
       updateTestCountdown();
       testCountdownTimer = setInterval(updateTestCountdown, 250);
@@ -2265,7 +2276,8 @@
         'profileId=' + encodeURIComponent(targetId || ''),
         'artist=' + encodeURIComponent((artistEl && artistEl.value) || ''),
         'title=' + encodeURIComponent((trackEl && trackEl.value) || ''),
-        'player=' + encodeURIComponent((playerEl && playerEl.value) || '')
+        'player=' + encodeURIComponent((playerEl && playerEl.value) || ''),
+        'timeLimitSec=' + encodeURIComponent(String(reqLimit))
       ];
       var csrfToken = getCsrfToken();
       if (csrfToken) {

@@ -2717,3 +2717,19 @@ PLUGIN_OMNIFLOW_TEST_EXPLORATION
 	FR	Exploration
 	ES	Exploración
 	IT	Esplorazione
+
+PLUGIN_OMNIFLOW_TEST_TIME_LIMIT
+	EN	Max test duration
+	NL	Max. testduur
+	DE	Max. Testdauer
+	FR	Durée max du test
+	ES	Duración máx. de prueba
+	IT	Durata max test
+
+PLUGIN_OMNIFLOW_TEST_TIME_LIMIT_DESC
+	EN	Increase if Seed Jump or Genre Journey builds many small rounds on a large library.
+	NL	Verhoog als Seed-sprong of Genre-reis veel kleine rondes maakt in een grote bibliotheek.
+	DE	Erhöhen, wenn Seed-Sprung oder Genre-Reise viele kleine Runden erzeugt.
+	FR	Augmentez si Saut de seed ou Parcours de genres crée beaucoup de petits tours.
+	ES	Aumenta si Salto de semilla o Recorrido de géneros crea muchas rondas pequeñas.
+	IT	Aumenta se Salto seed o Percorso generi genera molti piccoli round.

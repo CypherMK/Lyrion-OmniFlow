@@ -7,8 +7,8 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 
 - Registers directly with LMS via `Slim::Plugin::DontStopTheMusic::Plugin->registerHandler`
 - **Selectable Mix Source per profile**: choose between **MusicIP** (`GET /api/mix`) and **Bliss Mixer** (`POST /api/mix` with automatic fallback to `Plugins::BlissMixer::Plugin` over LMS CLI when running with an ephemeral port)
-- Checks every candidate against `tracks_persistent.rating >= 60` (with optional RatingsLight / TrackStat fallback)
-- Strictly excludes unrated tracks.
+- Checks every candidate against the profile's configurable `minRating` threshold (`tracks_persistent.rating >= minRating`, default `60`, with optional RatingsLight / TrackStat fallback) and unrated policy (`exclude`, `ratio`, or `allow`)
+- Active default unrated policy: Strictly excludes unrated tracks.
 - Track repeat guard: minimum 7 day(s) via tracks_persistent.lastPlayed
 - Exclusion rules for genres, artists, folders/path patterns, keywords, and compilation albums (`_isExcludedTrack`)
 - Track duration filter: 90s - 720s (`$track->secs`)
@@ -26,7 +26,7 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
   - **Now Playing & Playlist Context Menu**: click **More -> Start OmniFlow mix from here** on any local track, or **More -> OmniFlow Live** from Now Playing / Playlist to jump directly to profile switching, Live DSTM rounds, and that track's block/alternative actions automatically across Material Skin, SqueezeCtrl, and SqueezePlay clients.
   - **Classic player menu (Boom, Classic, Transporter, Receiver)**: also exposed as a top-level **OmniFlow** item in the classic player menu via LMS `setMode` for quick profile switching and starting a mix from the playing track.
   - **CSRF note**: `protectCommand(['omniflow'])` is only active when LMS `csrfProtectionLevel > 0` (default `0`); when enabled, Jive/JSON-RPC or web clients without matching `X-Requested-With` or `Referer` headers receive HTTP 403.
-- **Test Profile tab (dry run, score breakdown, steering & Live DSTM Feed)**: preview up to **50 tracks** (30-second time limit) for any profile with per-track acoustic/taste/popularity score breakdowns, localized rejected candidate examples, one-click **Replace** / **Remove** / **Exclude artist or title** steering before clicking **Play now**, plus a **Live DSTM feed** showing recent real playback rounds per player, their **Top 5 alternative candidates** with one-click replacement directly into the active player playlist, and instant profile exclusions
+- **Test Profile tab (dry run, score breakdown, steering & Live DSTM Feed)**: preview up to **50 tracks** (configurable 30s-120s time limit, default 60s) for any profile with per-track acoustic/taste/popularity score breakdowns, localized rejected candidate examples, one-click **Replace** / **Remove** / **Exclude artist or title** steering before clicking **Play now**, plus a **Live DSTM feed** showing recent real playback rounds per player, their **Top 5 alternative candidates** with one-click replacement directly into the active player playlist, and instant profile exclusions
 - **Separate General Settings page**: MusicIP and Bliss Mixer server hosts/ports, HTTP timeout, rating source, path mapping, taste cache & accounts, and debug logging live on their own **General Settings** page under **Settings -> Advanced** (also linked directly from the Mix Profiles tab bar)
 - Path mapping between MusicIP (`/mnt/music`) and LMS (`/music`)
 - Retries with additional recent seeds / wider variety (retry_next_seed) without ever queuing lower-rated tracks

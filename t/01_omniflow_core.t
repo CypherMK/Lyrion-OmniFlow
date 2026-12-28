@@ -2675,11 +2675,9 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         };
         my @evClients = map { MockClient->new(sprintf('aa:bb:cc:00:00:%02x', $_)) } (1 .. 33);
         Plugins::OmniFlow::Plugin::_finalizeSelection($mkEvState->($evClients[0]));
-        sleep 1;
         for my $i (1 .. 31) {
             Plugins::OmniFlow::Plugin::_finalizeSelection($mkEvState->($evClients[$i]));
         }
-        sleep 1;
         my $touched = Plugins::OmniFlow::Plugin::getLiveDstmFeed($evClients[0]->id);
         is(scalar(@{$touched->{rounds}}), 1, 'getLiveDstmFeed returns oldest client before eviction');
         Plugins::OmniFlow::Plugin::_finalizeSelection($mkEvState->($evClients[32]));
@@ -2689,6 +2687,23 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         is(scalar(@{$newestFeed->{rounds}}), 1, 'LRU eviction retains newly added 33rd client');
         my $aliveCount = scalar(grep { scalar(@{Plugins::OmniFlow::Plugin::getLiveDstmFeed($_->id)->{rounds}}) > 0 } @evClients);
         is($aliveCount, 32, 'live feed evicts down to MAX_LIVE_FEED_CLIENTS (32)');
+
+        # N-27: Lowest-id client pushed 33rd never self-evicts and oldest other client is evicted deterministically
+        Plugins::OmniFlow::Plugin->shutdownPlugin();
+        {
+            my @tieClients = map { MockClient->new(sprintf('dd:ee:ff:00:00:%02x', $_)) } (1 .. 32);
+            for my $i (0 .. 31) {
+                Plugins::OmniFlow::Plugin::_finalizeSelection($mkEvState->($tieClients[$i]));
+            }
+            # Push 33rd client whose id is lexicographically LOWER than all existing clients ('00:...')
+            my $lowCidClient = MockClient->new('00:00:00:00:00:01');
+            Plugins::OmniFlow::Plugin::_finalizeSelection($mkEvState->($lowCidClient));
+            my $lowFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($lowCidClient->id);
+            is(scalar(@{$lowFeed->{rounds}}), 1, 'v1.4.0 N-27 eviction never self-evicts newly pushed lowest-id client');
+            my $firstEvFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($tieClients[0]->id);
+            is(scalar(@{$firstEvFeed->{rounds}}), 0, 'v1.4.0 N-27 eviction deterministically evicts oldest other client');
+        }
+        Plugins::OmniFlow::Plugin->shutdownPlugin();
     }
     ok(scalar(grep { $_ =~ m{profile/switch\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on profile/switch.json');
     ok(scalar(grep { $_ =~ m{live/mixfromhere\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/mixfromhere.json');
@@ -3611,18 +3626,23 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             no warnings 'redefine';
             local *Slim::Utils::Strings::cstring = sub {
                 my ($c, $k) = @_;
-                return 'Parcours' if $k eq 'PLUGIN_OMNIFLOW_EXPL_JOURNEY';
+                return 'Parcours'    if $k eq 'PLUGIN_OMNIFLOW_EXPL_JOURNEY';
+                return 'Seed-sprong' if $k eq 'PLUGIN_OMNIFLOW_EXPL_SEED_JUMP';
                 return undef;
             };
             is(Plugins::OmniFlow::Plugin::_explText(undef, 'JOURNEY', 'Journey'), 'Parcours', 'v1.4.0 N-26 _explText reads localized cstring when available');
-            is(Plugins::OmniFlow::Plugin::_explText(undef, 'DRIFT', 'Drift'), 'Drift', 'v1.4.0 N-26 _explText falls back to defaultEn when cstring returns undef');
+            is(Plugins::OmniFlow::Plugin::_explText(undef, 'SEED_JUMP', 'Seed jump'), 'Seed-sprong', 'v1.4.0 N-30 _explText returns localized Seed-sprong distinct from English default');
+            {
+                local *Slim::Utils::Strings::cstring = sub { return undef; };
+                is(Plugins::OmniFlow::Plugin::_explText(undef, 'SEED_JUMP', 'Seed jump'), 'Seed jump', 'v1.4.0 N-30 _explText falls back to Seed jump when cstring returns undef');
+            }
 
             # N-25: dry-run clears stale lastExplorationNote when round does not jump
             my $n25Job = {
                 id => 'n25_job',
                 status => 'running',
                 startedAt => [ Time::HiRes::gettimeofday() ],
-                timeLimitSec => 30,
+                timeLimitSec => 60,
                 maxRounds => 5,
                 rounds => 1,
                 targetCount => 10,
@@ -3646,6 +3666,120 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             Plugins::OmniFlow::Plugin::_startNextDryRunRound($n25Job);
             is($n25Job->{lastExplorationNote}, '', 'v1.4.0 N-25 _startNextDryRunRound resets stale lastExplorationNote on non-jump round');
             is($n25Job->{lastJourneyTarget}, '', 'v1.4.0 N-25 _startNextDryRunRound resets stale lastJourneyTarget on non-journey round');
+
+            # Adjustable dry-run timeLimitSec (60/90/120 accepted; clamped at 120)
+            local *Plugins::OmniFlow::Plugin::_getFrequentSeedTracks = sub { [$defDisco] };
+            my $t60Id = Plugins::OmniFlow::Plugin::startProfileTestRun({
+                profile => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 't60', name => 'T60' },
+                timeLimitSec => 60,
+                deterministicSeed => 1,
+            });
+            is(Plugins::OmniFlow::Plugin::getProfileTestStatus($t60Id)->{timeLimitSec}, 60, 'v1.4.0 startProfileTestRun accepts 60s timeLimitSec');
+            my $t200Id = Plugins::OmniFlow::Plugin::startProfileTestRun({
+                profile => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 't200', name => 'T200' },
+                timeLimitSec => 200,
+                deterministicSeed => 1,
+            });
+            is(Plugins::OmniFlow::Plugin::getProfileTestStatus($t200Id)->{timeLimitSec}, 120, 'v1.4.0 startProfileTestRun caps timeLimitSec at 120s');
+        }
+
+        # Seed performance & hard cooldown filter + Review 1 #1 / N-28 / N-29 + Review 1 #3 seedOverride & profile switch phase
+        {
+            no warnings 'redefine';
+            my $perfClient = MockClient->new('dd:ee:ff:00:00:b1');
+            my $pSeed1 = MockTrack->new(id => 9960, url => 'file:///music/v14/p_seed1.flac', title => 'PSeed 1', artist => 'HotArtist', album => 'PAlb1', genre => 'Disco', secs => 200);
+            my $pSeed2 = MockTrack->new(id => 9961, url => 'file:///music/v14/p_seed2.flac', title => 'PSeed 2', artist => 'CoolArtist', album => 'PAlb2', genre => 'Disco', secs => 200);
+            local $main::TRACKS_BY_URL{$pSeed1->url} = $pSeed1;
+            local $main::TRACKS_BY_URL{$pSeed2->url} = $pSeed2;
+            local $main::MOCK_PERSISTENT{$pSeed1->url} = { rating => 90 };
+            local $main::MOCK_PERSISTENT{$pSeed2->url} = { rating => 90 };
+            local *Slim::Player::Playlist::playList = sub { [$pSeed1] };
+            local $main::CURRENT_TRACK = $pSeed1;
+            local $main::CURRENT_SONG  = $pSeed1;
+
+            my ($genreQueries, $trackQueries, $recentQueries) = (0, 0, 0);
+            my $perfDbh = bless {}, 'PerfDbh';
+            {
+                no warnings 'once';
+                *PerfDbh::selectall_arrayref = sub {
+                    my ($self, $sql, $attr, @args) = @_;
+                    if ($sql =~ /FROM genres\s*$/i) {
+                        $genreQueries++;
+                        return [ [1, 'Rock'], [2, 'Disco'] ];
+                    }
+                    if ($sql =~ /JOIN\s+tracks/i && $sql =~ /lastPlayed/i) {
+                        $recentQueries++;
+                        return [];
+                    }
+                    if ($sql =~ /FROM tracks t\s+JOIN genre_track/i) {
+                        $trackQueries++;
+                        return [ [$pSeed1->url], [$pSeed2->url] ];
+                    }
+                    if ($sql =~ /FROM tracks t\s+WHERE/i) {
+                        $trackQueries++;
+                        return [ [$pSeed1->url], [$pSeed2->url] ];
+                    }
+                    return [ map {
+                        my $m = $main::MOCK_PERSISTENT{$_} || {};
+                        [ $_, $m->{rating}, $m->{lastPlayed} || 0 ];
+                    } @args ];
+                };
+            }
+            local *Slim::Schema::dbh = sub { $perfDbh };
+
+            # Review 1 #1: unknown genre with populated genres table immediately returns [] with 0 track queries
+            my $missSeeds = Plugins::OmniFlow::Plugin::_findExplorationSeedTracks(
+                { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, minRating => 60, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, genreCooldown => 0 },
+                '', 'NonExistentTypoGenre', '', {}, 1
+            );
+            is(scalar(@$missSeeds), 0, 'v1.4.0 Review1-1 unknown genre returns [] when genres table has entries');
+            is($trackQueries, 0, 'v1.4.0 Review1-1 unknown genre triggers 0 full-library track queries');
+
+            # Review 1 #4: cooldown filter via $opts->{client} skips artist on cooldown ($pSeed1) and selects $pSeed2
+            my $cdSeed = Plugins::OmniFlow::Plugin::_findExplorationSeedTrack(
+                { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, minRating => 60, trackCooldown => 10, artistCooldown => 6, albumCooldown => 0, genreCooldown => 0, trackRepeatDays => 7, dedupeSongVersions => 1 },
+                '', 'Disco', '', {}, { client => $perfClient }
+            );
+            is(($cdSeed ? $cdSeed->url : ''), $pSeed2->url, 'v1.4.0 Review1-4 seed cooldown filter skips HotArtist in playlist and picks CoolArtist');
+
+            # N-28: shared recentSongKeysCache across hops queries lastPlayed history only once
+            $recentQueries = 0;
+            my $hopOpts = { client => $perfClient, recentSongKeysCache => {} };
+            my $hopProf = { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, minRating => 60, trackRepeatDays => 7, dedupeSongVersions => 1, trackCooldown => 0, artistCooldown => 0, albumCooldown => 0, genreCooldown => 0 };
+            Plugins::OmniFlow::Plugin::_findExplorationSeedTracks($hopProf, '', 'Disco', '', {}, 1, $hopOpts);
+            Plugins::OmniFlow::Plugin::_findExplorationSeedTracks($hopProf, '', 'Rock',  '', {}, 1, $hopOpts);
+            is($recentQueries, 1, 'v1.4.0 N-28 recentSongKeysCache reuses lastPlayed query across journey hops');
+
+            # Review 1 #3: invalid seedOverride still keeps genre_journey active; setPlayerProfile resets journey phase to step 0
+            my $ovClient = MockClient->new('dd:ee:ff:00:00:b2');
+            local $main::CLIENT_PREFS{$ovClient->id}{activeProfileId} = 'ov_j';
+            my $prefs = Slim::Utils::Prefs::preferences('plugin.omniflow');
+            my $origJson = $prefs->get('profilesJson');
+            $prefs->set('profilesJson', Plugins::OmniFlow::Plugin::to_json([{
+                %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+                id => 'ov_j', name => 'OVJ', journeyMode => 'genre_journey', genreJourney => 'Rock, Disco', genreJourneySteps => 2, trackRepeatDays => 0, artistCooldown => 0, albumCooldown => 0, trackCooldown => 0, genreCooldown => 0, mixSource => 'musicip',
+            }]));
+            # Simulate 2 previously added tracks then switch profile to reset exploration phase to step 0
+            Plugins::OmniFlow::Plugin::_finalizeSelectionImpl({
+                client => $ovClient, profile => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, id => 'default', name => 'D', genreCooldown => 0, tasteSource => 'off', popularityMode => 'off' },
+                attempt => 1, wanted => 2, selected => [$pSeed1, $pSeed2],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+                cb => sub {},
+            });
+            Plugins::OmniFlow::Plugin::setPlayerProfile({ client => $ovClient, profileId => 'ov_j' });
+            my $ovNote = '';
+            {
+                local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {
+                    my ($st) = @_;
+                    $ovNote = $st->{explorationNote} || '';
+                    $st->{cb}->($ovClient, [$pSeed2->url]) if $st->{cb};
+                };
+                Plugins::OmniFlow::Plugin::dontStopTheMusic($ovClient, sub {}, 'ov_j', 'file:///music/v14/does_not_exist.flac');
+            }
+            like_check: {
+                ok($ovNote =~ /Rock/i, "v1.4.0 Review1-3 profile switch resets journey to step 1 (Rock) & invalid seedOverride does not disable journey (got='$ovNote')");
+            }
+            $prefs->set('profilesJson', $origJson);
         }
     }
 }

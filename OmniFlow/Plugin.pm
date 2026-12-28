@@ -12,7 +12,7 @@ use base qw(Slim::Plugin::Base);
 our $VERSION = '1.4.0';
 
 use Encode ();
-use Scalar::Util qw(blessed refaddr);
+use Scalar::Util qw(blessed refaddr weaken);
 use Time::HiRes qw(gettimeofday tv_interval);
 use URI::Escape qw(uri_escape uri_escape_utf8 uri_unescape);
 use JSON::XS::VersionOneAndTwo;
@@ -44,9 +44,14 @@ my $cache = Slim::Utils::Cache->new('omniflow');
 my %clientHistory;
 # Per-client counter of total tracks added by DSTM (used for X unrated per Y ratio)
 my %clientAddedCount;
+# Per-client offset subtracted from clientAddedCount for exploration phase (resets on profile switch, skips seedOverride rounds)
+my %clientExplorationOffset;
+# Cache of LMS genres table keyed by dbh refaddr with weakref guard
+my %EXPL_GENRE_CACHE;
 # Per-client ring buffer of recent live DSTM selection rounds (max 10 rounds per player)
 my %clientLiveFeed;
 my %clientLiveFeedLastAccess;
+my $liveFeedAccessSeq = 0;
 my $MAX_LIVE_FEED_CLIENTS = 32;
 my $MAX_EXCLUDED_TRACKS = 500;
 my $MAX_EXCLUDED_TOKENS = 500;
@@ -232,6 +237,9 @@ sub shutdownPlugin {
     %popularityFetchInFlight  = ();
     %clientLiveFeed           = ();
     %clientLiveFeedLastAccess = ();
+    $liveFeedAccessSeq        = 0;
+    %clientExplorationOffset  = ();
+    %EXPL_GENRE_CACHE         = ();
     for my $st (values %activeStates) {
         _clearStateTimers($st);
     }
@@ -908,6 +916,7 @@ sub setPlayerProfile {
         };
     }
     $cprefs->set('provider', $token);
+    $clientExplorationOffset{$mc->id} = ($clientAddedCount{$mc->id} || 0);
 
     my $label = (eval { Slim::Utils::Strings::cstring($mc, 'PLUGIN_OMNIFLOW_PROFILE_SWITCHED') } || 'Active profile switched to') . ' ' . ($match->{name} || $match->{id});
     _showBrieflySafe($mc, 'OmniFlow', $match->{name} || $match->{id});
@@ -2161,10 +2170,12 @@ sub dontStopTheMusic {
         _refreshTasteCacheIfNeeded($profile);
 
         my $seedTracks = _collectSeedTracks($client);
+        my $overrideUsed = 0;
         if ($seedOverride) {
             my $overrideObj = _resolveTrackObject($seedOverride);
             if ($overrideObj && $overrideObj->can('url') && _isLocalFileUrl($overrideObj->url)) {
                 $seedTracks = [ $overrideObj, grep { $_->url ne $overrideObj->url } @$seedTracks ];
+                $overrideUsed = 1;
             }
         }
         if (!scalar @$seedTracks) {
@@ -2175,14 +2186,16 @@ sub dontStopTheMusic {
 
         my $cid = $client->id;
         my $baseCount = $clientAddedCount{$cid} || 0;
+        my $expBaseCount = $baseCount - ($clientExplorationOffset{$cid} || 0);
+        $expBaseCount = 0 if $expBaseCount < 0;
         my $wanted = $profile->{tracksToAdd} || 2;
-        $wanted = _getExplorationStepWanted($profile, $baseCount, $wanted) unless $seedOverride;
+        $wanted = _getExplorationStepWanted($profile, $expBaseCount, $wanted) unless $overrideUsed;
         my $unratedSlots = 0;
         my $journeyTarget = '';
         my $explorationNote = '';
         my $jMode = $profile->{journeyMode} || 'off';
 
-        if (!$seedOverride) {
+        if (!$overrideUsed) {
             my $lblJourney  = _explText($client, 'JOURNEY', 'Journey');
             my $lblSkipped  = _explText($client, 'SKIPPED', 'skipped');
             my $lblFallback = _explText($client, 'FALLBACK', 'fallback');
@@ -2190,7 +2203,7 @@ sub dontStopTheMusic {
             my $lblDrift    = _explText($client, 'DRIFT', 'Drift');
             if ($jMode eq 'genre_journey') {
                 my $route = _parseGenreJourney($profile->{genreJourney} || '');
-                my ($tgt, $stepIn, $stepsTotal) = _getJourneyTargetGenre($profile, $baseCount);
+                my ($tgt, $stepIn, $stepsTotal) = _getJourneyTargetGenre($profile, $expBaseCount);
                 if (defined $tgt && length $tgt && @$route) {
                     my $startIdx = 0;
                     my $tgtNorm = _normalizeGenreKey($tgt);
@@ -2206,10 +2219,11 @@ sub dontStopTheMusic {
                     my $resolvedTarget = $tgt;
                     my $resolvedSeeds = [];
                     my @skippedSteps;
+                    my $hopSeedOpts = { client => $client, recentSongKeysCache => {} };
                     for my $hop (0 .. $#$route) {
                         my $candIdx = ($startIdx + $hop) % scalar(@$route);
                         my $candGenre = $route->[$candIdx];
-                        my $gSeeds = _findExplorationSeedTracks($profile, $activeLibraryId, $candGenre, '', \%curSeedSet, $seedLimit, { client => $client });
+                        my $gSeeds = _findExplorationSeedTracks($profile, $activeLibraryId, $candGenre, '', \%curSeedSet, $seedLimit, $hopSeedOpts);
                         if ($gSeeds && @$gSeeds) {
                             $resolvedTarget = $candGenre;
                             $resolvedSeeds = $gSeeds;
@@ -2242,7 +2256,7 @@ sub dontStopTheMusic {
                     }
                 }
             }
-            elsif (_isSeedJumpDue($profile, $baseCount)) {
+            elsif (_isSeedJumpDue($profile, $expBaseCount)) {
                 my @curGenres = $seedTracks->[0] ? _getTrackGenreNames($seedTracks->[0]) : ();
                 my $curGenre = join('|', @curGenres);
                 my %curSeedSet = map { $_->url => 1 } @$seedTracks;
@@ -2307,6 +2321,7 @@ sub dontStopTheMusic {
             unratedSlots    => $unratedSlots,
             journeyTarget   => $journeyTarget,
             explorationNote => $explorationNote,
+            isSeedOverride  => $overrideUsed,
             selected             => [],
             fallbackJourneyRated => [],
             fallbackUnrated      => [],
@@ -3901,8 +3916,6 @@ my %EXPL_STRING_KEYS = (
     FALLBACK  => 'PLUGIN_OMNIFLOW_EXPL_FALLBACK',
 );
 
-my %EXPL_GENRE_CACHE;
-
 sub _explText {
     my ($client, $suffix, $defaultEn) = @_;
     my $strKey = $EXPL_STRING_KEYS{$suffix} || ('PLUGIN_OMNIFLOW_EXPL_' . ($suffix || ''));
@@ -4161,12 +4174,13 @@ sub _findExplorationSeedTracks {
     return [] unless $dbh;
 
     my @matchIds;
+    my $hasGenreTable = 0;
     if ($wantTarget && $dbh->can('selectall_arrayref')) {
         my $dbhKey = (Scalar::Util::refaddr($dbh) || '0');
         my $nowT   = time();
         my $cached = $EXPL_GENRE_CACHE{$dbhKey};
         my $gRows;
-        if ($cached && ($nowT - $cached->{ts}) < 300) {
+        if ($cached && $cached->{dbh} && Scalar::Util::refaddr($cached->{dbh}) == Scalar::Util::refaddr($dbh) && ($nowT - $cached->{ts}) < 300) {
             $gRows = $cached->{rows};
         }
         else {
@@ -4174,16 +4188,21 @@ sub _findExplorationSeedTracks {
             if ($rawRows && ref $rawRows eq 'ARRAY') {
                 my @validRows = grep { ref $_ eq 'ARRAY' && defined $_->[0] && $_->[0] =~ /^\d+$/ && defined $_->[1] } @$rawRows;
                 $gRows = \@validRows;
-                $EXPL_GENRE_CACHE{$dbhKey} = { ts => $nowT, rows => $gRows } if @validRows;
+                if (@validRows) {
+                    $EXPL_GENRE_CACHE{$dbhKey} = { ts => $nowT, rows => $gRows, dbh => $dbh };
+                    Scalar::Util::weaken($EXPL_GENRE_CACHE{$dbhKey}{dbh}) if ref $dbh;
+                }
             }
         }
-        if ($gRows && ref $gRows eq 'ARRAY') {
+        if ($gRows && ref $gRows eq 'ARRAY' && @$gRows) {
+            $hasGenreTable = 1;
             for my $gr (@$gRows) {
                 next unless ref $gr eq 'ARRAY' && defined $gr->[0] && defined $gr->[1];
                 push @matchIds, int($gr->[0]) if _matchesGenreToken($gr->[1], $targetGenre, $useFamilies);
             }
         }
     }
+    return [] if $wantTarget && $hasGenreTable && !@matchIds;
 
     my $minRating      = defined $profile->{minRating} ? $profile->{minRating} : 0;
     my $unratedMode    = $profile->{unratedMode} || 'exclude';
@@ -4196,11 +4215,28 @@ sub _findExplorationSeedTracks {
     my $popMode        = $profile->{popularityMode} || 'off';
     my $popActive      = ($popMode eq 'only') ? 1 : 0;
     my $popThreshold   = $popActive ? _getPopularityThreshold($profile->{popularityStrictness} || 'normal') : 0;
-    my $recentSongKeys = ($repeatDays > 0 && $dedupeSongs) ? _batchFetchRecentSongKeys($repeatDays) : undef;
+    my $recentSongKeys;
+    if ($repeatDays > 0 && $dedupeSongs) {
+        if (ref($opts->{recentSongKeysCache}) eq 'HASH') {
+            $recentSongKeys = $opts->{recentSongKeysCache}{$repeatDays} ||= _batchFetchRecentSongKeys($repeatDays);
+        }
+        elsif (ref($opts->{recentSongKeys}) eq 'HASH') {
+            $recentSongKeys = $opts->{recentSongKeys};
+        }
+        else {
+            $recentSongKeys = _batchFetchRecentSongKeys($repeatDays);
+        }
+    }
 
     my $cdSnap;
     if ($seedClient && (($profile->{trackCooldown} || 0) > 0 || ($profile->{artistCooldown} || 0) > 0 || ($profile->{albumCooldown} || 0) > 0 || ($profile->{genreCooldown} || 0) > 0 || $dedupeSongs)) {
-        $cdSnap = _buildCooldownSnapshot($seedClient, [], [], $dryRunHist);
+        if (ref($opts->{cdSnap}) eq 'HASH') {
+            $cdSnap = $opts->{cdSnap};
+        }
+        else {
+            $cdSnap = _buildCooldownSnapshot($seedClient, [], [], $dryRunHist);
+            $opts->{cdSnap} = $cdSnap if ref($opts) eq 'HASH';
+        }
     }
 
     my @found;
@@ -6766,6 +6802,9 @@ sub _finalizeSelectionImpl {
     }
 
     $clientAddedCount{$cid} = ($clientAddedCount{$cid} || 0) + scalar(@urls);
+    if ($state->{isSeedOverride} && @urls) {
+        $clientExplorationOffset{$cid} = ($clientExplorationOffset{$cid} || 0) + scalar(@urls);
+    }
 
     # Trim ring buffer
     my $maxKeep = 100;
@@ -6815,7 +6854,7 @@ sub _finalizeSelectionImpl {
         }
         my $primarySeed = $state->{seeds} && $state->{seeds}[0];
         $clientLiveFeed{$cid} ||= [];
-        $clientLiveFeedLastAccess{$cid} = time();
+        $clientLiveFeedLastAccess{$cid} = ++$liveFeedAccessSeq;
         $profileTestSeq++;
         my %skCopy = map { $_ => ($st->{$_} || 0) } keys %$st;
         push @{$clientLiveFeed{$cid}}, {
@@ -6836,8 +6875,11 @@ sub _finalizeSelectionImpl {
             splice @{$clientLiveFeed{$cid}}, 0, @{$clientLiveFeed{$cid}} - 10;
         }
         if (scalar(keys %clientLiveFeed) > $MAX_LIVE_FEED_CLIENTS) {
-            my @byAge = sort { ($clientLiveFeedLastAccess{$a} || 0) <=> ($clientLiveFeedLastAccess{$b} || 0) } keys %clientLiveFeed;
-            while (scalar(@byAge) > $MAX_LIVE_FEED_CLIENTS) {
+            my @byAge = sort {
+                ($clientLiveFeedLastAccess{$a} || 0) <=> ($clientLiveFeedLastAccess{$b} || 0)
+                    || ($a cmp $b)
+            } grep { $_ ne $cid } keys %clientLiveFeed;
+            while (scalar(keys %clientLiveFeed) > $MAX_LIVE_FEED_CLIENTS && @byAge) {
                 my $oldCid = shift @byAge;
                 delete $clientLiveFeed{$oldCid};
                 delete $clientLiveFeedLastAccess{$oldCid};
@@ -7090,7 +7132,8 @@ sub _startNextDryRunRound {
     my $explorationNote = '';
     my $seed;
     my $seedClient  = $job->{client};
-    my $seedOpts    = { dryRun => 1, client => $seedClient, dryRunHistory => $job->{dryRunHistory} };
+    $job->{recentSongKeysCache} ||= {};
+    my $seedOpts    = { dryRun => 1, client => $seedClient, dryRunHistory => $job->{dryRunHistory}, recentSongKeysCache => $job->{recentSongKeysCache} };
     my $lblJourney  = _explText($seedClient, 'JOURNEY', 'Journey');
     my $lblSkipped  = _explText($seedClient, 'SKIPPED', 'skipped');
     my $lblFallback = _explText($seedClient, 'FALLBACK', 'fallback');
@@ -7370,7 +7413,7 @@ sub startProfileTestRun {
 
     my $timeLimitSec = $opts->{timeLimitSec} || 30;
     $timeLimitSec = 1 if $timeLimitSec < 1;
-    $timeLimitSec = 30 if $timeLimitSec > 30;
+    $timeLimitSec = 120 if $timeLimitSec > 120;
 
     my $maxRounds = int($opts->{maxRounds} || 100);
     $maxRounds = 1 if $maxRounds < 1;
@@ -7649,7 +7692,7 @@ sub getLiveDstmFeed {
 
     my $rounds = [];
     if ($cid && $clientLiveFeed{$cid}) {
-        $clientLiveFeedLastAccess{$cid} = time();
+        $clientLiveFeedLastAccess{$cid} = ++$liveFeedAccessSeq;
         $rounds = [ reverse @{$clientLiveFeed{$cid}} ];
     }
     return {
@@ -8144,13 +8187,14 @@ sub _handleWebTestStart {
         $profile ||= _buildLegacyProfile();
 
         my $startClient = (!exists $params->{player}) ? $client : undef;
+        my $reqTimeLimit = (defined $params->{timeLimitSec} && $params->{timeLimitSec} =~ /^(\d+)$/) ? int($1) : 60;
         my $jobId = startProfileTestRun({
             profile      => $profile,
             artist       => $params->{artist} || '',
             title        => $params->{title} || '',
             player       => defined $params->{player} ? $params->{player} : '',
             targetCount  => 50,
-            timeLimitSec => 30,
+            timeLimitSec => $reqTimeLimit,
             client       => $startClient,
         });
         $payload = getProfileTestStatus($jobId);
