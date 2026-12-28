@@ -7,7 +7,7 @@
     align-items: flex-end;
     justify-content: flex-start;
     gap: 18px;
-    border-bottom: 1px solid #cbd5e1;
+    border-bottom: 1px solid var(--list-hover-color, #cbd5e1);
     margin: 6px 0 14px 0;
     padding-bottom: 0;
   }
@@ -19,11 +19,11 @@
   }
   .of-tab {
     appearance: none;
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
+    background: var(--list-hover-color, #f1f5f9);
+    border: 1px solid var(--list-hover-color, #cbd5e1);
     border-bottom: none;
     border-radius: 5px 5px 0 0;
-    color: #334155;
+    color: var(--text-color, #334155);
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
@@ -31,28 +31,29 @@
     line-height: 1.3;
   }
   .of-tab:hover {
-    background: #e2e8f0;
-    color: #0f172a;
+    background: var(--popup-background-color, #e2e8f0);
+    color: var(--text-color, #0f172a);
   }
   .of-tab-active {
-    background: #ffffff;
-    border-color: #94a3b8;
-    color: #0f172a;
+    background: var(--background-color, #ffffff);
+    border-color: var(--primary-color, #94a3b8);
+    color: var(--text-color, #0f172a);
     margin-bottom: -1px;
     padding-bottom: 7px;
   }
   .of-tab-default {
     font-weight: 400;
     font-size: 11px;
-    color: #64748b;
+    color: var(--text-color, #64748b);
+    opacity: 0.72;
     margin-left: 4px;
   }
   .of-tab-add {
-    background: #ffffff;
-    border: 1px dashed #94a3b8;
+    background: var(--popup-background-color, #ffffff);
+    border: 1px dashed var(--primary-color, #94a3b8);
     border-bottom: none;
     border-radius: 5px 5px 0 0;
-    color: #1d4ed8;
+    color: var(--text-color, #1d4ed8);
     cursor: pointer;
     font-size: 15px;
     font-weight: 700;
@@ -60,15 +61,15 @@
     padding: 5px 11px;
   }
   .of-tab-add:hover {
-    background: #eff6ff;
-    border-color: #2563eb;
+    background: var(--list-hover-color, #eff6ff);
+    border-color: var(--primary-color, #2563eb);
   }
   .of-tab-dup {
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--popup-background-color, #ffffff);
+    border: 1px solid var(--list-hover-color, #cbd5e1);
     border-bottom: none;
     border-radius: 5px 5px 0 0;
-    color: #334155;
+    color: var(--text-color, #334155);
     cursor: pointer;
     font-size: 11px;
     font-weight: 600;
@@ -76,8 +77,8 @@
     padding: 6px 9px;
   }
   .of-tab-dup:hover {
-    background: #f1f5f9;
-    color: #0f172a;
+    background: var(--list-hover-color, #f1f5f9);
+    color: var(--text-color, #0f172a);
   }
   .of-warn {
     display: none;
@@ -184,19 +185,19 @@
     opacity: 0.52;
   }
   .of-tab-test {
-    background: #eff6ff;
-    border-color: #93c5fd;
-    color: #1d4ed8;
+    background: var(--list-hover-color, #eff6ff);
+    border-color: var(--primary-color, #93c5fd);
+    color: var(--text-color, #1d4ed8);
     margin-left: 6px;
   }
   .of-tab-test:hover {
-    background: #dbeafe;
-    color: #1e3a8a;
+    background: var(--popup-background-color, #dbeafe);
+    color: var(--text-color, #1e3a8a);
   }
   .of-tab-test.of-tab-active {
-    background: #ffffff;
-    border-color: #2563eb;
-    color: #1e3a8a;
+    background: var(--background-color, #ffffff);
+    border-color: var(--primary-color, #2563eb);
+    color: var(--text-color, #1e3a8a);
   }
   .of-test-summary {
     margin: 14px 0;
