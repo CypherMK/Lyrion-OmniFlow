@@ -3398,14 +3398,8 @@ sub _finalizeAlbumSelection { return Plugins::OmniFlow::Albums::_finalizeAlbumSe
 
 sub _finalizeSelectionImpl {
     my ($state) = @_;
-    if ($state->{albumMode}) {
-        _finalizeAlbumSelection($state);
-        return;
-    }
-    if ($state->{dryRun}) {
-        _finalizeDryRunRound($state);
-        return;
-    }
+    if ($state->{albumMode}) { _finalizeAlbumSelection($state); return; }
+    if ($state->{dryRun})    { _finalizeDryRunRound($state);    return; }
     my $client      = $state->{client};
     my $cid         = $client->id;
     my $profile     = $state->{profile} || _buildLegacyProfile();
@@ -3987,10 +3981,24 @@ sub _finalizeSelectionImpl {
         ));
     }
 
+    my $urls = _recordFinalizedRound($state);
+    $state->{cb}->($client, $urls);
+}
+
+sub _recordFinalizedRound {
+    my ($state) = @_;
+    my $client    = $state->{client};
+    my $cid       = ($client && $client->can('id')) ? $client->id : '';
+    my $profile   = $state->{profile} || _buildLegacyProfile();
+    my $st        = $state->{skipStats} || {};
+    my $mixSource = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+
     my @urls;
-    $clientHistory{$cid} ||= [];
-    for my $track (@{$state->{selected}}) {
+    $clientHistory{$cid} ||= [] if length $cid;
+    for my $track (@{$state->{selected} || []}) {
+        next unless $track && $track->can('url');
         push @urls, $track->url;
+        next unless length $cid;
         my @tGenres = _getTrackGenreNames($track);
         my $gName   = @tGenres ? $tGenres[0] : '';
         my @gNorms  = grep { length $_ } map { _normalizeGenreKey($_) } @tGenres;
@@ -4004,22 +4012,17 @@ sub _finalizeSelectionImpl {
         };
     }
 
-    $clientAddedCount{$cid} = ($clientAddedCount{$cid} || 0) + scalar(@urls);
-    if ($state->{isSeedOverride} && @urls) {
-        $clientExplorationOffset{$cid} = ($clientExplorationOffset{$cid} || 0) + scalar(@urls);
-    }
-
-    # Trim ring buffer
-    my $maxKeep = 100;
-    if (@{$clientHistory{$cid}} > $maxKeep) {
-        splice @{$clientHistory{$cid}}, 0, @{$clientHistory{$cid}} - $maxKeep;
+    if (length $cid) {
+        $clientAddedCount{$cid} = ($clientAddedCount{$cid} || 0) + scalar(@urls);
+        $clientExplorationOffset{$cid} = ($clientExplorationOffset{$cid} || 0) + scalar(@urls) if $state->{isSeedOverride} && @urls;
+        splice @{$clientHistory{$cid}}, 0, @{$clientHistory{$cid}} - 100 if @{$clientHistory{$cid}} > 100;
     }
 
     # Record live DSTM round explanation for interactive inspection & steering
-    if (!$state->{dryRun} && !$state->{testJobId} && (@{$state->{selected}} || ($state->{rejectedSamples} && @{$state->{rejectedSamples}}))) {
+    if (length($cid) && !$state->{dryRun} && !$state->{testJobId} && (@{$state->{selected} || []} || ($state->{rejectedSamples} && @{$state->{rejectedSamples}}))) {
         my $selMeta = @urls ? _batchFetchPersistentMeta(\@urls) : {};
         my @liveSelected;
-        for my $tr (@{$state->{selected}}) {
+        for my $tr (@{$state->{selected} || []}) {
             next unless $tr && $tr->can('url');
             my $u = $tr->url;
             my $rt = _getTrackRating($tr, $selMeta);
@@ -4074,13 +4077,10 @@ sub _finalizeSelectionImpl {
             rejectedSamples => [ @{$state->{rejectedSamples} || []} ],
             skipSummary     => \%skCopy,
         };
-        if (@{$clientLiveFeed{$cid}} > 10) {
-            splice @{$clientLiveFeed{$cid}}, 0, @{$clientLiveFeed{$cid}} - 10;
-        }
+        splice @{$clientLiveFeed{$cid}}, 0, @{$clientLiveFeed{$cid}} - 10 if @{$clientLiveFeed{$cid}} > 10;
         if (scalar(keys %clientLiveFeed) > $MAX_LIVE_FEED_CLIENTS) {
             my @byAge = sort {
-                ($clientLiveFeedLastAccess{$a} || 0) <=> ($clientLiveFeedLastAccess{$b} || 0)
-                    || ($a cmp $b)
+                ($clientLiveFeedLastAccess{$a} || 0) <=> ($clientLiveFeedLastAccess{$b} || 0) || ($a cmp $b)
             } grep { $_ ne $cid } keys %clientLiveFeed;
             while (scalar(keys %clientLiveFeed) > $MAX_LIVE_FEED_CLIENTS && @byAge) {
                 my $oldCid = shift @byAge;
@@ -4089,8 +4089,7 @@ sub _finalizeSelectionImpl {
             }
         }
     }
-
-    $state->{cb}->($client, \@urls);
+    return \@urls;
 }
 
 sub _urlToFilePath {

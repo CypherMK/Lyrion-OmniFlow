@@ -130,7 +130,17 @@ sub _getAlbumTracks {
         }
     }
 
-    # Fallback: scan loaded tracks by album identity via Slim::Schema (test mocks & simple schemas).
+    # Bounded Track RS lookup by album id before mock fallback
+    if ($alb && blessed($alb) && $alb->can('id') && defined $alb->id && Slim::Schema->can('rs')) {
+        my $rs = eval { Slim::Schema->rs('Track')->search({ album => $alb->id }) };
+        if ($rs) {
+            my @objs = eval { (blessed($rs) && $rs->can('all')) ? $rs->all : () };
+            my @sorted = _sortAlbumTracks(\@objs);
+            return \@sorted if @sorted;
+        }
+    }
+
+    # Mock-only fallback when neither $alb->tracks nor rs('Track') exists
     my $targetKey = _albumIdentity($track);
     return [] unless length $targetKey;
 
@@ -296,20 +306,30 @@ sub _evaluateAlbumEligibility {
         }
     }
 
-    # Year range filter (based on album tracks; uses effective year resolution)
-    my $minYear = defined $profile->{minYear} ? int($profile->{minYear}) : 0;
-    my $maxYear = defined $profile->{maxYear} ? int($profile->{maxYear}) : 0;
-    if ($minYear > 0 || $maxYear > 0) {
-        my $yr;
-        for my $tr (@tracks) {
-            my $y = eval { $tr->can('year') ? $tr->year : undef };
-            if (defined $y && $y =~ /^(\d{4})/ && $1 > 0) {
-                $yr = int($1);
-                last;
+    # Effective year range filter (honors yearSource, MusicBrainz cache, and fail-open pending state)
+    my $rawMinYear = defined $profile->{minYear} ? int($profile->{minYear}) : 0;
+    my $rawMaxYear = defined $profile->{maxYear} ? int($profile->{maxYear}) : 0;
+    if ($rawMinYear > 0 || $rawMaxYear > 0) {
+        my $minYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMaxYear : $rawMinYear;
+        my $maxYear = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMinYear : $rawMaxYear;
+        my $yr = 0;
+        my $yrPending = 0;
+        my $yrInfo = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($tracks[0], $profile, $opts->{dryRun} ? 1 : 0);
+        if (ref $yrInfo eq 'HASH') {
+            $yr = int($yrInfo->{year} || 0);
+            $yrPending = $yrInfo->{pending} ? 1 : 0;
+        }
+        if ($yr <= 0) {
+            for my $tr (@tracks[1 .. $#tracks]) {
+                my $y = eval { $tr->can('year') ? $tr->year : undef };
+                if (defined $y && $y =~ /^(\d{4})/ && $1 > 0) {
+                    $yr = int($1);
+                    last;
+                }
             }
         }
-        if (!$yr) {
-            if (($profile->{unknownYearMode} || 'allow') eq 'exclude') {
+        if ($yr <= 0) {
+            if (($profile->{unknownYearMode} || 'allow') eq 'exclude' && !$yrPending) {
                 return { ok => 0, reason => 'unknown_year', tracks => \@tracks };
             }
         }
@@ -413,23 +433,39 @@ sub _evaluateAlbumEligibility {
 }
 
 # Build album cooldown sets matching profile artistCooldown and albumCooldown.
+# In live mode ($historyRef undef), pulls the chronological playlist + %clientHistory snapshot.
 sub _buildAlbumCooldownSets {
-    my ($seedTracksRef, $historyRef, $profile) = @_;
+    my ($seedTracksRef, $historyRef, $profile, $client) = @_;
     my (%cdArtists, %cdAlbums);
     my $artLimit = defined $profile->{artistCooldown} ? int($profile->{artistCooldown}) : 0;
     my $albLimit = defined $profile->{albumCooldown} ? int($profile->{albumCooldown}) : 0;
+
+    if (!defined $historyRef && $client) {
+        my $snap = eval { Plugins::OmniFlow::Filters::_buildCooldownSnapshot($client, undef, $seedTracksRef, undef) };
+        $historyRef = ($snap && ref $snap->{combined} eq 'ARRAY') ? $snap->{combined} : [];
+    }
+
     my @src;
     push @src, @$historyRef if $historyRef && ref $historyRef eq 'ARRAY';
     push @src, @$seedTracksRef if $seedTracksRef && ref $seedTracksRef eq 'ARRAY';
     my (@seenArtists, @seenAlbums);
-    for my $tr (reverse @src) {
-        next unless $tr;
-        my $ak = Plugins::OmniFlow::Plugin::_normalizeArtistKey(eval { $tr->artistName } || '');
+    for my $item (reverse @src) {
+        next unless $item;
+        my ($rawArtist, $rawAlbum);
+        if (ref($item) eq 'HASH' && !blessed($item)) {
+            $rawArtist = $item->{artist} || '';
+            $rawAlbum  = $item->{album}  || '';
+        }
+        else {
+            $rawArtist = eval { $item->artistName } || '';
+            $rawAlbum  = _albumTitle($item);
+        }
+        my $ak = Plugins::OmniFlow::Plugin::_normalizeArtistKey($rawArtist);
         if (length($ak) && !grep { $_ eq $ak } @seenArtists) {
             push @seenArtists, $ak;
             $cdArtists{$ak} = 1 if scalar(@seenArtists) <= $artLimit;
         }
-        my $bk = _normalizeKey(_albumTitle($tr));
+        my $bk = _normalizeKey($rawAlbum);
         if (length($bk) && !grep { $_ eq $bk } @seenAlbums) {
             push @seenAlbums, $bk;
             $cdAlbums{$bk} = 1 if scalar(@seenAlbums) <= $albLimit;
@@ -438,18 +474,133 @@ sub _buildAlbumCooldownSets {
     return (\%cdArtists, \%cdAlbums);
 }
 
-# Find fallback local albums matching similar artists (from cache) or seed genres.
+# Find bounded fallback local albums via targeted SQLite queries (with mock fallback if no dbh).
 sub _collectLocalFallbackAlbums {
     my ($seedTrack, $seedAlbumKey, $profile, $libraryId, $similarArtistsRef, $seedGenresRef) = @_;
+    $profile ||= {};
     my @similar = $similarArtistsRef && ref $similarArtistsRef eq 'ARRAY' ? @$similarArtistsRef : ();
     my %simMap = map {
         my $k = Plugins::OmniFlow::Plugin::_normalizeArtistKey($_);
         length($k) ? ($k => 1) : ()
     } @similar;
     my @genres = $seedGenresRef && ref $seedGenresRef eq 'ARRAY' ? @$seedGenresRef : ();
-    my %byAlbum;
     my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
+    my $minTracks = defined $profile->{albumMinTracks} ? int($profile->{albumMinTracks}) : 3;
+    $minTracks = 1 if $minTracks < 1;
+    my $maxTracks = defined $profile->{albumMaxTracks} ? int($profile->{albumMaxTracks}) : 25;
+    my $exclComp  = $profile->{excludeCompilations} ? 1 : 0;
+    my $seedIdNum = (defined $seedAlbumKey && $seedAlbumKey =~ /^id:(\d+)$/) ? int($1) : 0;
+    my $maxPerGroup = 25;
 
+    my $dbh = eval { Slim::Schema->dbh };
+    if ($dbh) {
+        my (@simAlbIds, @genreAlbIds, %seenAlbIds);
+        $seenAlbIds{$seedIdNum} = 1 if $seedIdNum > 0;
+        my $libJoin  = length($libraryId || '') ? ' JOIN library_track lt ON lt.track = t.id' : '';
+        my $libWhere = length($libraryId || '') ? ' AND lt.library = ?' : '';
+        my $compCond = $exclComp ? ' AND (a.compilation IS NULL OR a.compilation = 0)' : '';
+        my $seedCond = ($seedIdNum > 0) ? ' AND t.album != ?' : '';
+        my $having   = ($maxTracks > 0) ? ' HAVING COUNT(DISTINCT t.id) BETWEEN ? AND ?' : ' HAVING COUNT(DISTINCT t.id) >= ?';
+
+        if (keys %simMap) {
+            my @artistNames;
+            my %seenN;
+            for my $ak (sort keys %simMap) {
+                for my $v ($ak, "the $ak") {
+                    next if $seenN{$v}++;
+                    push @artistNames, $v;
+                }
+            }
+            if (@artistNames) {
+                splice @artistNames, 60 if @artistNames > 60;
+                my $inPh = join(',', ('?') x @artistNames);
+                my $sql = "SELECT t.album FROM tracks t JOIN albums a ON a.id = t.album JOIN contributors c ON c.id = t.primary_artist${libJoin} "
+                    . "WHERE t.audio = 1 AND t.album IS NOT NULL${seedCond}${libWhere}${compCond} AND LOWER(c.name) IN ($inPh) "
+                    . "GROUP BY t.album${having} ORDER BY RANDOM() LIMIT $maxPerGroup";
+                my @binds;
+                push @binds, $seedIdNum if $seedIdNum > 0;
+                push @binds, $libraryId if length($libraryId || '');
+                push @binds, @artistNames;
+                push @binds, $minTracks;
+                push @binds, $maxTracks if $maxTracks > 0;
+                my $rows = eval { $dbh->selectall_arrayref($sql, undef, @binds) } || [];
+                for my $r (@$rows) {
+                    my $aid = ($r && defined $r->[0]) ? int($r->[0]) : 0;
+                    next if $aid <= 0 || $seenAlbIds{$aid}++;
+                    push @simAlbIds, $aid;
+                }
+            }
+        }
+
+        if (@genres) {
+            my $gRows = eval { $dbh->selectall_arrayref('SELECT id, name FROM genres') } || [];
+            my @matchedGenreIds;
+            for my $gr (@$gRows) {
+                next unless $gr && defined $gr->[0] && defined $gr->[1];
+                for my $sg (@genres) {
+                    if (Plugins::OmniFlow::Plugin::_matchesGenreToken("$gr->[1]", $sg, $useFamilies)) {
+                        push @matchedGenreIds, int($gr->[0]);
+                        last;
+                    }
+                }
+            }
+            if (@matchedGenreIds) {
+                splice @matchedGenreIds, 40 if @matchedGenreIds > 40;
+                my $gPh = join(',', ('?') x @matchedGenreIds);
+                my $sql = "SELECT t.album FROM tracks t JOIN albums a ON a.id = t.album JOIN genre_track gt ON gt.track = t.id${libJoin} "
+                    . "WHERE t.audio = 1 AND t.album IS NOT NULL${seedCond}${libWhere}${compCond} AND gt.genre IN ($gPh) "
+                    . "GROUP BY t.album${having} ORDER BY RANDOM() LIMIT $maxPerGroup";
+                my @binds;
+                push @binds, $seedIdNum if $seedIdNum > 0;
+                push @binds, $libraryId if length($libraryId || '');
+                push @binds, @matchedGenreIds;
+                push @binds, $minTracks;
+                push @binds, $maxTracks if $maxTracks > 0;
+                my $rows = eval { $dbh->selectall_arrayref($sql, undef, @binds) } || [];
+                for my $r (@$rows) {
+                    my $aid = ($r && defined $r->[0]) ? int($r->[0]) : 0;
+                    next if $aid <= 0 || $seenAlbIds{$aid}++;
+                    push @genreAlbIds, $aid;
+                }
+            }
+        }
+
+        my @allIds = (@simAlbIds, @genreAlbIds);
+        if (!@allIds) {
+            return ([], []);
+        }
+        my $albPh = join(',', ('?') x @allIds);
+        my $trRows = eval {
+            $dbh->selectall_arrayref(
+                "SELECT t.album, t.url FROM tracks t WHERE t.album IN ($albPh) AND t.audio = 1 ORDER BY t.album, t.disc, t.tracknum",
+                undef,
+                @allIds
+            )
+        } || [];
+        my %urlsByAlb;
+        my @allUrls;
+        for my $r (@$trRows) {
+            next unless $r && defined $r->[0] && defined $r->[1];
+            push @{$urlsByAlb{int($r->[0])}}, "$r->[1]";
+            push @allUrls, "$r->[1]";
+        }
+        my $trackMap = Plugins::OmniFlow::Plugin::_batchFetchTracksByUrl(\@allUrls);
+        my (@simCandidates, @genreCandidates);
+        for my $pair (['similar_artist', \@simAlbIds, \@simCandidates], ['genre', \@genreAlbIds, \@genreCandidates]) {
+            my ($srcTag, $idList, $outArr) = @$pair;
+            for my $aid (@$idList) {
+                my @trs = map { $trackMap->{$_} || () } @{$urlsByAlb{$aid} || []};
+                next unless @trs;
+                my $ak = _albumIdentity($trs[0]) || "id:$aid";
+                next if defined $seedAlbumKey && length $seedAlbumKey && $ak eq $seedAlbumKey;
+                push @$outArr, { albumKey => $ak, tracks => \@trs, source => $srcTag };
+            }
+        }
+        return (\@simCandidates, \@genreCandidates);
+    }
+
+    # Mock-only fallback when no SQLite $dbh exists in test harness
+    my %byAlbum;
     my $rs = eval { Slim::Schema->can('search') ? Slim::Schema->search('Track') : undef };
     if ($rs && $rs->can('next')) {
         while (my $tr = $rs->next) {
@@ -469,10 +620,10 @@ sub _collectLocalFallbackAlbums {
         my $rep = $list->[0];
         my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey(eval { $rep->artistName } || '');
         if (length($artKey) && $simMap{$artKey}) {
-            push @simCandidates, { albumKey => $ak, tracks => $list, source => 'similar_artist' };
+            push @simCandidates, { albumKey => $ak, tracks => $list, source => 'similar_artist' } if scalar(@simCandidates) < $maxPerGroup;
             next;
         }
-        if (@genres) {
+        if (@genres && scalar(@genreCandidates) < $maxPerGroup) {
             my $matched = 0;
             for my $g (@genres) {
                 if (Plugins::OmniFlow::Plugin::_trackMatchesGenreToken($rep, $g, $useFamilies)) {
@@ -500,7 +651,8 @@ sub _finalizeAlbumSelection {
     my ($cdArtists, $cdAlbums) = _buildAlbumCooldownSets(
         \@seeds,
         $state->{dryRun} ? ($state->{dryRunHistory} || []) : undef,
-        $profile
+        $profile,
+        $client
     );
 
     my $evalOpts = {
@@ -508,6 +660,7 @@ sub _finalizeAlbumSelection {
         cooldownArtists => $cdArtists,
         cooldownAlbums  => $cdAlbums,
         now             => time(),
+        dryRun          => $state->{dryRun} ? 1 : 0,
     };
 
     my @seedGenres;
@@ -546,11 +699,17 @@ sub _finalizeAlbumSelection {
         next unless $fullTracks && @$fullTracks;
         my $tCnt = scalar(@$fullTracks);
         if ($tCnt < $minTracksCfg) {
-            $log->debug(sprintf('Album rejected "%s": too_short (%d < %d)', ($cand->{title} || $cand->{albumKey}), $tCnt, $minTracksCfg));
+            my $rReason = "too_short ($tCnt < $minTracksCfg)";
+            $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), $rReason));
+            $state->{skipStats}{duration} = ($state->{skipStats}{duration} || 0) + 1;
+            Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, 'duration', $rReason);
             next;
         }
         if ($maxTracksCfg > 0 && $tCnt > $maxTracksCfg) {
-            $log->debug(sprintf('Album rejected "%s": too_long (%d > %d)', ($cand->{title} || $cand->{albumKey}), $tCnt, $maxTracksCfg));
+            my $rReason = "too_long ($tCnt > $maxTracksCfg)";
+            $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), $rReason));
+            $state->{skipStats}{duration} = ($state->{skipStats}{duration} || 0) + 1;
+            Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, 'duration', $rReason);
             next;
         }
         my @urls = map { $_->url } grep { $_ && $_->can('url') && defined $_->url } @$fullTracks;
@@ -559,15 +718,25 @@ sub _finalizeAlbumSelection {
         if ($res->{ok}) {
             my $ms = _computeAlbumMatchScore($cand, scalar(@{$res->{tracks}}), $res->{tracks}, $consensusDenom, \@seedGenres, $useFamilies);
             push @eligiblePool, {
-                cand       => $cand,
-                res        => $res,
-                matchScore => $ms->{matchScore},
+                cand        => $cand,
+                res         => $res,
+                matchScore  => $ms->{matchScore},
                 avgAcoustic => $ms->{avgAcoustic},
-                seedHits   => $ms->{seedHits},
+                seedHits    => $ms->{seedHits},
             };
             next;
         }
-        $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), ($res->{reason} || 'ineligible')));
+        my $rejReason = $res->{reason} || 'ineligible';
+        $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), $rejReason));
+        my $skKey = $rejReason =~ /^outside_library_view/ ? 'libraryView'
+            : ($rejReason =~ /^(?:excluded|compilation)/ ? 'excluded'
+            : ($rejReason =~ /^(?:unknown_year|year_too_)/ ? 'year'
+            : ($rejReason =~ /^recent_played/ ? 'repeatDays'
+            : ($rejReason =~ /^unrated_album/ ? 'unrated'
+            : ($rejReason =~ /^avg_rating/ ? 'ratingLow'
+            : ($rejReason =~ /^(?:artist|album)_cooldown/ ? 'cooldown' : 'duration'))))));
+        $state->{skipStats}{$skKey} = ($state->{skipStats}{$skKey} || 0) + 1;
+        Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, $skKey, $rejReason);
     }
 
     if (@eligiblePool) {
@@ -584,6 +753,23 @@ sub _finalizeAlbumSelection {
         $winnerAvg    = $top->{avgAcoustic} || 0;
         $winnerMatch  = $top->{matchScore} || 0;
         $winnerSeeds  = $top->{seedHits} || 0;
+
+        $state->{roundRunnerUps} ||= [];
+        for my $ruIdx (1 .. $#eligiblePool) {
+            last if scalar(@{$state->{roundRunnerUps}}) >= 5;
+            my $ru = $eligiblePool[$ruIdx];
+            my $ruTr = $ru->{res}{tracks} && $ru->{res}{tracks}[0];
+            next unless $ruTr && $ruTr->can('url');
+            my $si = {
+                acoustic   => int(($ru->{avgAcoustic} || 0) + 0.5),
+                taste      => 0,
+                tasteBasis => 'off',
+                pop        => 0,
+                total      => int(($ru->{matchScore} || 0) + 0.5),
+                route      => 'album:runner_up',
+            };
+            push @{$state->{roundRunnerUps}}, Plugins::OmniFlow::Plugin::_buildCandidateEntry($ruTr, $si, undef);
+        }
     }
 
     my $fbMode = $profile->{albumFallbackMode} || 'auto_then_genre';
@@ -596,13 +782,23 @@ sub _finalizeAlbumSelection {
         my ($simCands, $genreCands) = _collectLocalFallbackAlbums(
             $primarySeed, $seedAlb, $profile, $libraryId, $simArtists, \@seedGenres
         );
+        my @allFbUrls;
+        my %seenFbUrl;
+        for my $list ($simCands, $genreCands) {
+            for my $fbCand (@{$list || []}) {
+                for my $tr (@{$fbCand->{tracks} || []}) {
+                    my $u = ($tr && $tr->can('url')) ? $tr->url : '';
+                    next unless defined $u && length($u) && !$seenFbUrl{$u}++;
+                    push @allFbUrls, $u;
+                }
+            }
+        }
+        my $sharedFbMeta = @allFbUrls ? Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(\@allFbUrls) : {};
         for my $group (['similar_artist', $simCands], ['genre', $genreCands]) {
             my ($srcTag, $list) = @$group;
             next unless $list && @$list;
             for my $fbCand (@$list) {
-                my @urls = map { $_->url } grep { $_ && $_->can('url') && defined $_->url } @{$fbCand->{tracks}};
-                my $metaMap = Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(\@urls);
-                my $res = _evaluateAlbumEligibility($fbCand->{albumKey}, $fbCand->{tracks}, $metaMap, $profile, $evalOpts);
+                my $res = _evaluateAlbumEligibility($fbCand->{albumKey}, $fbCand->{tracks}, $sharedFbMeta, $profile, $evalOpts);
                 if ($res->{ok}) {
                     $winner = $res;
                     $winnerSource = $srcTag;
@@ -616,6 +812,30 @@ sub _finalizeAlbumSelection {
     if ($winner && $winner->{tracks} && @{$winner->{tracks}}) {
         $state->{selected} = $winner->{tracks};
         my $winCount = scalar(@{$winner->{tracks}});
+        $state->{scoreByUrl} ||= {};
+        my $winSi = {
+            acoustic   => int(($winnerAvg || 0) + 0.5),
+            taste      => 0,
+            tasteBasis => 'off',
+            pop        => 0,
+            total      => int(($winnerMatch || 0) + 0.5),
+            route      => "album:$winnerSource",
+        };
+        for my $wTr (@{$winner->{tracks}}) {
+            next unless $wTr && $wTr->can('url') && defined $wTr->url;
+            $state->{scoreByUrl}{$wTr->url} = { %$winSi };
+        }
+        if (!length($state->{explorationNote} || '')) {
+            $state->{explorationNote} = sprintf(
+                'Album "%s" (%d tracks, match=%.1f, votes=%d/%d, source=%s)',
+                ($winner->{title} || 'Unknown'),
+                $winCount,
+                $winnerMatch,
+                $winnerVotes,
+                $winCount,
+                $winnerSource
+            );
+        }
         $log->info(sprintf(
             'Album selected: "%s" by %s (%d tracks, match=%.1f, votes=%d/%d, seeds=%d/%d, avgAcoustic=%.1f, avgRating=%s, source=%s)',
             ($winner->{title} || 'Unknown'),
@@ -645,8 +865,8 @@ sub _finalizeAlbumSelection {
         return;
     }
 
-    my @outUrls = map { $_->url } grep { $_ && $_->can('url') && defined $_->url } @{$state->{selected}};
-    $state->{cb}->($client, \@outUrls) if $state->{cb};
+    my $outUrls = Plugins::OmniFlow::Plugin::_recordFinalizedRound($state);
+    $state->{cb}->($client, $outUrls) if $state->{cb};
 }
 
 sub _prepareAlbumContext {

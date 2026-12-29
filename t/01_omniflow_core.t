@@ -4424,6 +4424,102 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     Plugins::OmniFlow::Plugin::_finalizeAlbumSelection($matchState);
     is(scalar(@$matchOut), 10, 'v1.6.0 _finalizeAlbumSelection selects 10-track TightLP over 24-track DeluxeLP');
     ok((($matchOut->[0] || '') =~ m{/Tight/1\.flac$}) ? 1 : 0, 'v1.6.0 winning album URLs start with TightLP track 1');
+
+    # Round accounting parity: %clientHistory, Live DSTM Feed, runner-ups, and consecutive live cooldowns
+    my $albHist = Plugins::OmniFlow::Plugin::_clientHistory()->{'alb_cli2'} || [];
+    is(scalar(@$albHist), 10, 'v1.6.0 live album selection records all 10 tracks into %clientHistory');
+    my $albFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed('alb_cli2');
+    ok($albFeed && ref($albFeed->{rounds}) eq 'ARRAY' && scalar(@{$albFeed->{rounds}}) >= 1, 'v1.6.0 live album selection pushes round to Live DSTM Feed');
+    is(scalar(@{$albFeed->{rounds}[0]{selected} || []}), 10, 'v1.6.0 Live DSTM Feed round contains 10 selected album tracks');
+    ok((($albFeed->{rounds}[0]{explorationNote} || '') =~ /TightLP/) ? 1 : 0, 'v1.6.0 Live DSTM Feed round records winning album summary');
+
+    # Consecutive live album round with empty playlist queue: TightLP must be blocked via %clientHistory artist/album cooldown
+    my @otherTracks;
+    for my $i (1 .. 5) {
+        push @otherTracks, MockTrack->new(
+            id => 800 + $i, url => "file:///music/Other/$i.flac",
+            title => "Other$i", artist => 'FreshBand', album => 'OtherLP',
+            disc => 1, tracknum => $i, genre => 'Rock', secs => 210,
+            albumTracks => \@otherTracks,
+        );
+    }
+    my %round2Votes;
+    my $akOther = Plugins::OmniFlow::Albums::_albumIdentity($otherTracks[0]);
+    for my $i (0 .. 8) {
+        Plugins::OmniFlow::Albums::_recordAlbumVote(\%round2Votes, $akTight, $tightTracks[$i], 95, $sk2, 0);
+    }
+    for my $i (0 .. 3) {
+        Plugins::OmniFlow::Albums::_recordAlbumVote(\%round2Votes, $akOther, $otherTracks[$i], 75, $sk2, 0);
+    }
+    my $round2Out;
+    {
+        no warnings 'redefine';
+        local *Slim::Player::Playlist::playList = sub { [] };
+        Plugins::OmniFlow::Plugin::_finalizeAlbumSelection({
+            client        => $matchState->{client},
+            cb            => sub { my ($c, $u) = @_; $round2Out = $u; },
+            profile       => { playbackMode => 'albums', mixSource => 'musicip', albumMinTracks => 3, albumMaxTracks => 25, artistCooldown => 1, albumCooldown => 2, unratedMode => 'allow', albumFallbackMode => 'off' },
+            libraryId     => '',
+            seeds         => [$longAlb[0]], # unrelated seed so cooldown MUST come from %clientHistory
+            seedAlbumKey  => $sk2,
+            albumMode     => 1,
+            albumSeedMode => 'single',
+            albumVotes    => \%round2Votes,
+            selected      => [],
+        });
+    }
+    is(scalar(@$round2Out), 5, 'v1.6.0 consecutive live album round blocks TightLP via %clientHistory cooldown and picks OtherLP');
+    ok((($round2Out->[0] || '') =~ m{/Other/1\.flac$}) ? 1 : 0, 'v1.6.0 consecutive live round returns OtherLP track 1');
+
+    # Effective year resolution in _evaluateAlbumEligibility (MusicBrainz first + fail-open pending)
+    my $yrRemTrack = MockTrack->new(id => 851, url => 'file:///music/YrAlb/1.flac', title => 'Rem1', artist => 'OldBand', album => 'YrLP', disc => 1, tracknum => 1, year => 2019);
+    my $yrRemTrack2 = MockTrack->new(id => 852, url => 'file:///music/YrAlb/2.flac', title => 'Rem2', artist => 'OldBand', album => 'YrLP', disc => 1, tracknum => 2, year => 2019);
+    my $yrRemTrack3 = MockTrack->new(id => 853, url => 'file:///music/YrAlb/3.flac', title => 'Rem3', artist => 'OldBand', album => 'YrLP', disc => 1, tracknum => 3, year => 2019);
+    my $yrMbKey = Plugins::OmniFlow::Plugin::_getMusicBrainzYearCacheKey($yrRemTrack);
+    Plugins::OmniFlow::Plugin::_cacheSet($yrMbKey, { year => 1984 }, 86400);
+    my $resMbYr = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('yr', [$yrRemTrack, $yrRemTrack2, $yrRemTrack3], {}, {
+        albumMinTracks => 3, minYear => 1980, maxYear => 1989, yearSource => 'musicbrainz_first', unratedMode => 'allow',
+    }, { dryRun => 1 });
+    is($resMbYr->{ok}, 1, 'v1.6.0 _evaluateAlbumEligibility resolves MusicBrainz original year (1984) instead of remaster tag (2019)');
+
+    # ListenBrainz similar-artists lookup: MusicBrainz WS/2 MBID + Labs algorithm param + no error poisoning
+    is(Plugins::OmniFlow::ExternalData::_extractMusicBrainzArtistMbid({ artists => [{ id => '11111111-2222-3333-4444-555555555555' }] }),
+        '11111111-2222-3333-4444-555555555555', 'v1.6.0 _extractMusicBrainzArtistMbid extracts valid UUID');
+    ok(!defined(Plugins::OmniFlow::ExternalData::_extractListenBrainzSimilarArtists({ error => 'bad params' })),
+        'v1.6.0 _extractListenBrainzSimilarArtists rejects error hash so cache is never poisoned');
+    my $lbNames = Plugins::OmniFlow::ExternalData::_extractListenBrainzSimilarArtists([
+        { name => 'Curtis Mayfield' },
+        { artist_name => 'Terry Callier' },
+        { name => 'Curtis Mayfield' },
+    ]);
+    is(scalar(@$lbNames), 2, 'v1.6.0 _extractListenBrainzSimilarArtists extracts & deduplicates artist names');
+    {
+        no warnings 'redefine';
+        my @reqUrls;
+        local *Slim::Networking::SimpleAsyncHTTP::get = sub {
+            my ($self, $u) = @_;
+            push @reqUrls, $u;
+            if ($u =~ m{musicbrainz\.org/ws/2/artist}) {
+                local $main::NEXT_HTTP_BODY = '{"artists":[{"id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","name":"TestAct"}]}';
+                $self->{onRes}->(bless { content => $main::NEXT_HTTP_BODY }, 'MockHttpResp') if $self->{onRes};
+            }
+            elsif ($u =~ m{labs\.api\.listenbrainz\.org/similar-artists/json}) {
+                local $main::NEXT_HTTP_BODY = '[{"name":"Kindred Band"}]';
+                $self->{onRes}->(bless { content => $main::NEXT_HTTP_BODY }, 'MockHttpResp') if $self->{onRes};
+            }
+        };
+        local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+            my ($cls, $onRes, $onErr) = @_;
+            return bless { onRes => $onRes, onErr => $onErr }, $cls;
+        };
+        Plugins::OmniFlow::ExternalData::_queueSimilarArtistsFetch('listenbrainz', 'TestAct');
+        ok(($reqUrls[0] || '') =~ m{^https://musicbrainz\.org/ws/2/artist/\?query=.*fmt=json} ? 1 : 0,
+            'v1.6.0 listenbrainz similar-artists step 1 resolves MBID via MusicBrainz WS/2 (never ListenBrainz artist_name=)');
+        ok(($reqUrls[1] || '') =~ m{^https://labs\.api\.listenbrainz\.org/similar-artists/json\?artist_mbids=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee&algorithm=} ? 1 : 0,
+            'v1.6.0 listenbrainz similar-artists step 2 passes required algorithm parameter to Labs API');
+        my $cachedSim = Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists('listenbrainz_then_genre', 'TestAct');
+        is($cachedSim->[0], 'Kindred Band', 'v1.6.0 listenbrainz similar-artists caches Labs result');
+    }
 }
 
 print "1..$tests\n";
