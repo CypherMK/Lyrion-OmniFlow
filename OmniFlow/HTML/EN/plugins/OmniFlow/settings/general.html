@@ -283,7 +283,10 @@
   }
   .of-backup-card button.of-btn-primary:hover:not(:disabled),
   .of-btn-primary:hover:not(:disabled) {
-    opacity: 0.9;
+    background: var(--active-color, #2563eb) !important;
+    border-color: var(--active-color, #1d4ed8) !important;
+    color: var(--inverted-text-color, #ffffff) !important;
+    filter: brightness(0.9);
   }
   .of-backup-card button.of-btn-dark,
   .of-btn-dark {
@@ -294,7 +297,10 @@
   }
   .of-backup-card button.of-btn-dark:hover:not(:disabled),
   .of-btn-dark:hover:not(:disabled) {
-    background: var(--popup-background-color, #1e293b) !important;
+    background: var(--list-hover-color, #0f172a) !important;
+    border-color: var(--active-color, #0f172a) !important;
+    color: var(--text-color, #ffffff) !important;
+    filter: brightness(0.92);
   }
   .of-backup-label {
     display: block;

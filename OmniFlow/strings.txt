@@ -1054,6 +1054,286 @@ PLUGIN_OMNIFLOW_POPULARITY_CACHE_DAYS_DESC
 	ES	Días que los datos globales de popularidad permanecen en caché en LMS (por defecto 30, 1-180).
 	IT	Giorni di permanenza in cache dei dati globali di popolarità in LMS (predefinito 30, 1-180).
 
+PLUGIN_OMNIFLOW_SEC_BIAS
+	EN	Mix bias (soft preferences)
+	NL	Mix-bias (zachte voorkeuren)
+	DE	Mix-Bias (weiche Vorlieben)
+	FR	Biais de mix (préférences souples)
+	ES	Sesgo de mezcla (preferencias suaves)
+	IT	Bias mix (preferenze leggere)
+
+PLUGIN_OMNIFLOW_RATING_BIAS_PCT
+	EN	Target rating share (%)
+	NL	Aandeel voorkeursrating (%)
+	DE	Anteil Zielbewertung (%)
+	FR	Part note cible (%)
+	ES	Cuota puntuación objetivo (%)
+	IT	Quota valutazione target (%)
+
+PLUGIN_OMNIFLOW_RATING_BIAS_PCT_HINT
+	EN	(0-100, e.g. 50 = ~half of rated tracks match; 0 = off)
+	NL	(0-100, bijv. 50 = ca. helft voldoet; 0 = uit)
+	DE	(0-100, z. B. 50 = ca. Hälfte passt; 0 = aus)
+	FR	(0-100, ex. 50 = env. la moitié correspond ; 0 = désactivé)
+	ES	(0-100, ej. 50 = aprox. la mitad cumple; 0 = desactivado)
+	IT	(0-100, es. 50 = circa metà corrisponde; 0 = off)
+
+PLUGIN_OMNIFLOW_RATING_BIAS_PCT_DESC
+	EN	Desired share (0-100%) of rated picks meeting the preferred rating or higher below (e.g. 50% + 80+ = about half are 80, 90 or 100). Soft preference only: always obeys Minimum rating and never blocks lower eligible tracks (0 = off).
+	NL	Gewenst aandeel (0-100%) beoordeelde nummers met de voorkeursrating of hoger (bijv. 50% + 80+ = ongeveer de helft is 80, 90 of 100). Alleen een zachte voorkeur: houdt altijd rekening met de minimumrating en sluit geen toegestane lagere nummers uit (0 = uit).
+	DE	Zielanteil (0-100%) bewerteter Titel mit der Zielbewertung oder höher (z. B. 50% + 80+ = etwa die Hälfte ist 80, 90 oder 100). Nur weiche Vorliebe: beachtet stets die Mindestbewertung (0 = aus).
+	FR	Part cible (0-100%) des titres notés atteignant la note préférée ou plus (ex. 50% + 80+ = environ la moitié à 80, 90 ou 100). Préférence souple uniquement (0 = désactivé).
+	ES	Porcentaje objetivo (0-100%) de pistas puntuadas con la puntuación preferida o superior (ej. 50% + 80+ = aprox. la mitad son 80, 90 o 100). Solo preferencia suave (0 = desactivado).
+	IT	Quota obiettivo (0-100%) dei brani valutati con la valutazione preferita o superiore (es. 50% + 80+ = circa la metà è 80, 90 o 100). Solo preferenza leggera (0 = off).
+
+PLUGIN_OMNIFLOW_RATING_BIAS_TARGET
+	EN	Target rating
+	NL	Voorkeursrating
+	DE	Zielbewertung
+	FR	Note préférée
+	ES	Puntuación preferida
+	IT	Valutazione preferita
+
+PLUGIN_OMNIFLOW_RATING_BIAS_TARGET_HINT
+	EN	(this rating and higher, e.g. 80+ = 80, 90 and 100)
+	NL	(deze rating en hoger, bijv. 80+ = 80, 90 en 100)
+	DE	(diese Bewertung und höher, z. B. 80+ = 80, 90 und 100)
+	FR	(cette note et plus, ex. 80+ = 80, 90 et 100)
+	ES	(esta puntuación y superior, ej. 80+ = 80, 90 y 100)
+	IT	(questa valutazione e superiori, es. 80+ = 80, 90 e 100)
+
+PLUGIN_OMNIFLOW_RATING_BIAS_TARGET_DESC
+	EN	Minimum rating threshold (>=) prioritized by the share above on the LMS 0-100 scale. For example, 80+ prioritizes ratings 80, 90 and 100 (4.0 stars and higher).
+	NL	Minimale ratingdrempel (>=) die voorrang krijgt bij het aandeel hierboven op de LMS-schaal 0-100. Bijvoorbeeld: 80+ geeft voorrang aan 80, 90 en 100 (4,0 sterren en hoger).
+	DE	Bewertungsschwelle (>=) für den obigen Anteil auf der LMS-Skala 0-100. Beispiel: 80+ bevorzugt 80, 90 und 100 (4,0 Sterne und höher).
+	FR	Seuil minimal (>=) priorisé par la part ci-dessus sur l'échelle LMS 0-100. Ex. : 80+ favorise 80, 90 et 100 (4,0 étoiles et plus).
+	ES	Umbral mínimo (>=) priorizado por la cuota anterior en la escala LMS 0-100. Ej.: 80+ prioriza 80, 90 y 100 (4,0 estrellas o más).
+	IT	Soglia minima (>=) favorita dalla quota sopra sulla scala LMS 0-100. Es.: 80+ favorisce 80, 90 e 100 (4,0 stelle o più).
+
+PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT
+	EN	(0-100, e.g. 50 = ~67% mix / 33% bias; max 65% bias)
+	NL	(0-100, bijv. 50 = ~67% mix / 33% bias; max 65% bias)
+	DE	(0-100, z. B. 50 = ~67% Mix / 33% Bias; max 65% Bias)
+	FR	(0-100, ex. 50 = ~67% mix / 33% biais ; max 65% biais)
+	ES	(0-100, ej. 50 = ~67% mezcla / 33% sesgo; máx 65% sesgo)
+	IT	(0-100, es. 50 = ~67% mix / 33% bias; max 65% bias)
+
+PLUGIN_OMNIFLOW_BIAS_ZERO_WEIGHT_WARN
+	EN	Weight is 0: this preference currently has no effect.
+	NL	Gewicht is 0: deze voorkeur heeft nu geen effect.
+	DE	Gewicht ist 0: diese Vorliebe hat derzeit keine Wirkung.
+	FR	Poids à 0 : cette préférence n'a actuellement aucun effet.
+	ES	El peso es 0: esta preferencia no tiene efecto ahora.
+	IT	Il peso è 0: questa preferenza non ha effetto ora.
+
+PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_MODE
+	EN	Last played preference
+	NL	Voorkeur laatst afgespeeld
+	DE	Vorliebe zuletzt gespielt
+	FR	Préférence dernière lecture
+	ES	Preferencia última reproducción
+	IT	Preferenza ultima riproduzione
+
+PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_MODE_DESC
+	EN	Gently prioritize tracks played longest ago (never played scores highest) or played more recently.
+	NL	Geef zachte voorkeur aan nummers die het langst geleden zijn afgespeeld (nooit afgespeeld scoort het hoogst) of juist recenter.
+	DE	Bevorzugt sanft Titel, die am längsten nicht gespielt wurden (nie gespielt = höchster Wert) oder kürzlich gespielt wurden.
+	FR	Favorise légèrement les titres les moins récemment écoutés (jamais écoutés = score max) ou les plus récents.
+	ES	Prefiere suavemente pistas reproducidas hace más tiempo (nunca = puntuación máxima) o más recientemente.
+	IT	Favorisce leggermente i brani ascoltati meno di recente (mai = punteggio max) o più di recente.
+
+PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_OFF
+	EN	Off
+	NL	Uit
+	DE	Aus
+	FR	Désactivé
+	ES	Desactivado
+	IT	Off
+
+PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_LEAST
+	EN	Oldest / never played first
+	NL	Oudste / nooit afgespeeld eerst
+	DE	Älteste / nie gespielt zuerst
+	FR	Plus anciens / jamais écoutés
+	ES	Más antiguos / nunca reproducidos
+	IT	Più vecchi / mai ascoltati
+
+PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_MOST
+	EN	Most recently played first
+	NL	Recentst afgespeeld eerst
+	DE	Zuletzt gespielt zuerst
+	FR	Plus récemment écoutés d'abord
+	ES	Más recientes primero
+	IT	Più recenti prima
+
+PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_STRENGTH
+	EN	Last played weight (%)
+	NL	Gewicht laatst afgespeeld (%)
+	DE	Gewicht zuletzt gespielt (%)
+	FR	Poids dernière lecture (%)
+	ES	Peso última reproducción (%)
+	IT	Peso ultima riproduzione (%)
+
+PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_STRENGTH_DESC
+	EN	How strongly last played date affects ranking (0-100). At 0 this preference has no effect; acoustic matching always keeps at least 35% weight.
+	NL	Hoe sterk laatst afgespeeld meetelt in de volgorde (0-100). Op 0 heeft deze voorkeur geen effect; akoestische match houdt altijd minstens 35% gewicht.
+	DE	Wie stark das letzte Wiedergabedatum zählt (0-100). Bei 0 ohne Wirkung; akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
+	FR	Poids de la dernière lecture dans le classement (0-100). À 0 sans effet ; la similarité acoustique garde au moins 35%.
+	ES	Cuánto influye la última reproducción en el orden (0-100). En 0 no tiene efecto; la similitud acústica conserva al menos 35%.
+	IT	Quanto influisce l'ultimo ascolto nell'ordine (0-100). A 0 nessun effetto; la somiglianza acustica mantiene almeno il 35%.
+
+PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_MODE
+	EN	Play count preference
+	NL	Voorkeur aantal keer gespeeld
+	DE	Vorliebe Wiedergabezähler
+	FR	Préférence nombre de lectures
+	ES	Preferencia reproducciones
+	IT	Preferenza numero ascolti
+
+PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_MODE_DESC
+	EN	Gently prioritize less-played tracks (rediscover your library) or higher play counts (favorites).
+	NL	Geef zachte voorkeur aan minder vaak gedraaide nummers (herontdekken) of juist vaak gedraaide favorieten.
+	DE	Bevorzugt sanft seltener gespielte Titel (Wiederentdeckung) oder häufig gespielte Favoriten.
+	FR	Favorise légèrement les titres peu écoutés ou les favoris très écoutés.
+	ES	Prefiere suavemente pistas menos reproducidas o favoritas más reproducidas.
+	IT	Favorisce leggermente i brani meno ascoltati o i preferiti più ascoltati.
+
+PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_OFF
+	EN	Off
+	NL	Uit
+	DE	Aus
+	FR	Désactivé
+	ES	Desactivado
+	IT	Off
+
+PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_LOWER
+	EN	Least played first (rediscover)
+	NL	Minder vaak gespeeld eerst (herontdekken)
+	DE	Selten gespielt zuerst (wiederentdecken)
+	FR	Moins écoutés d'abord (redécouvrir)
+	ES	Menos reproducidas primero (redescubrir)
+	IT	Meno ascoltati prima (riscoprire)
+
+PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_HIGHER
+	EN	Most played first (favorites)
+	NL	Vaker gespeeld eerst (favorieten)
+	DE	Häufig gespielt zuerst (Favoriten)
+	FR	Plus écoutés d'abord (favoris)
+	ES	Más reproducidas primero (favoritos)
+	IT	Più ascoltati prima (preferiti)
+
+PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_STRENGTH
+	EN	Play count weight (%)
+	NL	Gewicht aantal keer gespeeld (%)
+	DE	Gewicht Wiedergabezähler (%)
+	FR	Poids nombre de lectures (%)
+	ES	Peso reproducciones (%)
+	IT	Peso numero ascolti (%)
+
+PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_STRENGTH_DESC
+	EN	How strongly play count affects ranking (0-100). At 0 this preference has no effect; acoustic matching always keeps at least 35% weight.
+	NL	Hoe sterk het aantal keer gespeeld meetelt in de volgorde (0-100). Op 0 heeft deze voorkeur geen effect; akoestische match houdt altijd minstens 35% gewicht.
+	DE	Wie stark der Wiedergabezähler zählt (0-100). Bei 0 ohne Wirkung; akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
+	FR	Poids du nombre de lectures dans le classement (0-100). À 0 sans effet ; la similarité acoustique garde au moins 35%.
+	ES	Cuánto influye el número de reproducciones (0-100). En 0 no tiene efecto; la similitud acústica conserva al menos 35%.
+	IT	Quanto influisce il numero di ascolti (0-100). A 0 nessun effetto; la somiglianza acustica mantiene almeno il 35%.
+
+PLUGIN_OMNIFLOW_ADDED_BIAS_MODE
+	EN	Library added date preference
+	NL	Voorkeur toegevoegd aan bibliotheek
+	DE	Vorliebe Hinzugefügt-Datum
+	FR	Préférence date d'ajout
+	ES	Preferencia fecha de adición
+	IT	Preferenza data aggiunta
+
+PLUGIN_OMNIFLOW_ADDED_BIAS_MODE_DESC
+	EN	Gently prioritize newer additions or older classics based on when LMS added the track.
+	NL	Geef zachte voorkeur aan nieuwer toegevoegde nummers of juist oudere toevoegingen in LMS.
+	DE	Bevorzugt sanft neuer hinzugefügte oder ältere Titel laut LMS-Aufnahmedatum.
+	FR	Favorise légèrement les ajouts récents ou plus anciens selon la date d'ajout LMS.
+	ES	Prefiere suavemente pistas añadidas recientemente o más antiguas según LMS.
+	IT	Favorisce leggermente i brani aggiunti di recente o meno di recente in LMS.
+
+PLUGIN_OMNIFLOW_ADDED_BIAS_OFF
+	EN	Off
+	NL	Uit
+	DE	Aus
+	FR	Désactivé
+	ES	Desactivado
+	IT	Off
+
+PLUGIN_OMNIFLOW_ADDED_BIAS_NEWER
+	EN	Newest additions first
+	NL	Nieuwer toegevoegd eerst
+	DE	Neueste zuerst
+	FR	Ajouts récents d'abord
+	ES	Más recientes primero
+	IT	Più recenti prima
+
+PLUGIN_OMNIFLOW_ADDED_BIAS_OLDER
+	EN	Oldest additions first
+	NL	Ouder toegevoegd eerst
+	DE	Älteste zuerst
+	FR	Ajouts anciens d'abord
+	ES	Más antiguos primero
+	IT	Più vecchi prima
+
+PLUGIN_OMNIFLOW_ADDED_BIAS_STRENGTH
+	EN	Added date weight (%)
+	NL	Gewicht toevoegdatum (%)
+	DE	Gewicht Hinzugefügt-Datum (%)
+	FR	Poids date d'ajout (%)
+	ES	Peso fecha de adición (%)
+	IT	Peso data aggiunta (%)
+
+PLUGIN_OMNIFLOW_ADDED_BIAS_STRENGTH_DESC
+	EN	How strongly the library added date affects ranking (0-100). At 0 this preference has no effect; acoustic matching always keeps at least 35% weight.
+	NL	Hoe sterk de toevoegdatum meetelt in de volgorde (0-100). Op 0 heeft deze voorkeur geen effect; akoestische match houdt altijd minstens 35% gewicht.
+	DE	Wie stark das Hinzugefügt-Datum zählt (0-100). Bei 0 ohne Wirkung; akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
+	FR	Poids de la date d'ajout dans le classement (0-100). À 0 sans effet ; la similarité acoustique garde au moins 35%.
+	ES	Cuánto influye la fecha de adición (0-100). En 0 no tiene efecto; la similitud acústica conserva al menos 35%.
+	IT	Quanto influisce la data di aggiunta (0-100). A 0 nessun effetto; la somiglianza acustica mantiene almeno il 35%.
+
+PLUGIN_OMNIFLOW_ADDED_WINDOW
+	EN	Added date window
+	NL	Periode toevoegdatum
+	DE	Zeitraum Hinzugefügt-Datum
+	FR	Fenêtre date d'ajout
+	ES	Ventana fecha de adición
+	IT	Finestra data aggiunta
+
+PLUGIN_OMNIFLOW_ADDED_WINDOW_HINT
+	EN	(0 = full library, e.g. 6 months or 3 years)
+	NL	(0 = hele bibliotheek, bijv. 6 maanden of 3 jaar)
+	DE	(0 = ganze Bibliothek, z. B. 6 Monate oder 3 Jahre)
+	FR	(0 = toute la bibliothèque, ex. 6 mois ou 3 ans)
+	ES	(0 = toda la biblioteca, ej. 6 meses o 3 años)
+	IT	(0 = intera libreria, es. 6 mesi o 3 anni)
+
+PLUGIN_OMNIFLOW_ADDED_WINDOW_DESC
+	EN	Optional window in months or years (0 = smooth curve over the whole library). Example: 6 years or 3 months.
+	NL	Optionele periode in maanden of jaren (0 = vloeiende curve over de hele bibliotheek). Bijvoorbeeld: 6 jaar of 3 maanden.
+	DE	Optionaler Zeitraum in Monaten oder Jahren (0 = gleichmäßige Kurve über die gesamte Bibliothek). Beispiel: 6 Jahre oder 3 Monate.
+	FR	Fenêtre optionnelle en mois ou années (0 = courbe lisse sur toute la bibliothèque). Ex. : 6 ans ou 3 mois.
+	ES	Ventana opcional en meses o años (0 = curva suave en toda la biblioteca). Ej.: 6 años o 3 meses.
+	IT	Finestra opzionale in mesi o anni (0 = curva morbida su tutta la libreria). Es.: 6 anni o 3 mesi.
+
+PLUGIN_OMNIFLOW_ADDED_UNIT_MONTHS
+	EN	Months
+	NL	Maanden
+	DE	Monate
+	FR	Mois
+	ES	Meses
+	IT	Mesi
+
+PLUGIN_OMNIFLOW_ADDED_UNIT_YEARS
+	EN	Years
+	NL	Jaren
+	DE	Jahre
+	FR	Ans
+	ES	Años
+	IT	Anni
+
 PLUGIN_OMNIFLOW_SEC_YEAR
 	EN	Year & Decade Filter
 	NL	Jaar- & decenniafilter
@@ -1861,6 +2141,14 @@ PLUGIN_OMNIFLOW_SCORE_POP
 	FR	Popularité
 	ES	Popularidad
 	IT	Popolarità
+
+PLUGIN_OMNIFLOW_SCORE_BIAS
+	EN	Bias
+	NL	Bias
+	DE	Bias
+	FR	Biais
+	ES	Sesgo
+	IT	Bias
 
 PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK
 	EN	track

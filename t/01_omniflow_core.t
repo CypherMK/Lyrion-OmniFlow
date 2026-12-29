@@ -1465,7 +1465,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -4060,6 +4060,176 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     is((ref($fallbackArgs[0]) eq 'HASH' && defined $fallbackArgs[0]{checkMTime} ? $fallbackArgs[0]{checkMTime} : 'missing'), 0, '_evaluateCandidateTracks fallback passes checkMTime => 0');
 
     delete $main::TRACKS_BY_URL{ $_->url } for @tracks;
+}
+
+# v1.5.0: Soft Mix Bias (rating quota, lastPlayed, playCount, added-date window in months/years)
+{
+    Plugins::OmniFlow::Bias::resetState();
+    my $sanDef = Plugins::OmniFlow::Plugin::_sanitizeProfile({ id => 'bias_def' });
+    is($sanDef->{ratingBiasPct}, 0, 'v1.5.0 default ratingBiasPct is 0');
+    is($sanDef->{ratingBiasTarget}, 80, 'v1.5.0 default ratingBiasTarget is 80');
+    is($sanDef->{lastPlayedBiasMode}, 'off', 'v1.5.0 default lastPlayedBiasMode is off');
+    is($sanDef->{playCountBiasMode}, 'off', 'v1.5.0 default playCountBiasMode is off');
+    is($sanDef->{addedBiasMode}, 'off', 'v1.5.0 default addedBiasMode is off');
+    is($sanDef->{addedWindowValue}, 0, 'v1.5.0 default addedWindowValue is 0');
+    is($sanDef->{addedWindowUnit}, 'years', 'v1.5.0 default addedWindowUnit is years');
+
+    my $sanClamp = Plugins::OmniFlow::Plugin::_sanitizeProfile({
+        id                     => 'bias_clamp',
+        ratingBiasPct          => 150,
+        ratingBiasTarget       => -5,
+        lastPlayedBiasMode     => 'bogus',
+        lastPlayedBiasStrength => 999,
+        playCountBiasMode      => 'higher',
+        playCountBiasStrength  => 60,
+        addedBiasMode          => 'newer',
+        addedBiasStrength      => 75,
+        addedWindowValue       => 6,
+        addedWindowUnit        => 'months',
+    });
+    is($sanClamp->{ratingBiasPct}, 100, 'v1.5.0 ratingBiasPct clamps to 100');
+    is($sanClamp->{ratingBiasTarget}, 0, 'v1.5.0 ratingBiasTarget clamps to 0');
+    is($sanClamp->{lastPlayedBiasMode}, 'off', 'v1.5.0 invalid lastPlayedBiasMode falls back to off');
+    is($sanClamp->{lastPlayedBiasStrength}, 100, 'v1.5.0 lastPlayedBiasStrength clamps to 100');
+    is($sanClamp->{playCountBiasMode}, 'higher', 'v1.5.0 valid playCountBiasMode preserved');
+    is($sanClamp->{addedWindowValue}, 6, 'v1.5.0 addedWindowValue preserved');
+    is($sanClamp->{addedWindowUnit}, 'months', 'v1.5.0 addedWindowUnit months preserved');
+
+    my $now = 1750000000;
+    my $offRes = Plugins::OmniFlow::Bias::_computeTrackBiasScore({ lastPlayed => 0, playCount => 0, added => $now - 86400 }, $sanDef, $now);
+    is($offRes->{active}, 0, 'v1.5.0 default-off bias profile is inactive');
+    is($offRes->{blendWeight}, 0, 'v1.5.0 default-off bias has zero blendWeight');
+
+    # lastPlayed: never played (0/undef) scores 100 for least_recent, 0 for most_recent
+    my $lpLeastProf = { lastPlayedBiasMode => 'least_recent', lastPlayedBiasStrength => 80 };
+    my $lpMostProf  = { lastPlayedBiasMode => 'most_recent',  lastPlayedBiasStrength => 80 };
+    is(Plugins::OmniFlow::Bias::_computeTrackBiasScore({ lastPlayed => undef }, $lpLeastProf, $now)->{score}, 100, 'v1.5.0 never-played scores 100 for least_recent');
+    is(Plugins::OmniFlow::Bias::_computeTrackBiasScore({ lastPlayed => 0 },     $lpMostProf,  $now)->{score}, 0,   'v1.5.0 never-played scores 0 for most_recent');
+    my $lpOld = Plugins::OmniFlow::Bias::_computeTrackBiasScore({ lastPlayed => $now - 300 * 86400 }, $lpLeastProf, $now)->{score};
+    my $lpNew = Plugins::OmniFlow::Bias::_computeTrackBiasScore({ lastPlayed => $now - 2 * 86400 },   $lpLeastProf, $now)->{score};
+    ok($lpOld > $lpNew, 'v1.5.0 least_recent prefers older play over recent play');
+
+    # playCount: lower vs higher
+    my $pcLowProf  = { playCountBiasMode => 'lower',  playCountBiasStrength => 70 };
+    my $pcHighProf = { playCountBiasMode => 'higher', playCountBiasStrength => 70 };
+    ok(Plugins::OmniFlow::Bias::_computeTrackBiasScore({ playCount => 1 },  $pcLowProf,  $now)->{score} >
+       Plugins::OmniFlow::Bias::_computeTrackBiasScore({ playCount => 40 }, $pcLowProf,  $now)->{score}, 'v1.5.0 lower playCount favors low-count track');
+    ok(Plugins::OmniFlow::Bias::_computeTrackBiasScore({ playCount => 40 }, $pcHighProf, $now)->{score} >
+       Plugins::OmniFlow::Bias::_computeTrackBiasScore({ playCount => 1 },  $pcHighProf, $now)->{score}, 'v1.5.0 higher playCount favors favorite track');
+
+    # added window in months vs years vs 0 (smooth)
+    my $winMonths = Plugins::OmniFlow::Bias::_biasWindowSeconds({ addedWindowValue => 3, addedWindowUnit => 'months' });
+    my $winYears  = Plugins::OmniFlow::Bias::_biasWindowSeconds({ addedWindowValue => 6, addedWindowUnit => 'years' });
+    ok($winMonths > 85 * 86400 && $winMonths < 95 * 86400, 'v1.5.0 3-month window converts accurately to seconds');
+    ok($winYears > 2180 * 86400 && $winYears < 2200 * 86400, 'v1.5.0 6-year window converts accurately to seconds');
+    my $addNewWin = { addedBiasMode => 'newer', addedBiasStrength => 80, addedWindowValue => 6, addedWindowUnit => 'months' };
+    my $inWinScore  = Plugins::OmniFlow::Bias::_computeTrackBiasScore({ added => $now - 30 * 86400 },  $addNewWin, $now)->{score};
+    my $outWinScore = Plugins::OmniFlow::Bias::_computeTrackBiasScore({ added => $now - 400 * 86400 }, $addNewWin, $now)->{score};
+    ok($inWinScore >= 85 && $outWinScore <= 40, 'v1.5.0 newer added-window strongly favors tracks within 6 months');
+    my $addSmooth = { addedBiasMode => 'older', addedBiasStrength => 80, addedWindowValue => 0, addedWindowUnit => 'years' };
+    my $oldAdd = Plugins::OmniFlow::Bias::_computeTrackBiasScore({ added => $now - 2000 * 86400 }, $addSmooth, $now)->{score};
+    my $newAdd = Plugins::OmniFlow::Bias::_computeTrackBiasScore({ added => $now - 30 * 86400 },   $addSmooth, $now)->{score};
+    ok($oldAdd > $newAdd, 'v1.5.0 smooth older added bias favors older library additions');
+
+    # Rating preference quota & soft fallback
+    my $rbProf = { ratingBiasPct => 60, ratingBiasTarget => 80 };
+    my $rbCnt  = { ratedTotal => 0, ratedHigh => 0 };
+    ok(Plugins::OmniFlow::Bias::_shouldPrioritizeRatingBias($rbCnt, $rbProf), 'v1.5.0 rating bias prioritizes high-rated initially');
+    Plugins::OmniFlow::Bias::_recordRatingBiasPick($rbCnt, 90, $rbProf);
+    Plugins::OmniFlow::Bias::_recordRatingBiasPick($rbCnt, 90, $rbProf);
+    ok(!Plugins::OmniFlow::Bias::_shouldPrioritizeRatingBias($rbCnt, $rbProf), 'v1.5.0 rating bias relaxes once share exceeds target pct');
+    Plugins::OmniFlow::Bias::_recordRatingBiasPick($rbCnt, 60, $rbProf);
+    Plugins::OmniFlow::Bias::_recordRatingBiasPick($rbCnt, 60, $rbProf);
+    ok(Plugins::OmniFlow::Bias::_shouldPrioritizeRatingBias($rbCnt, $rbProf), 'v1.5.0 rating bias re-engages when share drops below target pct');
+    my $tLow  = MockTrack->new(url => 'file:///music/rb_low.flac',  title => 'Low',  artist => 'A', album => 'B', secs => 200);
+    my $tHigh = MockTrack->new(url => 'file:///music/rb_high.flac', title => 'High', artist => 'C', album => 'D', secs => 200);
+    my @rbList = ($tLow, $tHigh);
+    Plugins::OmniFlow::Bias::_reorderByRatingBias(\@rbList, { 'file:///music/rb_low.flac' => 60, 'file:///music/rb_high.flac' => 90 }, 80);
+    is($rbList[0]->url, 'file:///music/rb_high.flac', 'v1.5.0 rating bias promotes >= target ahead of lower eligible track');
+    is(scalar(@rbList), 2, 'v1.5.0 rating bias never drops eligible tracks below target');
+
+    # Pick-by-pick quota: 30% target over 20 tracks (10 high + 10 low, alternating) must NOT front-load all 10 high tracks
+    my (@qList, %qRatings);
+    for my $i (0 .. 19) {
+        my $isH = ($i % 2 == 1) ? 1 : 0;
+        my $u = "file:///music/q_${i}.flac";
+        push @qList, MockTrack->new(url => $u, title => "Q$i", artist => "QA$i", album => "QB$i", secs => 200);
+        $qRatings{$u} = $isH ? 90 : 60;
+    }
+    Plugins::OmniFlow::Bias::_reorderByRatingBias(\@qList, \%qRatings, 80, { ratedTotal => 0, ratedHigh => 0 }, 30);
+    my $qHighFirst10 = scalar grep { ($qRatings{$_->url} || 0) >= 80 } @qList[0 .. 9];
+    ok($qHighFirst10 > 0 && $qHighFirst10 < 10, "v1.5.0 pick-by-pick 30% quota does not front-load all high tracks (first10=$qHighFirst10)");
+
+    # Per-profile counter isolation and full client reset
+    Plugins::OmniFlow::Bias::resetState();
+    my $cA = Plugins::OmniFlow::Bias::_getClientCounters('pl_iso', 'prof_a');
+    my $cB = Plugins::OmniFlow::Bias::_getClientCounters('pl_iso', 'prof_b');
+    Plugins::OmniFlow::Bias::_recordRatingBiasPick($cA, 90, $rbProf);
+    is($cA->{ratedTotal}, 1, 'v1.5.0 profile A counter increments independently');
+    is($cB->{ratedTotal}, 0, 'v1.5.0 profile B counter is isolated from profile A');
+    Plugins::OmniFlow::Bias::resetClient('pl_iso');
+    is(Plugins::OmniFlow::Bias::_getClientCounters('pl_iso', 'prof_a')->{ratedTotal}, 0, 'v1.5.0 resetClient clears all profile counters for player');
+
+    # Drift + 100% rating bias via _evaluateCandidateTracks must keep 80+ tracks first
+    {
+        local %main::TRACKS_BY_URL;
+        local %main::MOCK_PERSISTENT;
+        my $dSeed = MockTrack->new(id => 9900, url => 'file:///music/d_seed.flac', title => 'DSeed', artist => 'DS', album => 'DSA', secs => 200, genre => 'Rock');
+        $main::TRACKS_BY_URL{$dSeed->url} = $dSeed;
+        my @dTracks;
+        for my $i (0 .. 7) {
+            my $isH = ($i < 4) ? 1 : 0;
+            my $u = "file:///music/d_${i}.flac";
+            my $tr = MockTrack->new(id => 9901 + $i, url => $u, title => "DT$i", artist => "DA$i", album => "DB$i", secs => 200, genre => 'Rock');
+            $main::TRACKS_BY_URL{$u} = $tr;
+            $main::MOCK_PERSISTENT{$u} = { rating => ($isH ? 90 : 60), lastPlayed => 0, playCount => 0, added => 0 };
+            push @dTracks, $tr;
+        }
+        my $dClient = MockClient->new('dd:ee:ff:00:11:22');
+        my $dState = {
+            client        => $dClient,
+            cb            => sub {},
+            finalized     => 0,
+            dryRun        => 1,
+            profile       => {
+                id               => 'd_rb',
+                minRating        => 60,
+                unratedMode      => 'exclude',
+                mixSource        => 'musicip',
+                popularityMode   => 'off',
+                tasteSource      => 'off',
+                journeyMode      => 'drift',
+                driftStrength    => 50,
+                artistCooldown   => 0,
+                albumCooldown    => 0,
+                trackCooldown    => 0,
+                genreCooldown    => 0,
+                trackRepeatDays  => 0,
+                minDurationSec   => 0,
+                maxDurationSec   => 600,
+                ratingBiasTarget => 80,
+                ratingBiasPct    => 100,
+            },
+            seeds         => [$dSeed],
+            attempt       => 1,
+            maxRetries    => 1,
+            wanted        => 4,
+            unratedSlots  => 0,
+            selected      => [],
+            seenUrls      => {},
+            triedSeeds    => {},
+            scoreByUrl    => {},
+            ratingBiasCounters => { ratedTotal => 0, ratedHigh => 0 },
+            skipStats     => {
+                lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0,
+                excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0,
+                unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0,
+            },
+        };
+        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($dState, $dSeed, \@dTracks, 'MusicIP');
+        my $dHighSelected = scalar grep { ($main::MOCK_PERSISTENT{$_->url}{rating} || 0) >= 80 } @{$dState->{selected}};
+        is($dHighSelected, 4, 'v1.5.0 100% rating bias with Drift selects 4/4 high-rated tracks');
+    }
 }
 
 print "1..$tests\n";

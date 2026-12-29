@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.4.1';
+our $VERSION = '1.5.0';
 
 use Encode ();
 use Scalar::Util qw(blessed refaddr weaken);
@@ -30,6 +30,7 @@ require Plugins::OmniFlow::MixSource::Bliss;
 require Plugins::OmniFlow::MixSource::MusicIP;
 require Plugins::OmniFlow::Exploration;
 require Plugins::OmniFlow::Filters;
+require Plugins::OmniFlow::Bias;
 require Plugins::OmniFlow::ExternalData;
 require Plugins::OmniFlow::Backup;
 if (main::WEBUI) {
@@ -131,7 +132,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":""},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"}]',
     });
 
     if (main::WEBUI) {
@@ -213,6 +214,7 @@ sub initPlugin {
 sub shutdownPlugin {
     Plugins::OmniFlow::ExternalData::shutdownTimers();
     Plugins::OmniFlow::Exploration::resetState();
+    Plugins::OmniFlow::Bias::resetState();
     %clientLiveFeed           = ();
     %clientLiveFeedLastAccess = ();
     $liveFeedAccessSeq        = 0;
@@ -409,6 +411,16 @@ sub _buildLegacyProfile {
         popularitySource     => 'auto',
         libraryViewMode      => $prefs->get('libraryViewMode') || 'all',
         libraryViewId        => $prefs->get('libraryViewId') || '',
+        ratingBiasTarget     => 80,
+        ratingBiasPct        => 0,
+        lastPlayedBiasMode   => 'off',
+        lastPlayedBiasStrength => 0,
+        playCountBiasMode    => 'off',
+        playCountBiasStrength => 0,
+        addedBiasMode        => 'off',
+        addedBiasStrength    => 0,
+        addedWindowValue     => 0,
+        addedWindowUnit      => 'years',
     };
 }
 
@@ -449,8 +461,14 @@ sub _sanitizeProfile {
         genreJourneySteps    => [1, 20],
         maxRetries           => [1, 8],
         tasteWeight          => [0, 100],
+        ratingBiasTarget     => [0, 100],
+        ratingBiasPct        => [0, 100],
+        lastPlayedBiasStrength=> [0, 100],
+        playCountBiasStrength=> [0, 100],
+        addedBiasStrength    => [0, 100],
+        addedWindowValue     => [0, 120],
     );
-    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown genreCooldown driftStrength seedJumpInterval genreJourneySteps maxRetries tasteWeight)) {
+    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown genreCooldown driftStrength seedJumpInterval genreJourneySteps maxRetries tasteWeight ratingBiasTarget ratingBiasPct lastPlayedBiasStrength playCountBiasStrength addedBiasStrength addedWindowValue)) {
         my $v = $merged{$numKey};
         my $hadNumeric = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? 1 : 0;
         my $rawInt = $hadNumeric ? int($v) : ($base->{$numKey} || 0);
@@ -484,7 +502,7 @@ sub _sanitizeProfile {
     for my $boolKey (qw(dedupeSongVersions excludeCompilations mixGenre genreFamilies)) {
         $merged{$boolKey} = $merged{$boolKey} ? 1 : 0;
     }
-    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords excludedTracks fallbackBehavior tasteSource tasteRange tasteLevel popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode journeyMode genreJourney)) {
+    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords excludedTracks fallbackBehavior tasteSource tasteRange tasteLevel popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode journeyMode genreJourney lastPlayedBiasMode playCountBiasMode addedBiasMode addedWindowUnit)) {
         $merged{$strKey} = defined $merged{$strKey} ? "$merged{$strKey}" : ($base->{$strKey} || '');
     }
     $merged{genreJourney} = substr($merged{genreJourney}, 0, 500) if length($merged{genreJourney}) > 500;
@@ -495,6 +513,10 @@ sub _sanitizeProfile {
     $merged{unknownYearMode} = 'allow' unless $merged{unknownYearMode} =~ /^(?:allow|exclude)$/;
     $merged{yearSource} = 'tag_then_musicbrainz' unless $merged{yearSource} =~ /^(?:tag|tag_then_musicbrainz|musicbrainz_first)$/;
     $merged{journeyMode} = 'off' unless $merged{journeyMode} =~ /^(?:off|drift|seed_jump|genre_journey)$/;
+    $merged{lastPlayedBiasMode} = 'off' unless $merged{lastPlayedBiasMode} =~ /^(?:off|least_recent|most_recent)$/;
+    $merged{playCountBiasMode} = 'off' unless $merged{playCountBiasMode} =~ /^(?:off|lower|higher)$/;
+    $merged{addedBiasMode} = 'off' unless $merged{addedBiasMode} =~ /^(?:off|newer|older)$/;
+    $merged{addedWindowUnit} = 'years' unless $merged{addedWindowUnit} =~ /^(?:months|years)$/;
     return \%merged;
 }
 
@@ -895,6 +917,7 @@ sub setPlayerProfile {
     }
     $cprefs->set('provider', $token);
     $clientExplorationOffset{$mc->id} = ($clientAddedCount{$mc->id} || 0);
+    Plugins::OmniFlow::Bias::resetClient($mc->id);
 
     my $label = (eval { Slim::Utils::Strings::cstring($mc, 'PLUGIN_OMNIFLOW_PROFILE_SWITCHED') } || 'Active profile switched to') . ' ' . ($match->{name} || $match->{id});
     _showBrieflySafe($mc, 'OmniFlow', $match->{name} || $match->{id});
@@ -1152,6 +1175,7 @@ sub _formatNativeScoreSuffix {
     my $acLbl    = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_SCORE_AC') }    : undef) || 'Acoustic';
     my $tasteLbl = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_SCORE_TASTE') } : undef) || 'Taste';
     my $popLbl   = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_SCORE_POP') }   : undef) || 'Popularity';
+    my $biasLbl  = ($client ? eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_SCORE_BIAS') }  : undef) || 'Bias';
     my @parts;
     push @parts, "$acLbl $si->{acoustic}" if defined $si->{acoustic};
     if ($si->{tasteActive} && defined $si->{taste}) {
@@ -1169,6 +1193,7 @@ sub _formatNativeScoreSuffix {
         push @parts, "$tasteLbl $si->{taste}" . ($bTxt ? " ($bTxt)" : '');
     }
     push @parts, "$popLbl $si->{pop}" if $si->{popActive} && defined $si->{pop};
+    push @parts, "$biasLbl $si->{bias}" if $si->{biasActive} && defined $si->{bias};
     push @parts, '= ' . $si->{total} if defined $si->{total};
     return @parts ? ' [' . join(' | ', @parts) . ']' : '';
 }
@@ -2811,7 +2836,24 @@ sub _evaluateCandidateTracks {
     }
 
     my %evalScoreByUrl;
-    my $useHybridSort = (($tasteSource ne 'off' && $tasteWeight > 0) || $popMode eq 'prefer') ? 1 : 0;
+    my %evalRatingByUrl;
+    my $biasNow = time();
+    my $metaBiasActive = Plugins::OmniFlow::Bias::_isMetadataBiasActive($profile);
+    my $ratingBiasActive = Plugins::OmniFlow::Bias::_isRatingBiasActive($profile);
+    my $biasScoredCount = 0;
+    my $biasScoreSum = 0;
+    my $biasBlendPct = 0;
+    my $ratingBiasPrio = 0;
+    my $ratingBiasHighLog = 0;
+    my $ratingBiasTotalLog = 0;
+    if ($ratingBiasActive) {
+        for my $rt (@eligibleRated) {
+            next unless $rt && $rt->can('url');
+            my $ru = $rt->url;
+            $evalRatingByUrl{$ru} = _getTrackRating($rt, $metaMap) if defined $ru && length $ru;
+        }
+    }
+    my $useHybridSort = (($tasteSource ne 'off' && $tasteWeight > 0) || $popMode eq 'prefer' || $metaBiasActive) ? 1 : 0;
     my $w = $tasteWeight > 100 ? 1 : ($tasteWeight / 100);
     my $scoreAndSort = sub {
         my ($listRef) = @_;
@@ -2825,7 +2867,9 @@ sub _evaluateCandidateTracks {
             my $base = $acoustic;
             my $tasteVal = 0;
             my $tasteBasis = 'off';
+            my $tasteActiveFlag = 0;
             if ($tasteSource ne 'off' && $tasteWeight > 0) {
+                $tasteActiveFlag = 1;
                 my $td = _getTasteScoreDetails($t, $profile);
                 $tasteVal   = $td->{score} || 0;
                 $tasteBasis = $td->{basis} || 'artist';
@@ -2834,6 +2878,7 @@ sub _evaluateCandidateTracks {
                 $base = ((1 - $w) * $acoustic) + ($w * $tasteVal);
             }
             my $popVal = (length($u) && exists $evalPopByUrl{$u}) ? $evalPopByUrl{$u} : 0;
+            my $popActiveFlag = ($popMode eq 'prefer') ? 1 : 0;
             my $hybrid = $base;
             if ($popMode eq 'prefer') {
                 $popVal = (length($u) && exists $evalPopByUrl{$u})
@@ -2841,13 +2886,43 @@ sub _evaluateCandidateTracks {
                     : (_getTrackPopularityScore($t, $profile)->{score} || 0);
                 $hybrid = (0.7 * $base) + (0.3 * $popVal);
             }
+            my $biasVal = 0;
+            my $biasActiveFlag = 0;
+            my ($biasLp, $biasPc, $biasAdd);
+            if ($metaBiasActive) {
+                my $tMeta = {
+                    lastPlayed => _getTrackLastPlayed($t, $metaMap),
+                    playCount  => _getTrackPlayCount($t, $metaMap),
+                    added      => _getTrackAdded($t, $metaMap),
+                };
+                my $bi = Plugins::OmniFlow::Bias::_computeTrackBiasScore($tMeta, $profile, $biasNow);
+                if ($bi && $bi->{active}) {
+                    $biasActiveFlag = 1;
+                    $biasVal = int($bi->{score} || 0);
+                    $biasLp  = $bi->{lpScore};
+                    $biasPc  = $bi->{pcScore};
+                    $biasAdd = $bi->{addScore};
+                    my $bw = $bi->{blendWeight} || 0;
+                    $biasScoredCount++;
+                    $biasScoreSum += $biasVal;
+                    $biasBlendPct = int($bw * 100 + 0.5);
+                    $hybrid = ((1 - $bw) * $hybrid) + ($bw * $biasVal);
+                }
+            }
             if (length $u) {
                 $evalScoreByUrl{$u} = {
-                    acoustic   => int($acoustic),
-                    taste      => int($tasteVal),
-                    tasteBasis => $tasteBasis,
-                    pop        => int($popVal),
-                    total      => int($hybrid + 0.5),
+                    acoustic    => int($acoustic),
+                    taste       => int($tasteVal),
+                    tasteBasis  => $tasteBasis,
+                    tasteActive => $tasteActiveFlag,
+                    pop         => int($popVal),
+                    popActive   => $popActiveFlag,
+                    bias        => int($biasVal),
+                    biasActive  => $biasActiveFlag,
+                    biasLp      => $biasLp,
+                    biasPc      => $biasPc,
+                    biasAdd     => $biasAdd,
+                    total       => int($hybrid + 0.5),
                 };
             }
             push @scored, [ $hybrid, $t ];
@@ -2858,6 +2933,47 @@ sub _evaluateCandidateTracks {
     };
     $scoreAndSort->(\@eligibleUnrated);
     $scoreAndSort->(\@eligibleRated);
+
+    # Compute rating bias summary before exploration; actual quota reorder runs after Drift/Journey.
+    if ($ratingBiasActive) {
+        my $rbCounters = $state->{dryRun}
+            ? ($state->{ratingBiasCounters} ||= { ratedTotal => 0, ratedHigh => 0 })
+            : Plugins::OmniFlow::Bias::_getClientCounters(($client && $client->can('id') ? $client->id : ''), ($profile->{id} || ''));
+        $ratingBiasHighLog  = int($rbCounters->{ratedHigh} || 0);
+        $ratingBiasTotalLog = int($rbCounters->{ratedTotal} || 0);
+        $ratingBiasPrio = Plugins::OmniFlow::Bias::_shouldPrioritizeRatingBias($rbCounters, $profile) ? 1 : 0;
+    }
+    if ($ratingBiasActive || $metaBiasActive) {
+        my @bParts;
+        if ($ratingBiasActive) {
+            push @bParts, sprintf(
+                'rating=%d%%>=%d (%d/%d, prio=%d)',
+                int($profile->{ratingBiasPct} || 0),
+                int($profile->{ratingBiasTarget} || 0),
+                $ratingBiasHighLog,
+                $ratingBiasTotalLog,
+                $ratingBiasPrio
+            );
+        }
+        if ($metaBiasActive) {
+            my $lpM = $profile->{lastPlayedBiasMode} || 'off';
+            my $lpS = int($profile->{lastPlayedBiasStrength} || 0);
+            push @bParts, sprintf('lp=%s(%d%%)', $lpM, $lpS) if $lpM ne 'off' && $lpS > 0;
+            my $pcM = $profile->{playCountBiasMode} || 'off';
+            my $pcS = int($profile->{playCountBiasStrength} || 0);
+            push @bParts, sprintf('pc=%s(%d%%)', $pcM, $pcS) if $pcM ne 'off' && $pcS > 0;
+            my $adM = $profile->{addedBiasMode} || 'off';
+            my $adS = int($profile->{addedBiasStrength} || 0);
+            if ($adM ne 'off' && $adS > 0) {
+                my $awV = int($profile->{addedWindowValue} || 0);
+                my $awU = ($profile->{addedWindowUnit} || 'years') eq 'months' ? 'm' : 'y';
+                push @bParts, sprintf('added=%s(%d%%, win=%s)', $adM, $adS, ($awV > 0 ? ($awV . $awU) : 'all'));
+            }
+            my $avgBias = $biasScoredCount > 0 ? int(($biasScoreSum / $biasScoredCount) + 0.5) : 0;
+            push @bParts, sprintf('scored=%d, avg=%d, blend=%d%%', $biasScoredCount, $avgBias, $biasBlendPct);
+        }
+        $log->info('Bias summary: ' . join(', ', @bParts));
+    }
 
     # Apply v1.4.0 Flow Exploration & Journey ordering (hard filters already ran above).
     my $journeyMode = $profile->{journeyMode} || 'off';
@@ -2906,6 +3022,22 @@ sub _evaluateCandidateTracks {
         $applyDrift->(\@eligibleRated);
     }
 
+    # Rating quota runs LAST so Drift and Genre Journey ordering cannot undo it.
+    if ($ratingBiasActive) {
+        my $rbCounters = $state->{dryRun}
+            ? ($state->{ratingBiasCounters} ||= { ratedTotal => 0, ratedHigh => 0 })
+            : Plugins::OmniFlow::Bias::_getClientCounters(($client && $client->can('id') ? $client->id : ''), ($profile->{id} || ''));
+        my @quota = (\%evalRatingByUrl, int($profile->{ratingBiasTarget} || 0), $rbCounters, int($profile->{ratingBiasPct} || 0));
+        if (@journeyMatchRated || @journeyRestRated) {
+            Plugins::OmniFlow::Bias::_reorderByRatingBias(\@journeyMatchRated, @quota);
+            Plugins::OmniFlow::Bias::_reorderByRatingBias(\@journeyRestRated, @quota);
+            @eligibleRated = (@journeyMatchRated, @journeyRestRated);
+        }
+        else {
+            Plugins::OmniFlow::Bias::_reorderByRatingBias(\@eligibleRated, @quota);
+        }
+    }
+
     $state->{tasteChecked} += $attemptTasteChecked;
     $state->{tasteHits}    += $attemptTasteHits;
 
@@ -2932,13 +3064,23 @@ sub _evaluateCandidateTracks {
         }
 
         my $uGenre = join(', ', _getTrackGenreNames($track));
+        my $u = $track->url;
+        my $uSi = $evalScoreByUrl{$u} ? { %{$evalScoreByUrl{$u}} } : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
+        my $uBiasLog = '';
+        if ($uSi->{biasActive}) {
+            my @sub;
+            push @sub, 'lp=' . int($uSi->{biasLp}) if defined $uSi->{biasLp};
+            push @sub, 'pc=' . int($uSi->{biasPc}) if defined $uSi->{biasPc};
+            push @sub, 'add=' . int($uSi->{biasAdd}) if defined $uSi->{biasAdd};
+            $uBiasLog = sprintf(', bias=%d%s', int($uSi->{bias} || 0), (@sub ? ' [' . join('/', @sub) . ']' : ''));
+        }
         $log->info(sprintf(
-            'Accepted unrated ratio track "%s" by %s (genre=%s)',
+            'Accepted unrated ratio track "%s" by %s (genre=%s%s)',
             ($track->title || $track->url),
             ($track->artistName || 'Unknown'),
-            (length $uGenre ? $uGenre : 'none')
+            (length $uGenre ? $uGenre : 'none'),
+            $uBiasLog
         ));
-        my $u = $track->url;
         my $si = $evalScoreByUrl{$u} ? { %{$evalScoreByUrl{$u}} } : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
         $si->{route} = 'unrated_ratio';
         $state->{scoreByUrl}{$u} = $si;
@@ -3014,18 +3156,33 @@ sub _evaluateCandidateTracks {
 
         my $rating = _getTrackRating($track, $metaMap);
         my $rGenre = join(', ', _getTrackGenreNames($track));
+        my $u = $track->url;
+        my $si = $evalScoreByUrl{$u} ? { %{$evalScoreByUrl{$u}} } : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
+        my $rBiasLog = '';
+        if ($si->{biasActive}) {
+            my @sub;
+            push @sub, 'lp=' . int($si->{biasLp}) if defined $si->{biasLp};
+            push @sub, 'pc=' . int($si->{biasPc}) if defined $si->{biasPc};
+            push @sub, 'add=' . int($si->{biasAdd}) if defined $si->{biasAdd};
+            $rBiasLog = sprintf(', bias=%d%s', int($si->{bias} || 0), (@sub ? ' [' . join('/', @sub) . ']' : ''));
+        }
         $log->info(sprintf(
-            'Accepted track "%s" by %s (rating=%s, genre=%s)',
+            'Accepted track "%s" by %s (rating=%s, genre=%s%s)',
             ($track->title || $track->url),
             ($track->artistName || 'Unknown'),
             (defined $rating ? $rating : 'unrated'),
-            (length $rGenre ? $rGenre : 'none')
+            (length $rGenre ? $rGenre : 'none'),
+            $rBiasLog
         ));
-        my $u = $track->url;
-        my $si = $evalScoreByUrl{$u} ? { %{$evalScoreByUrl{$u}} } : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
         $si->{route} = 'rated';
         $state->{scoreByUrl}{$u} = $si;
         push @{$state->{selected}}, $track;
+        if ($ratingBiasActive && defined $rating && $rating > 0) {
+            my $rbCounters = $state->{dryRun}
+                ? ($state->{ratingBiasCounters} ||= { ratedTotal => 0, ratedHigh => 0 })
+                : Plugins::OmniFlow::Bias::_getClientCounters(($client && $client->can('id') ? $client->id : ''), ($profile->{id} || ''));
+            Plugins::OmniFlow::Bias::_recordRatingBiasPick($rbCounters, $rating, $profile);
+        }
         _appendCooldownSnapshot($cooldownSnap, $track);
         $pickedNowUrls{$u} = 1;
         if ($state->{unratedSlots} > 0) {
@@ -3178,6 +3335,8 @@ sub _normalizeExactText { return Plugins::OmniFlow::Filters::_normalizeExactText
 sub _isExcludedTrack { return Plugins::OmniFlow::Filters::_isExcludedTrack(@_); }
 sub _batchFetchPersistentMeta { return Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(@_); }
 sub _getTrackLastPlayed { return Plugins::OmniFlow::Filters::_getTrackLastPlayed(@_); }
+sub _getTrackPlayCount { return Plugins::OmniFlow::Filters::_getTrackPlayCount(@_); }
+sub _getTrackAdded { return Plugins::OmniFlow::Filters::_getTrackAdded(@_); }
 sub _getTrackRating { return Plugins::OmniFlow::Filters::_getTrackRating(@_); }
 sub _buildCooldownSnapshot { return Plugins::OmniFlow::Filters::_buildCooldownSnapshot(@_); }
 sub _appendCooldownSnapshot { return Plugins::OmniFlow::Filters::_appendCooldownSnapshot(@_); }
@@ -4276,6 +4435,7 @@ sub _startNextDryRunRound {
         selected             => [],
         fallbackJourneyRated => [],
         fallbackUnrated      => [],
+        ratingBiasCounters   => ($job->{ratingBiasCounters} ||= { ratedTotal => 0, ratedHigh => 0 }),
         seenUrls             => \%seenUrls,
         triedSeeds           => {},
         latin1Retried        => {},
@@ -4471,6 +4631,7 @@ sub startProfileTestRun {
         rejectedSamples    => [],
         rejectedKeys       => {},
         dryRunHistory      => [],
+        ratingBiasCounters => { ratedTotal => 0, ratedHigh => 0 },
         tracks             => [],
         onComplete         => $opts->{onComplete},
         watchdogSub        => undef,

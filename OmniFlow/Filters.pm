@@ -278,9 +278,9 @@ sub _batchFetchPersistentMeta {
         my @slice = @{$urlsRef}[$i .. $end];
         next unless @slice;
         my $placeholders = join(',', ('?') x @slice);
-        eval {
+        my $fetchedExtended = eval {
             my $rows = $dbh->selectall_arrayref(
-                "SELECT url, rating, lastPlayed FROM tracks_persistent WHERE url IN ($placeholders)",
+                "SELECT url, rating, lastPlayed, playCount, added FROM tracks_persistent WHERE url IN ($placeholders)",
                 undef,
                 @slice
             );
@@ -290,10 +290,34 @@ sub _batchFetchPersistentMeta {
                     $meta{$row->[0]} = {
                         rating     => $row->[1],
                         lastPlayed => $row->[2],
+                        playCount  => (scalar(@$row) > 3 ? $row->[3] : undef),
+                        added      => (scalar(@$row) > 4 ? $row->[4] : undef),
                     };
                 }
+                return 1;
             }
+            return 0;
         };
+        if (!$fetchedExtended) {
+            eval {
+                my $rows = $dbh->selectall_arrayref(
+                    "SELECT url, rating, lastPlayed FROM tracks_persistent WHERE url IN ($placeholders)",
+                    undef,
+                    @slice
+                );
+                if ($rows && ref $rows eq 'ARRAY') {
+                    for my $row (@$rows) {
+                        next unless $row && defined $row->[0];
+                        $meta{$row->[0]} = {
+                            rating     => $row->[1],
+                            lastPlayed => $row->[2],
+                            playCount  => undef,
+                            added      => undef,
+                        };
+                    }
+                }
+            };
+        }
     }
 
     return \%meta;
@@ -325,6 +349,40 @@ sub _getTrackLastPlayed {
         return $lp;
     };
     return $sqlLp if defined $sqlLp && $sqlLp > 0;
+
+    return undef;
+}
+
+sub _getTrackPlayCount {
+    my ($track, $metaMap) = @_;
+    my $url = $track->url;
+
+    if ($metaMap && exists $metaMap->{$url}) {
+        my $pc = $metaMap->{$url}->{playCount};
+        return (defined $pc && $pc > 0) ? int($pc) : 0;
+    }
+
+    if (my $persistent = eval { $track->persistent }) {
+        my $pc = eval { $persistent->playcount };
+        return int($pc) if defined $pc && $pc > 0;
+    }
+
+    return 0;
+}
+
+sub _getTrackAdded {
+    my ($track, $metaMap) = @_;
+    my $url = $track->url;
+
+    if ($metaMap && exists $metaMap->{$url}) {
+        my $ad = $metaMap->{$url}->{added};
+        return (defined $ad && $ad > 0) ? $ad : undef;
+    }
+
+    if (my $persistent = eval { $track->persistent }) {
+        my $ad = eval { $persistent->added };
+        return $ad if defined $ad && $ad > 0;
+    }
 
     return undef;
 }

@@ -116,6 +116,7 @@
   data-score-ac="[% "PLUGIN_OMNIFLOW_SCORE_AC" | string | html %]"
   data-score-taste="[% "PLUGIN_OMNIFLOW_SCORE_TASTE" | string | html %]"
   data-score-pop="[% "PLUGIN_OMNIFLOW_SCORE_POP" | string | html %]"
+  data-score-bias="[% "PLUGIN_OMNIFLOW_SCORE_BIAS" | string | html %]"
   data-taste-basis-track="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK" | string | html %]"
   data-taste-basis-fallback="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_FALLBACK" | string | html %]"
   data-taste-basis-artist="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_ARTIST" | string | html %]"
@@ -175,6 +176,7 @@
     scoreAc: t('data-score-ac'),
     scoreTaste: t('data-score-taste'),
     scorePop: t('data-score-pop'),
+    scoreBias: t('data-score-bias'),
     tasteBasisTrack: t('data-taste-basis-track'),
     tasteBasisFallback: t('data-taste-basis-fallback'),
     tasteBasisArtist: t('data-taste-basis-artist'),
@@ -341,6 +343,7 @@
       parts.push(i18n.scoreTaste + ' ' + si.taste + (basisLbl ? ' (' + basisLbl + ')' : ''));
     }
     if (si.popActive && si.pop != null) parts.push(i18n.scorePop + ' ' + si.pop);
+    if (si.biasActive && si.bias != null) parts.push(i18n.scoreBias + ' ' + si.bias);
     if (si.total != null) parts.push('= ' + si.total);
     if (parts.length) {
       var line = document.createElement('div');

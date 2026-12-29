@@ -660,6 +660,7 @@
     data-score-ac="[% "PLUGIN_OMNIFLOW_SCORE_AC" | string | html %]"
     data-score-taste="[% "PLUGIN_OMNIFLOW_SCORE_TASTE" | string | html %]"
     data-score-pop="[% "PLUGIN_OMNIFLOW_SCORE_POP" | string | html %]"
+    data-score-bias="[% "PLUGIN_OMNIFLOW_SCORE_BIAS" | string | html %]"
     data-taste-basis-track="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK" | string | html %]"
     data-taste-basis-fallback="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_FALLBACK" | string | html %]"
     data-taste-basis-artist="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_ARTIST" | string | html %]"
@@ -945,6 +946,77 @@
       <div class="of-warn" id="ofPopularityWarn"></div>
     [% END %]
 
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_BIAS" | string %]</h2>
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_BIAS_PCT" desc="PLUGIN_OMNIFLOW_RATING_BIAS_PCT_DESC" %]
+      <input type="text" class="stdedit" id="pf_ratingBiasPct" size="6">
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_RATING_BIAS_PCT_HINT" | string %]</div>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_BIAS_TARGET" desc="PLUGIN_OMNIFLOW_RATING_BIAS_TARGET_DESC" %]
+      <select class="stdedit" id="pf_ratingBiasTarget">
+        <option value="40">40+ (&gt;= 2.0 / 5)</option>
+        <option value="50">50+ (&gt;= 2.5 / 5)</option>
+        <option value="60">60+ (&gt;= 3.0 / 5)</option>
+        <option value="70">70+ (&gt;= 3.5 / 5)</option>
+        <option value="80">80+ (&gt;= 4.0 / 5)</option>
+        <option value="90">90+ (&gt;= 4.5 / 5)</option>
+        <option value="100">100 (5.0 / 5)</option>
+      </select>
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_RATING_BIAS_TARGET_HINT" | string %]</div>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_MODE" desc="PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_MODE_DESC" %]
+      <select class="stdedit" id="pf_lastPlayedBiasMode">
+        <option value="off">[% "PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_OFF" | string %]</option>
+        <option value="least_recent">[% "PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_LEAST" | string %]</option>
+        <option value="most_recent">[% "PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_MOST" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_STRENGTH" desc="PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_STRENGTH_DESC" %]
+      <input type="text" class="stdedit" id="pf_lastPlayedBiasStrength" size="6">
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
+      <div class="of-warn" id="ofLpBiasZeroWarn">[% "PLUGIN_OMNIFLOW_BIAS_ZERO_WEIGHT_WARN" | string %]</div>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_MODE" desc="PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_MODE_DESC" %]
+      <select class="stdedit" id="pf_playCountBiasMode">
+        <option value="off">[% "PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_OFF" | string %]</option>
+        <option value="lower">[% "PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_LOWER" | string %]</option>
+        <option value="higher">[% "PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_HIGHER" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_STRENGTH" desc="PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_STRENGTH_DESC" %]
+      <input type="text" class="stdedit" id="pf_playCountBiasStrength" size="6">
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
+      <div class="of-warn" id="ofPcBiasZeroWarn">[% "PLUGIN_OMNIFLOW_BIAS_ZERO_WEIGHT_WARN" | string %]</div>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ADDED_BIAS_MODE" desc="PLUGIN_OMNIFLOW_ADDED_BIAS_MODE_DESC" %]
+      <select class="stdedit" id="pf_addedBiasMode">
+        <option value="off">[% "PLUGIN_OMNIFLOW_ADDED_BIAS_OFF" | string %]</option>
+        <option value="newer">[% "PLUGIN_OMNIFLOW_ADDED_BIAS_NEWER" | string %]</option>
+        <option value="older">[% "PLUGIN_OMNIFLOW_ADDED_BIAS_OLDER" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ADDED_BIAS_STRENGTH" desc="PLUGIN_OMNIFLOW_ADDED_BIAS_STRENGTH_DESC" %]
+      <input type="text" class="stdedit" id="pf_addedBiasStrength" size="6">
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
+      <div class="of-warn" id="ofAddBiasZeroWarn">[% "PLUGIN_OMNIFLOW_BIAS_ZERO_WEIGHT_WARN" | string %]</div>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ADDED_WINDOW" desc="PLUGIN_OMNIFLOW_ADDED_WINDOW_DESC" %]
+      <input type="text" class="stdedit" id="pf_addedWindowValue" size="6">
+      <select class="stdedit" id="pf_addedWindowUnit">
+        <option value="months">[% "PLUGIN_OMNIFLOW_ADDED_UNIT_MONTHS" | string %]</option>
+        <option value="years">[% "PLUGIN_OMNIFLOW_ADDED_UNIT_YEARS" | string %]</option>
+      </select>
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_ADDED_WINDOW_HINT" | string %]</div>
+    [% END %]
+
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_YEAR" | string %]</h2>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_DECADE_PRESETS" desc="PLUGIN_OMNIFLOW_DECADE_PRESETS_DESC" %]
@@ -1175,6 +1247,7 @@
       scoreAc: (i18nEl && i18nEl.getAttribute('data-score-ac')) || 'Acoustic',
       scoreTaste: (i18nEl && i18nEl.getAttribute('data-score-taste')) || 'Taste',
       scorePop: (i18nEl && i18nEl.getAttribute('data-score-pop')) || 'Popularity',
+      scoreBias: (i18nEl && i18nEl.getAttribute('data-score-bias')) || 'Bias',
       tasteBasisTrack: (i18nEl && i18nEl.getAttribute('data-taste-basis-track')) || 'track',
       tasteBasisFallback: (i18nEl && i18nEl.getAttribute('data-taste-basis-fallback')) || 'artist fallback',
       tasteBasisArtist: (i18nEl && i18nEl.getAttribute('data-taste-basis-artist')) || 'artist',
@@ -1276,7 +1349,17 @@
       popularityStrictness: 'normal',
       popularitySource: 'auto',
       libraryViewMode: 'all',
-      libraryViewId: ''
+      libraryViewId: '',
+      ratingBiasTarget: 80,
+      ratingBiasPct: 0,
+      lastPlayedBiasMode: 'off',
+      lastPlayedBiasStrength: 0,
+      playCountBiasMode: 'off',
+      playCountBiasStrength: 0,
+      addedBiasMode: 'off',
+      addedBiasStrength: 0,
+      addedWindowValue: 0,
+      addedWindowUnit: 'years'
     };
 
     function clone(obj) {
@@ -1355,7 +1438,13 @@
       ['seedJumpInterval', 5, 2, 50],
       ['genreJourneySteps', 3, 1, 20],
       ['maxRetries', 3, 1, 8],
-      ['tasteWeight', 25, 0, 100]
+      ['tasteWeight', 25, 0, 100],
+      ['ratingBiasTarget', 80, 0, 100],
+      ['ratingBiasPct', 0, 0, 100],
+      ['lastPlayedBiasStrength', 0, 0, 100],
+      ['playCountBiasStrength', 0, 0, 100],
+      ['addedBiasStrength', 0, 0, 100],
+      ['addedWindowValue', 0, 0, 120]
     ];
 
     var stringFields = [
@@ -1380,7 +1469,11 @@
       'unknownYearMode',
       'yearSource',
       'journeyMode',
-      'genreJourney'
+      'genreJourney',
+      'lastPlayedBiasMode',
+      'playCountBiasMode',
+      'addedBiasMode',
+      'addedWindowUnit'
     ];
 
     var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions', 'genreFamilies'];
@@ -1419,6 +1512,12 @@
       sel.appendChild(opt);
       sel.value = target;
     }
+
+    var prevBiasModes = {
+      pf_lastPlayedBiasMode: 'off',
+      pf_playCountBiasMode: 'off',
+      pf_addedBiasMode: 'off'
+    };
 
     function loadActiveIntoForm() {
       var p = getActive();
@@ -1466,6 +1565,9 @@
       if (defTag) defTag.style.display = isDef ? 'inline-block' : 'none';
       if (setDefBtn) setDefBtn.style.display = isDef ? 'none' : 'inline-block';
       if (delBtn) delBtn.style.display = profiles.length > 1 ? 'inline-block' : 'none';
+      prevBiasModes.pf_lastPlayedBiasMode = p.lastPlayedBiasMode || 'off';
+      prevBiasModes.pf_playCountBiasMode = p.playCountBiasMode || 'off';
+      prevBiasModes.pf_addedBiasMode = p.addedBiasMode || 'off';
       updateTasteWarning();
       updatePopularityWarning();
       updateYearSourceWarning();
@@ -1553,6 +1655,31 @@
 
       var popEl = document.getElementById('pf_popularityMode');
       setRowDisabled(['pf_popularityStrictness', 'pf_popularitySource'], !popEl || popEl.value === 'off');
+
+      var rbPctEl = document.getElementById('pf_ratingBiasPct');
+      var rbPctVal = parseInt(rbPctEl && rbPctEl.value, 10) || 0;
+      setRowDisabled(['pf_ratingBiasTarget'], rbPctVal <= 0);
+
+      var lpModeEl = document.getElementById('pf_lastPlayedBiasMode');
+      var lpOff = !lpModeEl || lpModeEl.value === 'off';
+      setRowDisabled(['pf_lastPlayedBiasStrength'], lpOff);
+      var lpStrEl = document.getElementById('pf_lastPlayedBiasStrength');
+      var lpWarnEl = document.getElementById('ofLpBiasZeroWarn');
+      if (lpWarnEl) lpWarnEl.style.display = (!lpOff && (parseInt(lpStrEl && lpStrEl.value, 10) || 0) <= 0) ? 'block' : 'none';
+
+      var pcModeEl = document.getElementById('pf_playCountBiasMode');
+      var pcOff = !pcModeEl || pcModeEl.value === 'off';
+      setRowDisabled(['pf_playCountBiasStrength'], pcOff);
+      var pcStrEl = document.getElementById('pf_playCountBiasStrength');
+      var pcWarnEl = document.getElementById('ofPcBiasZeroWarn');
+      if (pcWarnEl) pcWarnEl.style.display = (!pcOff && (parseInt(pcStrEl && pcStrEl.value, 10) || 0) <= 0) ? 'block' : 'none';
+
+      var addModeEl = document.getElementById('pf_addedBiasMode');
+      var addOff = !addModeEl || addModeEl.value === 'off';
+      setRowDisabled(['pf_addedBiasStrength', 'pf_addedWindowValue', 'pf_addedWindowUnit'], addOff);
+      var addStrEl = document.getElementById('pf_addedBiasStrength');
+      var addWarnEl = document.getElementById('ofAddBiasZeroWarn');
+      if (addWarnEl) addWarnEl.style.display = (!addOff && (parseInt(addStrEl && addStrEl.value, 10) || 0) <= 0) ? 'block' : 'none';
 
       var minYearEl = document.getElementById('pf_minYear');
       var maxYearEl = document.getElementById('pf_maxYear');
@@ -1868,6 +1995,9 @@
       }
       if (si.pop && si.pop > 0) {
         parts.push(i18n.scorePop + ' ' + si.pop);
+      }
+      if (si.biasActive && si.bias != null) {
+        parts.push(i18n.scoreBias + ' ' + si.bias);
       }
       parts.push('= ' + (si.total != null ? si.total : 0));
 
@@ -2956,6 +3086,22 @@
         var idInput = document.getElementById('pf_libraryViewId');
         if (idInput && target.value) idInput.value = target.value;
       }
+      var biasModeToStrength = {
+        pf_lastPlayedBiasMode: 'pf_lastPlayedBiasStrength',
+        pf_playCountBiasMode: 'pf_playCountBiasStrength',
+        pf_addedBiasMode: 'pf_addedBiasStrength'
+      };
+      if (tid && biasModeToStrength[tid] && target) {
+        var prevMode = prevBiasModes[tid] || 'off';
+        var nextMode = target.value || 'off';
+        if (prevMode === 'off' && nextMode !== 'off') {
+          var sEl = document.getElementById(biasModeToStrength[tid]);
+          if (sEl && (parseInt(sEl.value, 10) || 0) <= 0) {
+            sEl.value = '25';
+          }
+        }
+        prevBiasModes[tid] = nextMode;
+      }
       try {
         readFormIntoActive();
       } catch (err) {}
@@ -2963,7 +3109,7 @@
       if (tid === 'pf_tasteSource') updateTasteWarning();
       if (tid === 'pf_popularityMode' || tid === 'pf_popularitySource') updatePopularityWarning();
       if (tid === 'pf_mixSource') updateMixSourceControls();
-      if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney') {
+      if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney' || tid === 'pf_ratingBiasPct' || tid === 'pf_lastPlayedBiasMode' || tid === 'pf_playCountBiasMode' || tid === 'pf_addedBiasMode' || tid === 'pf_lastPlayedBiasStrength' || tid === 'pf_playCountBiasStrength' || tid === 'pf_addedBiasStrength') {
         updateYearSourceWarning();
         updateDependentRowStates();
       }
@@ -2980,7 +3126,7 @@
     }
 
     // Direct bindings on mode/toggle controls cover skins or browsers that only fire non-bubbling or deferred updates.
-    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_yearSource', 'pf_mixGenre'].forEach(function (ctrlId) {
+    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode'].forEach(function (ctrlId) {
       var ctrl = document.getElementById(ctrlId);
       if (!ctrl) return;
       var syncCtrl = function () {
