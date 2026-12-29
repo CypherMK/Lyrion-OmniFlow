@@ -1334,6 +1334,214 @@ PLUGIN_OMNIFLOW_ADDED_UNIT_YEARS
 	ES	Años
 	IT	Anni
 
+PLUGIN_OMNIFLOW_SEC_ALBUM_MODE
+	EN	Album Mode
+	NL	Albummodus
+	DE	Album-Modus
+	FR	Mode album
+	ES	Modo álbum
+	IT	Modalità album
+
+PLUGIN_OMNIFLOW_PLAYBACK_MODE
+	EN	Playback mode
+	NL	Afspeelmodus
+	DE	Wiedergabemodus
+	FR	Mode de lecture
+	ES	Modo de reproducción
+	IT	Modalità riproduzione
+
+PLUGIN_OMNIFLOW_PLAYBACK_MODE_DESC
+	EN	Play individual matching tracks (default) or complete albums based on the track or full album you just played.
+	NL	Speel losse passende nummers (standaard) of hele albums op basis van het laatst gespeelde nummer of album.
+	DE	Spielt einzelne passende Titel (Standard) oder ganze Alben basierend auf dem zuletzt gespielten Titel oder Album.
+	FR	Joue des titres individuels (par défaut) ou des albums complets selon le titre ou l'album écouté.
+	ES	Reproduce pistas individuales (predeterminado) o álbumes completos según la pista o el álbum escuchado.
+	IT	Riproduce brani singoli (predefinito) o album completi in base al brano o album ascoltato.
+
+PLUGIN_OMNIFLOW_PLAYBACK_MODE_TRACKS
+	EN	Tracks (default)
+	NL	Nummers (standaard)
+	DE	Titel (Standard)
+	FR	Titres (par défaut)
+	ES	Pistas (predeterminado)
+	IT	Brani (predefinito)
+
+PLUGIN_OMNIFLOW_PLAYBACK_MODE_ALBUMS
+	EN	Full albums
+	NL	Hele albums
+	DE	Ganze Alben
+	FR	Albums complets
+	ES	Álbumes completos
+	IT	Album completi
+
+PLUGIN_OMNIFLOW_ALBUM_MIN_TRACKS
+	EN	Minimum album tracks
+	NL	Minimaal aantal nummers
+	DE	Mindestanzahl Titel
+	FR	Titres minimum par album
+	ES	Mínimo de pistas
+	IT	Brani minimi per album
+
+PLUGIN_OMNIFLOW_ALBUM_MIN_TRACKS_DESC
+	EN	Skip singles and very short releases with fewer tracks than this (1-50, default 3).
+	NL	Sla singles en heel korte uitgaven over met minder nummers dan dit (1-50, standaard 3).
+	DE	Überspringt Singles und sehr kurze Releases mit weniger Titeln (1-50, Standard 3).
+	FR	Ignore les singles et sorties très courtes ayant moins de titres (1-50, défaut 3).
+	ES	Omite sencillos y lanzamientos muy cortos con menos pistas (1-50, pred. 3).
+	IT	Salta singoli e uscite molto brevi con meno brani (1-50, pred. 3).
+
+PLUGIN_OMNIFLOW_ALBUM_MAX_TRACKS
+	EN	Maximum album tracks
+	NL	Maximaal aantal nummers
+	DE	Maximale Titelanzahl
+	FR	Titres maximum par album
+	ES	Máximo de pistas
+	IT	Brani massimi per album
+
+PLUGIN_OMNIFLOW_ALBUM_MAX_TRACKS_DESC
+	EN	Skip giant box sets or compilations larger than this (0 = unlimited, 1-200, default 25).
+	NL	Sla enorme boxsets of grote albums over met meer nummers dan dit (0 = onbeperkt, 1-200, standaard 25).
+	DE	Überspringt große Boxsets mit mehr Titeln (0 = unbegrenzt, 1-200, Standard 25).
+	FR	Ignore les grands coffrets dépassant cette taille (0 = illimité, 1-200, défaut 25).
+	ES	Omite grandes cajas que superen este tamaño (0 = ilimitado, 1-200, pred. 25).
+	IT	Salta cofanetti molto grandi oltre questa soglia (0 = illimitato, 1-200, pred. 25).
+
+PLUGIN_OMNIFLOW_ALBUM_MAX_TRACKS_HINT
+	EN	(0 = unlimited, default 25)
+	NL	(0 = onbeperkt, standaard 25)
+	DE	(0 = unbegrenzt, Standard 25)
+	FR	(0 = illimité, défaut 25)
+	ES	(0 = ilimitado, pred. 25)
+	IT	(0 = illimitato, pred. 25)
+
+PLUGIN_OMNIFLOW_ALBUM_MAX_SEED_TRACKS
+	EN	Max seed tracks per album
+	NL	Max. seed-nummers per album
+	DE	Max. Seed-Titel pro Album
+	FR	Titres source max par album
+	ES	Máx. pistas semilla por álbum
+	IT	Max brani seme per album
+
+PLUGIN_OMNIFLOW_ALBUM_MAX_SEED_TRACKS_DESC
+	EN	When a full album is played, cap how many evenly spread tracks seed the next album (1-30, default 20; intros under 60s are skipped when enough tracks remain).
+	NL	Wanneer een heel album is gespeeld, beperk hoeveel gespreide nummers het volgende album bepalen (1-30, standaard 20; intro's onder 60s worden overgeslagen).
+	DE	Begrenzt bei einem ganzen Album die gleichmäßig verteilten Seed-Titel (1-30, Standard 20; Intros unter 60s werden übersprungen).
+	FR	Limite le nombre de titres répartis utilisés comme source pour un album complet (1-30, défaut 20 ; intros < 60s ignorées).
+	ES	Limita cuántas pistas distribuidas sirven de semilla para un álbum completo (1-30, pred. 20; intros < 60s omitidas).
+	IT	Limita quanti brani distribuiti servono da seme per un album intero (1-30, pred. 20; intro < 60s saltate).
+
+PLUGIN_OMNIFLOW_ALBUM_LIB_VIEW_MODE
+	EN	Library View rule (albums)
+	NL	Library View-regel (albums)
+	DE	Library-View-Regel (Alben)
+	FR	Règle Bibliothèque (albums)
+	ES	Regla de Biblioteca (álbumes)
+	IT	Regola Libreria (album)
+
+PLUGIN_OMNIFLOW_ALBUM_LIB_VIEW_MODE_DESC
+	EN	Strict requires every track of the album to be inside the selected Library View. Loose accepts an album if at least one track is in the view.
+	NL	Streng vereist dat alle nummers van het album in de gekozen Library View staan. Los accepteert het album zodra minstens één nummer erin staat.
+	DE	Streng verlangt alle Titel in der gewählten Library View. Locker akzeptiert ein Album, wenn mindestens ein Titel enthalten ist.
+	FR	Strict exige tous les titres dans la vue sélectionnée. Souple accepte dès qu'un titre s'y trouve.
+	ES	Estricto exige todas las pistas en la vista. Flexible acepta si al menos una pista está incluida.
+	IT	Severo richiede tutti i brani nella vista. Flessibile accetta se almeno un brano è presente.
+
+PLUGIN_OMNIFLOW_ALBUM_LIB_VIEW_ALL
+	EN	Strict (all tracks in view)
+	NL	Streng (alle nummers in view)
+	DE	Streng (alle Titel in View)
+	FR	Strict (tous les titres)
+	ES	Estricto (todas las pistas)
+	IT	Severo (tutti i brani)
+
+PLUGIN_OMNIFLOW_ALBUM_LIB_VIEW_ANY
+	EN	Loose (at least one track)
+	NL	Los (minstens één nummer)
+	DE	Locker (mindestens ein Titel)
+	FR	Souple (au moins un titre)
+	ES	Flexible (al menos una pista)
+	IT	Flessibile (almeno un brano)
+
+PLUGIN_OMNIFLOW_ALBUM_REPEAT_MAX_PCT
+	EN	Recently played tolerance (%)
+	NL	Marge recent gespeeld (%)
+	DE	Toleranz kürzlich gespielt (%)
+	FR	Tolérance lecture récente (%)
+	ES	Tolerancia reproducidas reciente (%)
+	IT	Tolleranza ascolti recenti (%)
+
+PLUGIN_OMNIFLOW_ALBUM_REPEAT_MAX_PCT_DESC
+	EN	At 0% (strict), even 1 track played within Repeat Days skips the whole album. Higher values allow that percentage of tracks to be recent.
+	NL	Op 0% (streng) wordt het hele album overgeslagen zodra 1 nummer recent is gespeeld. Hogere waarden staan dat percentage recente nummers toe.
+	DE	Bei 0% (streng) überspringt schon 1 kürzlich gespielter Titel das ganze Album. Höhere Werte erlauben diesen Anteil.
+	FR	À 0% (strict), 1 seul titre récent ignore tout l'album. Une valeur plus élevée tolère ce pourcentage.
+	ES	Al 0% (estricto), 1 pista reciente omite el álbum completo. Valores mayores permiten ese porcentaje.
+	IT	Allo 0% (severo), anche 1 brano recente salta l'album. Valori maggiori consentono quella percentuale.
+
+PLUGIN_OMNIFLOW_ALBUM_REPEAT_MAX_PCT_HINT
+	EN	(0 = strict: skip if any track was played recently)
+	NL	(0 = streng: overslaan als 1 nummer recent is gespeeld)
+	DE	(0 = streng: überspringen bei 1 kürzlich gespieltem Titel)
+	FR	(0 = strict : ignorer dès 1 titre récent)
+	ES	(0 = estricto: omitir si 1 pista es reciente)
+	IT	(0 = severo: salta se 1 brano è recente)
+
+PLUGIN_OMNIFLOW_ALBUM_FALLBACK_MODE
+	EN	Album fallback strategy
+	NL	Terugval als geen album past
+	DE	Ausweichstrategie (Alben)
+	FR	Stratégie de repli (albums)
+	ES	Estrategia de respaldo (álbumes)
+	IT	Strategia di fallback (album)
+
+PLUGIN_OMNIFLOW_ALBUM_FALLBACK_MODE_DESC
+	EN	If the mix engine finds no valid album, optionally look for local albums from similar artists or the same genre. All hard filters always remain active.
+	NL	Als de mix-engine geen geldig album vindt, zoek optioneel lokale albums van vergelijkbare artiesten of hetzelfde genre. Alle harde filters blijven altijd actief.
+	DE	Wenn die Mix-Engine kein gültiges Album findet, optional lokale Alben ähnlicher Künstler oder desselben Genres suchen. Alle harten Filter bleiben aktiv.
+	FR	Si aucun album valide n'est trouvé, cherche des albums locaux d'artistes similaires ou du même genre. Tous les filtres stricts restent actifs.
+	ES	Si no se encuentra un álbum válido, busca álbumes locales de artistas similares o del mismo género. Todos los filtros estrictos siguen activos.
+	IT	Se non si trova un album valido, cerca album locali di artisti simili o dello stesso genere. Tutti i filtri rigidi restano attivi.
+
+PLUGIN_OMNIFLOW_ALBUM_FALLBACK_OFF
+	EN	Off (stay silent if none found)
+	NL	Uit (stil blijven als niets past)
+	DE	Aus (leer bleiben)
+	FR	Désactivé (rester silencieux)
+	ES	Desactivado (no añadir nada)
+	IT	Off (resta vuoto)
+
+PLUGIN_OMNIFLOW_ALBUM_FALLBACK_GENRE
+	EN	Local genre match only
+	NL	Alleen lokaal op genre
+	DE	Nur lokales Genre
+	FR	Genre local uniquement
+	ES	Solo género local
+	IT	Solo genere locale
+
+PLUGIN_OMNIFLOW_ALBUM_FALLBACK_LASTFM
+	EN	Last.fm similar, then genre
+	NL	Last.fm vergelijkbaar, anders genre
+	DE	Last.fm ähnlich, dann Genre
+	FR	Last.fm similaires, puis genre
+	ES	Last.fm similares, luego género
+	IT	Last.fm simili, poi genere
+
+PLUGIN_OMNIFLOW_ALBUM_FALLBACK_LB
+	EN	ListenBrainz similar, then genre
+	NL	ListenBrainz vergelijkbaar, anders genre
+	DE	ListenBrainz ähnlich, dann Genre
+	FR	ListenBrainz similaires, puis genre
+	ES	ListenBrainz similares, luego género
+	IT	ListenBrainz simili, poi genere
+
+PLUGIN_OMNIFLOW_ALBUM_FALLBACK_AUTO
+	EN	Auto (Last.fm / ListenBrainz), then genre
+	NL	Auto (Last.fm / ListenBrainz), anders genre
+	DE	Auto (Last.fm / ListenBrainz), dann Genre
+	FR	Auto (Last.fm / ListenBrainz), puis genre
+	ES	Auto (Last.fm / ListenBrainz), luego género
+	IT	Auto (Last.fm / ListenBrainz), poi genere
+
 PLUGIN_OMNIFLOW_SEC_YEAR
 	EN	Year & Decade Filter
 	NL	Jaar- & decenniafilter

@@ -112,7 +112,7 @@ sub _blissPathToTrack {
 sub _fetchBlissMix {
     my ($state) = @_;
 
-    if (scalar @{$state->{selected}} >= $state->{wanted}) {
+    if (!$state->{albumMode} && scalar @{$state->{selected}} >= $state->{wanted}) {
         Plugins::OmniFlow::Plugin::_finalizeSelection($state);
         return;
     }
@@ -197,9 +197,22 @@ sub _fetchBlissMix {
 
     my $url = sprintf('http://%s:%d/api/mix', $host, $port);
 
+    my @seedTracksPayload = ( $seedRel );
+    if ($state->{albumMode} && ($state->{albumSeedMode} || '') eq 'album' && ref $state->{seeds} eq 'ARRAY' && scalar(@{$state->{seeds}}) > 1) {
+        my @multi;
+        my %seenRel;
+        for my $stObj (@{$state->{seeds}}) {
+            my $rel = _trackToBlissPath($stObj, \@mediaDirs);
+            next if !length($rel) || $seenRel{$rel};
+            $seenRel{$rel} = 1;
+            push @multi, $rel;
+        }
+        @seedTracksPayload = @multi if @multi;
+    }
+
     my $payload = {
         count           => $count + 0,
-        tracks          => [ $seedRel ],
+        tracks          => \@seedTracksPayload,
         previous        => \@previous,
         filtergenre     => $profile->{mixGenre} ? 1 : 0,
         filterxmas      => 0,

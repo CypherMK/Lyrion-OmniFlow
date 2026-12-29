@@ -1017,6 +1017,50 @@
       <div class="of-hint">[% "PLUGIN_OMNIFLOW_ADDED_WINDOW_HINT" | string %]</div>
     [% END %]
 
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_ALBUM_MODE" | string %]</h2>
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_PLAYBACK_MODE" desc="PLUGIN_OMNIFLOW_PLAYBACK_MODE_DESC" %]
+      <select class="stdedit" id="pf_playbackMode">
+        <option value="tracks">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_TRACKS" | string %]</option>
+        <option value="albums">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_ALBUMS" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_MIN_TRACKS" desc="PLUGIN_OMNIFLOW_ALBUM_MIN_TRACKS_DESC" %]
+      <input type="text" class="stdedit" id="pf_albumMinTracks" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_MAX_TRACKS" desc="PLUGIN_OMNIFLOW_ALBUM_MAX_TRACKS_DESC" %]
+      <input type="text" class="stdedit" id="pf_albumMaxTracks" size="6">
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_ALBUM_MAX_TRACKS_HINT" | string %]</div>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_MAX_SEED_TRACKS" desc="PLUGIN_OMNIFLOW_ALBUM_MAX_SEED_TRACKS_DESC" %]
+      <input type="text" class="stdedit" id="pf_albumMaxSeedTracks" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_LIB_VIEW_MODE" desc="PLUGIN_OMNIFLOW_ALBUM_LIB_VIEW_MODE_DESC" %]
+      <select class="stdedit" id="pf_albumLibraryViewMode">
+        <option value="all">[% "PLUGIN_OMNIFLOW_ALBUM_LIB_VIEW_ALL" | string %]</option>
+        <option value="any">[% "PLUGIN_OMNIFLOW_ALBUM_LIB_VIEW_ANY" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_REPEAT_MAX_PCT" desc="PLUGIN_OMNIFLOW_ALBUM_REPEAT_MAX_PCT_DESC" %]
+      <input type="text" class="stdedit" id="pf_albumRepeatMaxPct" size="6">
+      <div class="of-hint">[% "PLUGIN_OMNIFLOW_ALBUM_REPEAT_MAX_PCT_HINT" | string %]</div>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_FALLBACK_MODE" desc="PLUGIN_OMNIFLOW_ALBUM_FALLBACK_MODE_DESC" %]
+      <select class="stdedit" id="pf_albumFallbackMode">
+        <option value="auto_then_genre">[% "PLUGIN_OMNIFLOW_ALBUM_FALLBACK_AUTO" | string %]</option>
+        <option value="lastfm_then_genre">[% "PLUGIN_OMNIFLOW_ALBUM_FALLBACK_LASTFM" | string %]</option>
+        <option value="listenbrainz_then_genre">[% "PLUGIN_OMNIFLOW_ALBUM_FALLBACK_LB" | string %]</option>
+        <option value="genre">[% "PLUGIN_OMNIFLOW_ALBUM_FALLBACK_GENRE" | string %]</option>
+        <option value="off">[% "PLUGIN_OMNIFLOW_ALBUM_FALLBACK_OFF" | string %]</option>
+      </select>
+    [% END %]
+
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_YEAR" | string %]</h2>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_DECADE_PRESETS" desc="PLUGIN_OMNIFLOW_DECADE_PRESETS_DESC" %]
@@ -1359,7 +1403,14 @@
       addedBiasMode: 'off',
       addedBiasStrength: 0,
       addedWindowValue: 0,
-      addedWindowUnit: 'years'
+      addedWindowUnit: 'years',
+      playbackMode: 'tracks',
+      albumMinTracks: 3,
+      albumMaxTracks: 25,
+      albumMaxSeedTracks: 20,
+      albumLibraryViewMode: 'all',
+      albumRepeatMaxPct: 0,
+      albumFallbackMode: 'auto_then_genre'
     };
 
     function clone(obj) {
@@ -1444,7 +1495,11 @@
       ['lastPlayedBiasStrength', 0, 0, 100],
       ['playCountBiasStrength', 0, 0, 100],
       ['addedBiasStrength', 0, 0, 100],
-      ['addedWindowValue', 0, 0, 120]
+      ['addedWindowValue', 0, 0, 120],
+      ['albumMinTracks', 3, 1, 50],
+      ['albumMaxTracks', 25, 0, 200],
+      ['albumMaxSeedTracks', 20, 1, 30],
+      ['albumRepeatMaxPct', 0, 0, 100]
     ];
 
     var stringFields = [
@@ -1473,7 +1528,10 @@
       'lastPlayedBiasMode',
       'playCountBiasMode',
       'addedBiasMode',
-      'addedWindowUnit'
+      'addedWindowUnit',
+      'playbackMode',
+      'albumLibraryViewMode',
+      'albumFallbackMode'
     ];
 
     var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions', 'genreFamilies'];
@@ -1680,6 +1738,10 @@
       var addStrEl = document.getElementById('pf_addedBiasStrength');
       var addWarnEl = document.getElementById('ofAddBiasZeroWarn');
       if (addWarnEl) addWarnEl.style.display = (!addOff && (parseInt(addStrEl && addStrEl.value, 10) || 0) <= 0) ? 'block' : 'none';
+
+      var pmEl = document.getElementById('pf_playbackMode');
+      var albumsOff = !pmEl || pmEl.value !== 'albums';
+      setRowDisabled(['pf_albumMinTracks', 'pf_albumMaxTracks', 'pf_albumMaxSeedTracks', 'pf_albumLibraryViewMode', 'pf_albumRepeatMaxPct', 'pf_albumFallbackMode'], albumsOff);
 
       var minYearEl = document.getElementById('pf_minYear');
       var maxYearEl = document.getElementById('pf_maxYear');
@@ -3109,7 +3171,7 @@
       if (tid === 'pf_tasteSource') updateTasteWarning();
       if (tid === 'pf_popularityMode' || tid === 'pf_popularitySource') updatePopularityWarning();
       if (tid === 'pf_mixSource') updateMixSourceControls();
-      if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney' || tid === 'pf_ratingBiasPct' || tid === 'pf_lastPlayedBiasMode' || tid === 'pf_playCountBiasMode' || tid === 'pf_addedBiasMode' || tid === 'pf_lastPlayedBiasStrength' || tid === 'pf_playCountBiasStrength' || tid === 'pf_addedBiasStrength') {
+      if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney' || tid === 'pf_ratingBiasPct' || tid === 'pf_lastPlayedBiasMode' || tid === 'pf_playCountBiasMode' || tid === 'pf_addedBiasMode' || tid === 'pf_lastPlayedBiasStrength' || tid === 'pf_playCountBiasStrength' || tid === 'pf_addedBiasStrength' || tid === 'pf_playbackMode') {
         updateYearSourceWarning();
         updateDependentRowStates();
       }
@@ -3126,7 +3188,7 @@
     }
 
     // Direct bindings on mode/toggle controls cover skins or browsers that only fire non-bubbling or deferred updates.
-    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode'].forEach(function (ctrlId) {
+    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_playbackMode'].forEach(function (ctrlId) {
       var ctrl = document.getElementById(ctrlId);
       if (!ctrl) return;
       var syncCtrl = function () {

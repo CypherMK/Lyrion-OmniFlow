@@ -1465,7 +1465,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre"}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -4230,6 +4230,200 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my $dHighSelected = scalar grep { ($main::MOCK_PERSISTENT{$_->url}{rating} || 0) >= 80 } @{$dState->{selected}};
         is($dHighSelected, 4, 'v1.5.0 100% rating bias with Drift selects 4/4 high-rated tracks');
     }
+}
+
+# v1.6.0 Album Mode tests
+{
+    my $ap = Plugins::OmniFlow::Plugin::_sanitizeProfile({
+        id                   => 'alb_test',
+        name                 => 'Album Test',
+        playbackMode         => 'albums',
+        albumMinTracks       => 0,
+        albumMaxTracks       => 999,
+        albumMaxSeedTracks   => 50,
+        albumLibraryViewMode => 'invalid_mode',
+        albumRepeatMaxPct    => 150,
+        albumFallbackMode    => 'invalid_fb',
+    }, 'alb_test');
+    is($ap->{playbackMode}, 'albums', 'v1.6.0 playbackMode albums preserved');
+    is($ap->{albumMinTracks}, 1, 'v1.6.0 albumMinTracks clamped to min 1');
+    is($ap->{albumMaxTracks}, 200, 'v1.6.0 albumMaxTracks clamped to max 200');
+    is($ap->{albumMaxSeedTracks}, 30, 'v1.6.0 albumMaxSeedTracks clamped to max 30');
+    is($ap->{albumLibraryViewMode}, 'all', 'v1.6.0 invalid albumLibraryViewMode falls back to strict all');
+    is($ap->{albumRepeatMaxPct}, 100, 'v1.6.0 albumRepeatMaxPct clamped to max 100');
+    is($ap->{albumFallbackMode}, 'auto_then_genre', 'v1.6.0 invalid albumFallbackMode falls back to auto_then_genre');
+
+    my $ad = Plugins::OmniFlow::Plugin::_sanitizeProfile({ id => 'alb_def', name => 'Album Def' }, 'alb_def');
+    is($ad->{playbackMode}, 'tracks', 'v1.6.0 playbackMode defaults to tracks');
+    is($ad->{albumMinTracks}, 3, 'v1.6.0 albumMinTracks defaults to 3');
+    is($ad->{albumMaxTracks}, 25, 'v1.6.0 albumMaxTracks defaults to 25');
+    is($ad->{albumMaxSeedTracks}, 20, 'v1.6.0 albumMaxSeedTracks defaults to 20');
+    is($ad->{albumRepeatMaxPct}, 0, 'v1.6.0 albumRepeatMaxPct defaults to 0 (strict)');
+
+    # Multi-track seed detection & even cap (skipping <60s intro when enough normal tracks exist)
+    my @longAlb = (
+        MockTrack->new(id => 501, url => 'file:///music/Seed/01.flac', title => 'Intro', artist => 'Alpha', album => 'SeedLP', disc => 1, tracknum => 1, secs => 25),
+        MockTrack->new(id => 502, url => 'file:///music/Seed/02.flac', title => 'T2', artist => 'Alpha', album => 'SeedLP', disc => 1, tracknum => 2, secs => 210),
+        MockTrack->new(id => 503, url => 'file:///music/Seed/03.flac', title => 'T3', artist => 'Alpha', album => 'SeedLP', disc => 1, tracknum => 3, secs => 220),
+        MockTrack->new(id => 504, url => 'file:///music/Seed/04.flac', title => 'T4', artist => 'Alpha', album => 'SeedLP', disc => 1, tracknum => 4, secs => 230),
+        MockTrack->new(id => 505, url => 'file:///music/Seed/05.flac', title => 'T5', artist => 'Alpha', album => 'SeedLP', disc => 1, tracknum => 5, secs => 240),
+    );
+    my ($sm1, $sk1, $st1) = Plugins::OmniFlow::Albums::_detectPlayedSeeds([$longAlb[1]], 3);
+    is($sm1, 'single', 'v1.6.0 single queued track detected as single mode');
+    is(scalar(@$st1), 1, 'v1.6.0 single mode returns 1 seed track');
+
+    my ($sm2, $sk2, $st2) = Plugins::OmniFlow::Albums::_detectPlayedSeeds(\@longAlb, 2);
+    is($sm2, 'album', 'v1.6.0 multiple tracks from same album detected as album mode');
+    is(scalar(@$st2), 2, 'v1.6.0 album seed tracks capped to maxSeeds=2');
+    is($st2->[0]->title, 'T2', 'v1.6.0 _capSeedTracks skips <60s intro and picks first normal track');
+    is($st2->[1]->title, 'T5', 'v1.6.0 _capSeedTracks spreads evenly to last normal track');
+
+    # Voting & ranking (skips seed album, deduplicates URLs, sorts by votes then avg score)
+    my %votes;
+    my $candA1 = MockTrack->new(id => 511, url => 'file:///music/A/01.flac', title => 'A1', artist => 'Beta', album => 'AlbA', disc => 1, tracknum => 1, genre => 'Jazz');
+    my $candA2 = MockTrack->new(id => 512, url => 'file:///music/A/02.flac', title => 'A2', artist => 'Beta', album => 'AlbA', disc => 1, tracknum => 2, genre => 'Jazz');
+    my $candB1 = MockTrack->new(id => 513, url => 'file:///music/B/01.flac', title => 'B1', artist => 'Gamma', album => 'AlbB', disc => 1, tracknum => 1, genre => 'Rock');
+    my $akA = Plugins::OmniFlow::Albums::_albumIdentity($candA1);
+    my $akB = Plugins::OmniFlow::Albums::_albumIdentity($candB1);
+    Plugins::OmniFlow::Albums::_recordAlbumVote(\%votes, $sk2, $longAlb[1], 100, $sk2);
+    Plugins::OmniFlow::Albums::_recordAlbumVote(\%votes, $akA, $candA1, 70, $sk2);
+    Plugins::OmniFlow::Albums::_recordAlbumVote(\%votes, $akA, $candA1, 90, $sk2); # duplicate URL
+    Plugins::OmniFlow::Albums::_recordAlbumVote(\%votes, $akA, $candA2, 80, $sk2);
+    Plugins::OmniFlow::Albums::_recordAlbumVote(\%votes, $akB, $candB1, 99, $sk2);
+    my @rankedAlb = Plugins::OmniFlow::Albums::_rankVotedAlbums(\%votes);
+    is(scalar(@rankedAlb), 2, 'v1.6.0 seed album excluded from votes');
+    is($rankedAlb[0]{title}, 'AlbA', 'v1.6.0 album with 2 unique track votes outranks 1-vote album');
+    is($rankedAlb[0]{votes}, 2, 'v1.6.0 duplicate URL vote ignored');
+
+    # Eligibility rules: min/max tracks, avg rating ignoring unrated, repeat margin, compilation, sort order
+    my $nowT = time();
+    my @eligTracks = (
+        MockTrack->new(id => 521, url => 'file:///music/E/2_01.flac', title => 'D2T1', artist => 'Delta', album => 'EligLP', disc => 2, tracknum => 1, secs => 200, year => 2005, genre => 'Rock'),
+        MockTrack->new(id => 522, url => 'file:///music/E/1_02.flac', title => 'D1T2', artist => 'Delta', album => 'EligLP', disc => 1, tracknum => 2, secs => 200, year => 2005, genre => 'Rock'),
+        MockTrack->new(id => 523, url => 'file:///music/E/1_01.flac', title => 'D1T1', artist => 'Delta', album => 'EligLP', disc => 1, tracknum => 1, secs => 200, year => 2005, genre => 'Rock'),
+        MockTrack->new(id => 524, url => 'file:///music/E/1_03.flac', title => 'D1T3', artist => 'Delta', album => 'EligLP', disc => 1, tracknum => 3, secs => 200, year => 2005, genre => 'Rock'),
+    );
+    my $eligMeta = {
+        'file:///music/E/1_01.flac' => { rating => 80, lastPlayed => $nowT - (3 * 86400) },
+        'file:///music/E/1_02.flac' => { rating => 90, lastPlayed => 0 },
+        'file:///music/E/1_03.flac' => { rating => 0,  lastPlayed => 0 }, # unrated must NOT pull avg down
+        'file:///music/E/2_01.flac' => { rating => 0,  lastPlayed => 0 },
+    };
+    my $resStrictRep = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('e', \@eligTracks, $eligMeta, {
+        albumMinTracks => 3, albumMaxTracks => 25, minRating => 80, trackRepeatDays => 30, albumRepeatMaxPct => 0,
+    }, { now => $nowT });
+    is($resStrictRep->{ok}, 0, 'v1.6.0 strict repeat margin (0%) skips album when 1 track played recently');
+
+    my $resLooseRep = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('e', \@eligTracks, $eligMeta, {
+        albumMinTracks => 3, albumMaxTracks => 25, minRating => 80, trackRepeatDays => 30, albumRepeatMaxPct => 25,
+    }, { now => $nowT });
+    is($resLooseRep->{ok}, 1, 'v1.6.0 repeat margin 25% allows 1/4 recently played track');
+    is($resLooseRep->{avgRating}, 85, 'v1.6.0 avgRating averages rated tracks only (80+90)/2=85');
+    is($resLooseRep->{tracks}[0]->title, 'D1T1', 'v1.6.0 album tracks sorted by disc then tracknum (first)');
+    is($resLooseRep->{tracks}[3]->title, 'D2T1', 'v1.6.0 album tracks sorted by disc then tracknum (last)');
+
+    my $resTooLong = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('e', \@eligTracks, $eligMeta, {
+        albumMinTracks => 2, albumMaxTracks => 3, minRating => 0, trackRepeatDays => 0,
+    }, { now => $nowT });
+    is($resTooLong->{ok}, 0, 'v1.6.0 albumMaxTracks=3 skips 4-track album');
+
+    my $resUnlim = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('e', \@eligTracks, $eligMeta, {
+        albumMinTracks => 2, albumMaxTracks => 0, minRating => 0, trackRepeatDays => 0,
+    }, { now => $nowT });
+    is($resUnlim->{ok}, 1, 'v1.6.0 albumMaxTracks=0 allows unlimited album size');
+
+    my @unratedAlb = (
+        MockTrack->new(id => 531, url => 'file:///music/U/1.flac', title => 'U1', artist => 'Eps', album => 'UnrLP', disc => 1, tracknum => 1),
+        MockTrack->new(id => 532, url => 'file:///music/U/2.flac', title => 'U2', artist => 'Eps', album => 'UnrLP', disc => 1, tracknum => 2),
+        MockTrack->new(id => 533, url => 'file:///music/U/3.flac', title => 'U3', artist => 'Eps', album => 'UnrLP', disc => 1, tracknum => 3),
+    );
+    my $resUnrExcl = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('u', \@unratedAlb, {}, {
+        albumMinTracks => 3, unratedMode => 'exclude',
+    }, { now => $nowT });
+    is($resUnrExcl->{ok}, 0, 'v1.6.0 fully unrated album excluded when unratedMode=exclude');
+    my $resUnrAllow = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('u', \@unratedAlb, {}, {
+        albumMinTracks => 3, unratedMode => 'allow',
+    }, { now => $nowT });
+    is($resUnrAllow->{ok}, 1, 'v1.6.0 fully unrated album allowed when unratedMode=allow');
+
+    my @compAlb = (
+        MockTrack->new(id => 541, url => 'file:///music/C/1.flac', title => 'C1', artist => 'VA', album => 'CompLP', compilation => 1, disc => 1, tracknum => 1),
+        MockTrack->new(id => 542, url => 'file:///music/C/2.flac', title => 'C2', artist => 'VA', album => 'CompLP', compilation => 1, disc => 1, tracknum => 2),
+        MockTrack->new(id => 543, url => 'file:///music/C/3.flac', title => 'C3', artist => 'VA', album => 'CompLP', compilation => 1, disc => 1, tracknum => 3),
+    );
+    my $resComp = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('c', \@compAlb, {}, {
+        albumMinTracks => 3, excludeCompilations => 1,
+    }, { now => $nowT });
+    is($resComp->{ok}, 0, 'v1.6.0 compilation album skipped when excludeCompilations=1');
+
+    # Safe empty callback when no eligible album exists
+    my $cbUrls;
+    my $emptyState = {
+        client       => MockClient->new('alb_cli', 'AlbumPlayer'),
+        cb           => sub { my ($c, $u) = @_; $cbUrls = $u; },
+        profile      => { playbackMode => 'albums', albumMinTracks => 3, albumFallbackMode => 'off' },
+        libraryId    => '',
+        seeds        => [$longAlb[0]],
+        seedAlbumKey => $sk2,
+        albumMode    => 1,
+        albumVotes   => {},
+        selected     => [],
+    };
+    Plugins::OmniFlow::Plugin::_finalizeAlbumSelection($emptyState);
+    is(ref($cbUrls), 'ARRAY', 'v1.6.0 empty album selection invokes callback with ARRAY');
+    is(scalar(@$cbUrls), 0, 'v1.6.0 empty album selection returns 0 URLs safely');
+
+    # Size-neutral match score & multi-seed consensus: 10-track studio album (6 votes, 4 seeds)
+    # must beat bloated 24-track Deluxe album (9 votes, 2 seeds).
+    my @tightTracks;
+    for my $i (1 .. 10) {
+        push @tightTracks, MockTrack->new(
+            id => 600 + $i, url => "file:///music/Tight/$i.flac",
+            title => "Tight$i", artist => 'StudioBand', album => 'TightLP',
+            disc => 1, tracknum => $i, genre => 'Rock', secs => 210,
+            albumTracks => \@tightTracks,
+        );
+    }
+    my @deluxeTracks;
+    for my $i (1 .. 24) {
+        push @deluxeTracks, MockTrack->new(
+            id => 700 + $i, url => "file:///music/Deluxe/$i.flac",
+            title => "Deluxe$i", artist => 'LegacyBand', album => 'DeluxeLP',
+            disc => 1, tracknum => $i, genre => 'Rock', secs => 210,
+            albumTracks => \@deluxeTracks,
+        );
+    }
+    my %matchVotes;
+    my $akTight  = Plugins::OmniFlow::Albums::_albumIdentity($tightTracks[0]);
+    my $akDeluxe = Plugins::OmniFlow::Albums::_albumIdentity($deluxeTracks[0]);
+    for my $i (0 .. 5) {
+        Plugins::OmniFlow::Albums::_recordAlbumVote(\%matchVotes, $akTight, $tightTracks[$i], 85, $sk2, ($i % 4));
+    }
+    for my $i (0 .. 8) {
+        Plugins::OmniFlow::Albums::_recordAlbumVote(\%matchVotes, $akDeluxe, $deluxeTracks[$i], 85, $sk2, ($i % 2));
+    }
+    is(scalar(keys %{$matchVotes{$akTight}{seedHits}}), 4, 'v1.6.0 _recordAlbumVote tracks 4 unique seed attempt hits');
+    my $msTight  = Plugins::OmniFlow::Albums::_computeAlbumMatchScore($matchVotes{$akTight}, 10, \@tightTracks, 5, ['Rock'], 1);
+    my $msDeluxe = Plugins::OmniFlow::Albums::_computeAlbumMatchScore($matchVotes{$akDeluxe}, 24, \@deluxeTracks, 5, ['Rock'], 1);
+    ok($msTight->{matchScore} > $msDeluxe->{matchScore},
+        sprintf('v1.6.0 size-neutral match score favors 6/10 (%.1f) over 9/24 Deluxe (%.1f)', $msTight->{matchScore}, $msDeluxe->{matchScore}));
+
+    my $matchOut;
+    my $matchState = {
+        client        => MockClient->new('alb_cli2', 'AlbumPlayer2'),
+        cb            => sub { my ($c, $u) = @_; $matchOut = $u; },
+        profile       => { playbackMode => 'albums', mixSource => 'musicip', albumMinTracks => 3, albumMaxTracks => 25, unratedMode => 'allow', albumFallbackMode => 'off' },
+        libraryId     => '',
+        seeds         => [@longAlb[0..4]],
+        seedAlbumKey  => $sk2,
+        albumMode     => 1,
+        albumSeedMode => 'album',
+        albumVotes    => \%matchVotes,
+        selected      => [],
+    };
+    Plugins::OmniFlow::Plugin::_finalizeAlbumSelection($matchState);
+    is(scalar(@$matchOut), 10, 'v1.6.0 _finalizeAlbumSelection selects 10-track TightLP over 24-track DeluxeLP');
+    ok((($matchOut->[0] || '') =~ m{/Tight/1\.flac$}) ? 1 : 0, 'v1.6.0 winning album URLs start with TightLP track 1');
 }
 
 print "1..$tests\n";

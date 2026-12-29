@@ -151,8 +151,10 @@ sub reset_state {
 {
     package MockAlbum;
     sub new         { my ($class, %args) = @_; return bless \%args, $class; }
+    sub id          { return $_[0]->{id}; }
     sub title       { return $_[0]->{title} || ''; }
     sub compilation { return $_[0]->{compilation} ? 1 : 0; }
+    sub tracks      { return $_[0]->{tracks}; }
 }
 
 {
@@ -173,6 +175,8 @@ sub reset_state {
     sub title      { return $_[0]->{title} || ''; }
     sub artistName { return $_[0]->{artist} || ''; }
     sub albumname  { return $_[0]->{album} || ''; }
+    sub disc       { return defined $_[0]->{disc} ? $_[0]->{disc} : 1; }
+    sub tracknum   { return defined $_[0]->{tracknum} ? $_[0]->{tracknum} : 0; }
     sub secs       { return defined $_[0]->{secs} ? $_[0]->{secs} : 200; }
     sub year       { return $_[0]->{year}; }
     sub genre      { return defined $_[0]->{genre} ? MockGenre->new($_[0]->{genre}) : undef; }
@@ -187,8 +191,13 @@ sub reset_state {
         return MockGenreRS->new(@objs);
     }
     sub album      {
-        return undef unless defined $_[0]->{album} || defined $_[0]->{compilation};
-        return MockAlbum->new(title => $_[0]->{album} || '', compilation => $_[0]->{compilation});
+        return undef unless defined $_[0]->{album} || defined $_[0]->{compilation} || defined $_[0]->{albumId};
+        return MockAlbum->new(
+            id          => $_[0]->{albumId},
+            title       => $_[0]->{album} || '',
+            compilation => $_[0]->{compilation},
+            tracks      => $_[0]->{albumTracks},
+        );
     }
     sub persistent {
         my $p = $main::MOCK_PERSISTENT{$_[0]->{url} || ''};
@@ -819,6 +828,7 @@ require "OmniFlow/MixSource/MusicIP.pm";
 require "OmniFlow/Exploration.pm";
 require "OmniFlow/Filters.pm";
 require "OmniFlow/Bias.pm";
+require "OmniFlow/Albums.pm";
 require "OmniFlow/ExternalData.pm";
 require "OmniFlow/Backup.pm";
 $INC{"Plugins/OmniFlow/MixSource/Bliss.pm"} = __FILE__;
@@ -826,6 +836,7 @@ $INC{"Plugins/OmniFlow/MixSource/MusicIP.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/Exploration.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/Filters.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/Bias.pm"} = __FILE__;
+$INC{"Plugins/OmniFlow/Albums.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/ExternalData.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/Backup.pm"} = __FILE__;
 require OmniFlow::Plugin;

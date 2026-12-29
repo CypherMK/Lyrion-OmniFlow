@@ -12,7 +12,7 @@ use Slim::Utils::Misc;
 sub _fetchMusicIpMix {
     my ($state) = @_;
 
-    if (scalar @{$state->{selected}} >= $state->{wanted}) {
+    if (!$state->{albumMode} && scalar @{$state->{selected}} >= $state->{wanted}) {
         Plugins::OmniFlow::Plugin::_finalizeSelection($state);
         return;
     }
@@ -42,11 +42,11 @@ sub _fetchMusicIpMix {
         $sizeOverride = $baseSize < 200 ? 200 : $baseSize;
     }
 
-    if ($fallback eq 'widen_variety') {
+    if (!$state->{albumMode} && $fallback eq 'widen_variety') {
         $variety = $variety + ($state->{attempt} * 2);
         $variety = 9 if $variety > 9;
     }
-    elsif ($seedRetry > 0 || ($hasSmallView && $state->{attempt} > 0)) {
+    elsif ($seedRetry > 0 || (!$state->{albumMode} && $hasSmallView && $state->{attempt} > 0)) {
         # Same seed is being retried or querying a small Library View: widen variety & relax rejectSize
         my $step = $seedRetry > 0 ? $seedRetry : $state->{attempt};
         $variety = $variety + ($step * 2);
