@@ -6,92 +6,119 @@
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: flex-start;
-    gap: 18px;
-    border-bottom: 1px solid var(--list-hover-color, #cbd5e1);
-    margin: 6px 0 14px 0;
+    gap: 16px;
+    border-bottom: 1px solid var(--border-color, #cbd5e1);
+    margin: 6px 0 16px 0;
     padding-bottom: 0;
   }
   .of-tabs {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
   }
+  .of-tabs button.of-tab,
   .of-tab {
     appearance: none;
-    background: var(--list-hover-color, #f1f5f9);
-    border: 1px solid var(--list-hover-color, #cbd5e1);
-    border-bottom: none;
-    border-radius: 5px 5px 0 0;
-    color: var(--text-color, #334155);
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 4px 4px 0 0 !important;
+    color: var(--text-color, #334155) !important;
+    opacity: 0.74;
     cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 500 !important;
     line-height: 1.3;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    min-width: 0 !important;
+    padding: 7px 12px !important;
+    margin: 0;
+    box-shadow: none !important;
   }
+  .of-tabs button.of-tab:hover,
   .of-tab:hover {
-    background: var(--popup-background-color, #e2e8f0);
-    color: var(--text-color, #0f172a);
+    background: var(--list-hover-color, #f1f5f9) !important;
+    color: var(--text-color, #0f172a) !important;
+    opacity: 1;
   }
+  .of-tabs button.of-tab.of-tab-active,
   .of-tab-active {
-    background: var(--background-color, #ffffff);
-    border-color: var(--primary-color, #94a3b8);
-    color: var(--text-color, #0f172a);
+    background: transparent !important;
+    border-bottom: 2px solid var(--active-color, #2563eb) !important;
+    color: var(--text-color, #0f172a) !important;
+    font-weight: 700 !important;
+    opacity: 1;
     margin-bottom: -1px;
-    padding-bottom: 7px;
   }
   .of-tab-default {
     font-weight: 400;
     font-size: 11px;
     color: var(--text-color, #64748b);
-    opacity: 0.72;
+    opacity: 0.65;
     margin-left: 4px;
   }
+  .of-tabs button.of-tab-add,
   .of-tab-add {
-    background: var(--popup-background-color, #ffffff);
-    border: 1px dashed var(--primary-color, #94a3b8);
-    border-bottom: none;
-    border-radius: 5px 5px 0 0;
-    color: var(--text-color, #1d4ed8);
+    background: transparent !important;
+    border: 1px solid var(--border-color, #cbd5e1) !important;
+    border-radius: 4px !important;
+    color: var(--text-color, #1d4ed8) !important;
+    opacity: 0.85;
     cursor: pointer;
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.1;
-    padding: 5px 11px;
+    font-size: 14px;
+    font-weight: 600 !important;
+    line-height: 1;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    min-width: 0 !important;
+    box-shadow: none !important;
+    padding: 4px 9px !important;
+    margin: 0 0 4px 6px;
   }
+  .of-tabs button.of-tab-add:hover,
   .of-tab-add:hover {
-    background: var(--list-hover-color, #eff6ff);
-    border-color: var(--primary-color, #2563eb);
+    background: var(--list-hover-color, #eff6ff) !important;
+    border-color: var(--active-color, #2563eb) !important;
+    opacity: 1;
   }
+  .of-tabs button.of-tab-dup,
   .of-tab-dup {
-    background: var(--popup-background-color, #ffffff);
-    border: 1px solid var(--list-hover-color, #cbd5e1);
-    border-bottom: none;
-    border-radius: 5px 5px 0 0;
-    color: var(--text-color, #334155);
+    background: transparent !important;
+    border: 1px solid var(--border-color, #cbd5e1) !important;
+    border-radius: 4px !important;
+    color: var(--text-color, #334155) !important;
+    opacity: 0.85;
     cursor: pointer;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500 !important;
     line-height: 1.2;
-    padding: 6px 9px;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    min-width: 0 !important;
+    box-shadow: none !important;
+    padding: 5px 9px !important;
+    margin: 0 0 4px 4px;
   }
+  .of-tabs button.of-tab-dup:hover,
   .of-tab-dup:hover {
-    background: var(--list-hover-color, #f1f5f9);
-    color: var(--text-color, #0f172a);
+    background: var(--list-hover-color, #f1f5f9) !important;
+    border-color: var(--active-color, #94a3b8) !important;
+    opacity: 1;
   }
   .of-warn {
     display: none;
     margin-top: 6px;
     padding: 6px 9px;
-    border: 1px solid #fcd34d;
-    background: #fffbeb;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.14);
     border-radius: 4px;
-    color: #92400e;
+    color: var(--text-color, #92400e);
     font-size: 11px;
   }
   .of-warn a {
-    color: #92400e;
+    color: var(--active-color, #92400e);
     font-weight: 600;
     text-decoration: underline;
     margin-left: 6px;
@@ -99,9 +126,9 @@
   .of-general-link {
     font-size: 12px;
     font-weight: 600;
-    color: #1d4ed8;
+    color: var(--active-color, #1d4ed8);
     text-decoration: none;
-    padding: 6px 2px;
+    padding: 7px 2px 8px 2px;
     white-space: nowrap;
   }
   .of-general-link:hover {
@@ -118,10 +145,10 @@
     display: inline-block;
     font-size: 11px;
     font-weight: 600;
-    color: #166534;
+    color: var(--text-color, #166534);
     padding: 2px 6px;
-    border: 1px solid #bbf7d0;
-    background: #f0fdf4;
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    background: rgba(34, 197, 94, 0.14);
     border-radius: 3px;
   }
   .of-settings {
@@ -130,10 +157,10 @@
   .of-section-title {
     margin: 22px 0 8px 0;
     padding: 0 0 5px 0;
-    border-bottom: 1px solid #cbd5e1;
+    border-bottom: 1px solid var(--border-color, #cbd5e1);
     font-size: 13px;
     font-weight: 700;
-    color: #1e293b;
+    color: var(--text-color, #1e293b) !important;
     letter-spacing: 0.01em;
     clear: both;
   }
@@ -178,36 +205,108 @@
     display: block;
     font-size: 11px;
     line-height: 1.35;
-    color: #64748b;
+    color: var(--text-color, #64748b);
+    opacity: 0.72;
     margin-top: 4px;
   }
   .of-row-disabled {
     opacity: 0.52;
   }
+  .of-settings select.stdedit.of-ctrl-enabled,
+  .of-settings input.stdedit.of-ctrl-enabled,
+  .of-settings textarea.stdedit.of-ctrl-enabled,
+  .of-settings input[type="checkbox"].of-ctrl-enabled,
+  .of-settings button.of-ctrl-enabled {
+    color: var(--text-color, inherit) !important;
+    border-bottom-color: var(--text-color, currentColor) !important;
+    opacity: 1 !important;
+    filter: none !important;
+    pointer-events: auto !important;
+    cursor: auto;
+  }
+  .of-settings select.stdedit.of-ctrl-enabled,
+  .of-settings input[type="checkbox"].of-ctrl-enabled,
+  .of-settings button.of-ctrl-enabled {
+    cursor: pointer;
+  }
+  .of-settings .of-ctrl-disabled {
+    pointer-events: none !important;
+    cursor: default !important;
+  }
+  .of-settings select.stdedit:disabled,
+  .of-settings input.stdedit:disabled,
+  .of-settings textarea.stdedit:disabled {
+    opacity: 0.48 !important;
+    cursor: default;
+  }
+  .of-row-disabled select.stdedit,
+  .of-row-disabled input.stdedit,
+  .of-row-disabled textarea.stdedit,
+  .of-row-disabled input[type="checkbox"],
+  .of-row-disabled button.of-ctrl-disabled {
+    opacity: 1 !important;
+  }
+  button.of-btn,
+  .of-btn,
+  .of-actions button.stdclick {
+    background: transparent !important;
+    border: 1px solid var(--border-color, #cbd5e1) !important;
+    border-radius: 4px !important;
+    color: var(--text-color, #334155) !important;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 500 !important;
+    line-height: 1.25;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    min-width: 0 !important;
+    box-shadow: none !important;
+    padding: 4px 9px !important;
+  }
+  button.of-btn:hover:not(:disabled),
+  .of-btn:hover:not(:disabled),
+  .of-actions button.stdclick:hover:not(:disabled) {
+    background: var(--list-hover-color, #f1f5f9) !important;
+    border-color: var(--active-color, #2563eb) !important;
+  }
+  .of-tabs button.of-tab-test,
   .of-tab-test {
-    background: var(--list-hover-color, #eff6ff);
-    border-color: var(--primary-color, #93c5fd);
-    color: var(--text-color, #1d4ed8);
-    margin-left: 6px;
+    background: transparent !important;
+    border: 1px solid var(--active-color, #2563eb) !important;
+    border-bottom: 2px solid var(--active-color, #2563eb) !important;
+    border-radius: 4px !important;
+    color: var(--active-color, #1d4ed8) !important;
+    font-weight: 600 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    min-width: 0 !important;
+    box-shadow: none !important;
+    padding: 5px 11px !important;
+    margin: 0 0 4px 8px;
+    opacity: 0.92;
   }
+  .of-tabs button.of-tab-test:hover,
   .of-tab-test:hover {
-    background: var(--popup-background-color, #dbeafe);
-    color: var(--text-color, #1e3a8a);
+    background: var(--list-hover-color, #eff6ff) !important;
+    color: var(--active-color, #1e3a8a) !important;
+    opacity: 1;
   }
+  .of-tabs button.of-tab-test.of-tab-active,
   .of-tab-test.of-tab-active {
-    background: var(--background-color, #ffffff);
-    border-color: var(--primary-color, #2563eb);
-    color: var(--text-color, #1e3a8a);
+    background: var(--list-hover-color, #eff6ff) !important;
+    border-color: var(--active-color, #2563eb) !important;
+    color: var(--text-color, #1e3a8a) !important;
+    opacity: 1;
   }
   .of-test-summary {
     margin: 14px 0;
     padding: 10px 12px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-color, #cbd5e1);
     border-radius: 5px;
-    background: #f8fafc;
+    background: var(--popup-background-color, #f8fafc);
     font-size: 12px;
     line-height: 1.5;
-    color: #1e293b;
+    color: var(--text-color, #1e293b);
   }
   .of-test-playbar {
     display: flex;
@@ -226,16 +325,17 @@
   .of-test-table td {
     text-align: left;
     padding: 6px 8px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border-color, #e2e8f0);
+    color: var(--text-color, #1e293b);
   }
   .of-test-table th {
-    background: #f1f5f9;
+    background: var(--list-hover-color, #f1f5f9);
     font-weight: 600;
-    color: #334155;
+    color: var(--text-color, #334155);
   }
   .of-score-line {
     font-size: 11px;
-    color: #1e293b;
+    color: var(--text-color, #1e293b);
     line-height: 1.35;
   }
   .of-route-tag {
@@ -244,81 +344,89 @@
     padding: 1px 5px;
     font-size: 10px;
     border-radius: 3px;
-    background: #e2e8f0;
-    color: #334155;
+    background: var(--list-hover-color, #e2e8f0);
+    color: var(--text-color, #334155);
   }
   .of-mini-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
   }
+  button.of-mini-btn,
   .of-mini-btn {
-    padding: 2px 6px;
+    padding: 3px 7px !important;
     font-size: 11px;
-    border: 1px solid #cbd5e1;
-    border-radius: 3px;
-    background: #ffffff;
-    color: #1e293b;
+    font-weight: 500 !important;
+    border: 1px solid var(--border-color, #cbd5e1) !important;
+    border-radius: 3px !important;
+    background: transparent !important;
+    color: var(--text-color, #1e293b) !important;
     cursor: pointer;
     white-space: nowrap;
   }
+  button.of-mini-btn:hover:not(:disabled),
   .of-mini-btn:hover:not(:disabled) {
-    background: #f1f5f9;
-    border-color: #94a3b8;
+    background: var(--list-hover-color, #f1f5f9) !important;
+    border-color: var(--active-color, #94a3b8) !important;
   }
   .of-mini-btn:disabled {
     opacity: 0.45;
     cursor: default;
   }
+  button.of-mini-btn-blocked,
+  button.of-mini-btn-blocked:disabled,
   .of-mini-btn-blocked,
   .of-mini-btn-blocked:disabled {
-    background: #fee2e2;
-    border-color: #fca5a5;
-    color: #991b1b;
+    background: rgba(239, 68, 68, 0.16) !important;
+    border-color: rgba(239, 68, 68, 0.45) !important;
+    color: var(--text-color, #991b1b) !important;
     opacity: 0.9;
     cursor: default;
   }
+  button.of-undo-btn,
   .of-undo-btn {
     margin-left: 8px;
-    padding: 2px 7px;
+    padding: 2px 7px !important;
     font-size: 11px;
-    border: 1px solid #93c5fd;
-    border-radius: 3px;
-    background: #ffffff;
-    color: #1e3a8a;
+    font-weight: 500 !important;
+    border: 1px solid var(--active-color, #93c5fd) !important;
+    border-radius: 3px !important;
+    background: transparent !important;
+    color: var(--active-color, #1e3a8a) !important;
     cursor: pointer;
   }
+  button.of-undo-btn:hover,
   .of-undo-btn:hover {
-    background: #dbeafe;
+    background: var(--list-hover-color, #dbeafe) !important;
   }
   .of-status-inline {
     margin: 8px 0;
     padding: 6px 10px;
     font-size: 12px;
     border-radius: 4px;
-    border: 1px solid #bfdbfe;
-    background: #eff6ff;
-    color: #1e3a8a;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+    background: rgba(59, 130, 246, 0.14);
+    color: var(--text-color, #1e3a8a);
   }
   .of-rejected-box {
     margin-top: 10px;
     padding: 8px 10px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-color, #e2e8f0);
     border-radius: 4px;
-    background: #f8fafc;
+    background: var(--popup-background-color, #f8fafc);
     font-size: 12px;
   }
   .of-rejected-box summary {
     cursor: pointer;
     font-weight: 600;
-    color: #334155;
+    color: var(--text-color, #334155);
   }
   .of-rejected-list {
     list-style: none;
     margin: 6px 0 0 0;
     padding: 0;
     font-size: 11px;
-    color: #475569;
+    color: var(--text-color, #475569);
     line-height: 1.45;
   }
   .of-rejected-item {
@@ -328,34 +436,34 @@
     justify-content: space-between;
     gap: 8px;
     padding: 4px 0;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-color, #e2e8f0);
   }
   .of-rejected-track {
     flex: 1 1 220px;
-    color: #0f172a;
+    color: var(--text-color, #0f172a);
     font-weight: 500;
   }
   .of-rejected-reason {
     display: inline-block;
     padding: 1px 6px;
     border-radius: 3px;
-    background: #fee2e2;
-    color: #991b1b;
+    background: rgba(239, 68, 68, 0.16);
+    color: var(--text-color, #991b1b);
     font-size: 11px;
     white-space: nowrap;
   }
   .of-top5-box {
     margin-top: 8px;
     padding: 8px 10px;
-    border: 1px solid #bfdbfe;
+    border: 1px solid rgba(59, 130, 246, 0.45);
     border-radius: 4px;
-    background: #eff6ff;
+    background: rgba(59, 130, 246, 0.1);
     font-size: 12px;
   }
   .of-top5-box summary {
     cursor: pointer;
     font-weight: 600;
-    color: #1e3a8a;
+    color: var(--text-color, #1e3a8a);
   }
   .of-top5-target {
     display: flex;
@@ -364,7 +472,7 @@
     gap: 6px;
     margin: 8px 0 4px 0;
     font-size: 11px;
-    color: #1e293b;
+    color: var(--text-color, #1e293b);
   }
   .of-top5-list {
     margin-top: 6px;
@@ -376,13 +484,13 @@
     justify-content: space-between;
     gap: 8px;
     padding: 5px 0;
-    border-top: 1px solid #dbeafe;
+    border-top: 1px solid var(--border-color, #dbeafe);
     font-size: 12px;
   }
   .of-live-panel {
     margin-top: 24px;
     padding-top: 14px;
-    border-top: 2px solid #cbd5e1;
+    border-top: 1px solid var(--border-color, #cbd5e1);
   }
   .of-live-toolbar {
     display: flex;
@@ -397,45 +505,62 @@
   .of-genre-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 4px;
+    gap: 5px;
+    margin-top: 6px;
   }
+  .of-genre-chips button.of-genre-chip,
   .of-genre-chip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 2px 7px;
-    border: 1px solid #cbd5e1;
-    border-radius: 4px;
-    background: #ffffff;
-    color: #1e293b;
+    padding: 3px 8px !important;
+    border: 1px solid var(--border-color, #cbd5e1) !important;
+    border-radius: 4px !important;
+    background: var(--list-hover-color, #f1f5f9) !important;
+    color: var(--text-color, #1e293b) !important;
     font-size: 11px;
+    font-weight: 400 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    min-width: 0 !important;
+    box-shadow: none !important;
     cursor: pointer;
+    line-height: 1.25;
   }
-  .of-genre-chip:hover:not(:disabled) {
-    border-color: #2563eb;
-    background: #eff6ff;
-    color: #1d4ed8;
+  .of-genre-chips button.of-genre-chip:hover:not(:disabled):not(.of-ctrl-disabled),
+  .of-genre-chip:hover:not(:disabled):not(.of-ctrl-disabled) {
+    border-color: var(--active-color, #2563eb) !important;
+    background: var(--popup-background-color, #e2e8f0) !important;
+    color: var(--text-color, #0f172a) !important;
   }
+  .of-genre-chips button.of-genre-chip.is-used,
   .of-genre-chip.is-used {
-    border-color: #93c5fd;
-    background: #eff6ff;
-    color: #1d4ed8;
+    border-color: var(--active-color, #2563eb) !important;
+    background: var(--popup-background-color, #eff6ff) !important;
+    color: var(--text-color, #1d4ed8) !important;
+    opacity: 0.72 !important;
   }
-  .of-genre-chip:disabled {
+  .of-genre-chip:disabled,
+  .of-genre-chip.of-ctrl-disabled {
     opacity: 0.55;
     cursor: default;
+    pointer-events: none !important;
+  }
+  .of-row-disabled .of-genre-chip:disabled,
+  .of-row-disabled .of-genre-chip.of-ctrl-disabled {
+    opacity: 0.9 !important;
   }
   .of-genre-chip-count {
-    color: #64748b;
+    color: var(--text-color, #64748b);
+    opacity: 0.65;
     font-size: 10px;
   }
   details.of-live-round {
     margin-bottom: 8px;
     padding: 8px 12px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-color, #cbd5e1);
     border-radius: 5px;
-    background: #ffffff;
+    background: var(--popup-background-color, #ffffff);
   }
   details.of-live-round[open] {
     margin-bottom: 12px;
@@ -445,7 +570,7 @@
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-color, #0f172a);
     margin: 0;
   }
   details.of-live-round[open] > summary.of-live-round-head {
@@ -455,7 +580,8 @@
     display: block;
     font-size: 11px;
     font-weight: 400;
-    color: #475569;
+    color: var(--text-color, #475569);
+    opacity: 0.78;
     margin-top: 3px;
     white-space: nowrap;
     overflow: hidden;
@@ -471,8 +597,9 @@
     justify-content: space-between;
     gap: 8px;
     padding: 5px 0;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--border-color, #f1f5f9);
     font-size: 12px;
+    color: var(--text-color, #1e293b);
   }
   .of-live-track-main {
     flex: 1 1 280px;
@@ -877,7 +1004,7 @@
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_GENRE_JOURNEY" desc="PLUGIN_OMNIFLOW_GENRE_JOURNEY_DESC" %]
-      <input type="text" class="stdedit" id="pf_genreJourney" size="36" maxlength="500">
+      <input type="text" class="stdedit" id="pf_genreJourney" size="36" maxlength="500" spellcheck="false">
       <button type="button" class="of-btn" id="ofJourneyExampleBtn">[% "PLUGIN_OMNIFLOW_GENRE_JOURNEY_EXAMPLE_BTN" | string %]</button>
       [% IF libraryGenres && libraryGenres.size %]
         <div class="of-genre-picker" id="ofGenrePickerWrap">
@@ -1347,11 +1474,48 @@
     }
 
     function setRowDisabled(ids, isDisabled) {
+      var disabled = !!isDisabled;
       var rows = [];
       ids.forEach(function (id) {
         var el = document.getElementById(id);
         if (!el) return;
-        el.disabled = !!isDisabled;
+        // Never leave native HTML 'disabled' toggled on dynamic controls: Material Skin
+        // can keep <select> visually grey and unselectable until a full page reload.
+        el.disabled = false;
+        if (el.removeAttribute) {
+          el.removeAttribute('disabled');
+        }
+        var tag = String(el.tagName || '').toUpperCase();
+        var type = String(el.type || '').toLowerCase();
+        var isTextLike = (tag === 'TEXTAREA') || (tag === 'INPUT' && type !== 'checkbox' && type !== 'radio' && type !== 'button');
+        if (isTextLike) {
+          el.readOnly = disabled;
+        }
+        if (el.setAttribute && el.removeAttribute) {
+          if (disabled) {
+            el.setAttribute('aria-disabled', 'true');
+            el.setAttribute('tabindex', '-1');
+          } else {
+            el.removeAttribute('aria-disabled');
+            el.removeAttribute('tabindex');
+          }
+        }
+        if (el.classList && el.classList.add && el.classList.remove) {
+          if (disabled) {
+            el.classList.add('of-ctrl-disabled');
+            el.classList.remove('of-ctrl-enabled');
+          } else {
+            el.classList.remove('of-ctrl-disabled');
+            el.classList.remove('disabled');
+            el.classList.add('of-ctrl-enabled');
+          }
+        }
+        if (el.style) {
+          el.style.opacity = '';
+          el.style.color = '';
+          el.style.pointerEvents = disabled ? 'none' : '';
+          el.style.filter = '';
+        }
         var node = el.parentNode;
         var row = null;
         while (node && node.id !== 'ofProfileForm') {
@@ -1367,7 +1531,7 @@
       });
       rows.forEach(function (row) {
         var cls = String(row.className || '').replace(/\s*\bof-row-disabled\b/g, '');
-        row.className = isDisabled ? (cls + ' of-row-disabled').replace(/^\s+/, '') : cls;
+        row.className = disabled ? (cls + ' of-row-disabled').replace(/^\s+/, '') : cls;
       });
     }
 
@@ -1427,14 +1591,36 @@
       }
       var btns = wrap.querySelectorAll('button.of-genre-chip');
       for (var k = 0; k < btns.length; k++) {
-        var g = String(btns[k].getAttribute('data-genre') || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+        var btn = btns[k];
+        var g = String(btn.getAttribute('data-genre') || '').replace(/^\s+|\s+$/g, '').toLowerCase();
         var isUsed = !!used[g];
-        if (isUsed) {
-          btns[k].classList.add('is-used');
-        } else {
-          btns[k].classList.remove('is-used');
+        var isChipDisabled = !!routeDisabled || isUsed;
+        btn.disabled = false;
+        if (btn.removeAttribute) btn.removeAttribute('disabled');
+        if (btn.classList) {
+          if (isUsed) btn.classList.add('is-used');
+          else btn.classList.remove('is-used');
+          if (isChipDisabled) {
+            btn.classList.add('of-ctrl-disabled');
+            btn.classList.remove('of-ctrl-enabled');
+          } else {
+            btn.classList.remove('of-ctrl-disabled');
+            btn.classList.remove('disabled');
+            btn.classList.add('of-ctrl-enabled');
+          }
         }
-        btns[k].disabled = !!routeDisabled || isUsed;
+        if (btn.setAttribute && btn.removeAttribute) {
+          if (isChipDisabled) {
+            btn.setAttribute('aria-disabled', 'true');
+            btn.setAttribute('tabindex', '-1');
+          } else {
+            btn.removeAttribute('aria-disabled');
+            btn.removeAttribute('tabindex');
+          }
+        }
+        if (btn.style) {
+          btn.style.pointerEvents = isChipDisabled ? 'none' : '';
+        }
       }
     }
 
@@ -2763,43 +2949,59 @@
       loadActiveIntoForm();
     }
 
+    function handleFormControlChange(e) {
+      var target = e && e.target;
+      var tid = target && target.id;
+      if (tid === 'pf_libraryViewPicker') {
+        var idInput = document.getElementById('pf_libraryViewId');
+        if (idInput && target.value) idInput.value = target.value;
+      }
+      try {
+        readFormIntoActive();
+      } catch (err) {}
+      if (tid === 'pf_name') renderTabs();
+      if (tid === 'pf_tasteSource') updateTasteWarning();
+      if (tid === 'pf_popularityMode' || tid === 'pf_popularitySource') updatePopularityWarning();
+      if (tid === 'pf_mixSource') updateMixSourceControls();
+      if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney') {
+        updateYearSourceWarning();
+        updateDependentRowStates();
+      }
+      if (tid === 'pf_excludedArtists' || tid === 'pf_excludedTracks' || tid === 'pf_excludedTitleKeywords') {
+        refreshExclusionButtons();
+      }
+    }
+
     var formContainer = document.getElementById('ofProfileForm');
     if (formContainer) {
-      formContainer.addEventListener('change', function (e) {
-        if (e.target && e.target.id === 'pf_libraryViewPicker') {
-          var idInput = document.getElementById('pf_libraryViewId');
-          if (idInput && e.target.value) idInput.value = e.target.value;
-        }
-        readFormIntoActive();
-        if (e.target && e.target.id === 'pf_name') renderTabs();
-        if (e.target && e.target.id === 'pf_tasteSource') {
+      // Use capture phase so skin/extension listeners calling stopPropagation cannot block row updates.
+      formContainer.addEventListener('change', handleFormControlChange, true);
+      formContainer.addEventListener('input', handleFormControlChange, true);
+    }
+
+    // Direct bindings on mode/toggle controls cover skins or browsers that only fire non-bubbling or deferred updates.
+    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_yearSource', 'pf_mixGenre'].forEach(function (ctrlId) {
+      var ctrl = document.getElementById(ctrlId);
+      if (!ctrl) return;
+      var syncCtrl = function () {
+        handleFormControlChange({ target: ctrl });
+        setTimeout(function () {
+          try { readFormIntoActive(); } catch (err) {}
+          updateMixSourceControls();
           updateTasteWarning();
-          updateDependentRowStates();
-        }
-        if (e.target && (e.target.id === 'pf_popularityMode' || e.target.id === 'pf_popularitySource')) {
           updatePopularityWarning();
-          updateDependentRowStates();
-        }
-        if (e.target && e.target.id === 'pf_mixSource') updateMixSourceControls();
-        if (e.target && (e.target.id === 'pf_libraryViewMode' || e.target.id === 'pf_unratedMode' || e.target.id === 'pf_minYear' || e.target.id === 'pf_maxYear' || e.target.id === 'pf_yearSource' || e.target.id === 'pf_mixGenre' || e.target.id === 'pf_journeyMode')) {
           updateYearSourceWarning();
           updateDependentRowStates();
-        }
-      });
-      formContainer.addEventListener('input', function (e) {
-        readFormIntoActive();
-        if (e.target && e.target.id === 'pf_name') renderTabs();
-        if (e.target && (e.target.id === 'pf_minYear' || e.target.id === 'pf_maxYear')) {
-          updateYearSourceWarning();
-          updateDependentRowStates();
-        }
-        if (e.target && (e.target.id === 'pf_excludedArtists' || e.target.id === 'pf_excludedTracks' || e.target.id === 'pf_excludedTitleKeywords')) {
-          refreshExclusionButtons();
-        }
-        if (e.target && e.target.id === 'pf_genreJourney') {
-          var jEl = document.getElementById('pf_journeyMode');
-          updateGenreChipStates(!jEl || jEl.value !== 'genre_journey');
-        }
+        }, 0);
+      };
+      ctrl.addEventListener('change', syncCtrl);
+      ctrl.addEventListener('input', syncCtrl);
+    });
+
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('pageshow', function () {
+        updateMixSourceControls();
+        updateDependentRowStates();
       });
     }
 
@@ -2827,9 +3029,20 @@
       });
     }
 
+    if (formContainer) {
+      formContainer.addEventListener('click', function (e) {
+        var t = e && e.target;
+        if (t && t.getAttribute && t.getAttribute('aria-disabled') === 'true') {
+          if (e.preventDefault) e.preventDefault();
+          return;
+        }
+      }, true);
+    }
+
     var journeyExBtn = document.getElementById('ofJourneyExampleBtn');
     if (journeyExBtn) {
       journeyExBtn.onclick = function () {
+        if (journeyExBtn.getAttribute && journeyExBtn.getAttribute('aria-disabled') === 'true') return;
         var gjEl = document.getElementById('pf_genreJourney');
         if (!gjEl) return;
         gjEl.value = 'Rock|Indie, Pop, Dance|Electronic, Hip-Hop|Rap';
@@ -2847,7 +3060,7 @@
         while (btn && btn !== genreChipsWrap && btn.tagName !== 'BUTTON') {
           btn = btn.parentNode;
         }
-        if (!btn || btn === genreChipsWrap || btn.disabled) return;
+        if (!btn || btn === genreChipsWrap || btn.disabled || (btn.getAttribute && btn.getAttribute('aria-disabled') === 'true')) return;
         var genreName = btn.getAttribute('data-genre') || '';
         var gjEl = document.getElementById('pf_genreJourney');
         if (!genreName || !gjEl) return;
