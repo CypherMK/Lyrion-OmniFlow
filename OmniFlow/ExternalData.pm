@@ -1227,7 +1227,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.6.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.6.1 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -1488,7 +1488,7 @@ sub _queueSimilarArtistsFetch {
         my $mbUrl = 'https://musicbrainz.org/ws/2/artist/?query='
             . uri_escape_utf8('artist:"' . $qArtist . '"')
             . '&fmt=json&limit=1';
-        my $ua = 'Lyrion-OmniFlow/1.6.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+        my $ua = 'Lyrion-OmniFlow/1.6.1 (https://github.com/CypherMK/Lyrion-OmniFlow)';
         push @musicbrainzYearQueue, {
             cacheKey => $ck,
             url      => $mbUrl,

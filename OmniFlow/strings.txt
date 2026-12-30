@@ -1462,6 +1462,62 @@ PLUGIN_OMNIFLOW_PLAYBACK_MODE_ALBUMS
 	ES	Álbumes completos
 	IT	Album completi
 
+PLUGIN_OMNIFLOW_PLAYBACK_MODE_HIGHLIGHTS
+	EN	Album highlights
+	NL	Album-highlights
+	DE	Album-Highlights
+	FR	Temps forts d'album
+	ES	Destacados del álbum
+	IT	Highlight dell'album
+
+PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT
+	EN	Highlights per album
+	NL	Highlights per album
+	DE	Highlights pro Album
+	FR	Titres forts par album
+	ES	Destacados por álbum
+	IT	Highlight per album
+
+PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT_DESC
+	EN	When Album highlights is selected, queue only this many top tracks from the chosen album ranked by local rating, global popularity, and mix votes (1-12, default 4).
+	NL	Wanneer Album-highlights is gekozen, voeg alleen dit aantal beste nummers van het gekozen album toe op basis van rating, populariteit en mix-stemmen (1-12, standaard 4).
+	DE	Bei Album-Highlights werden nur so viele Top-Titel des gewählten Albums eingereiht, bewertet nach Rating, Popularität und Mix-Stimmen (1-12, Standard 4).
+	FR	En mode Temps forts d'album, ajoute uniquement ce nombre de meilleurs titres classés par note locale, popularité et votes (1-12, défaut 4).
+	ES	En modo Destacados del álbum, añade solo esta cantidad de mejores pistas ordenadas por puntuación, popularidad y votos (1-12, pred. 4).
+	IT	In modalità Highlight dell'album, accoda solo questi brani migliori ordinati per voto locale, popolarità e mix (1-12, pred. 4).
+
+PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_ORDER
+	EN	Highlight order
+	NL	Volgorde van highlights
+	DE	Highlight-Reihenfolge
+	FR	Ordre des temps forts
+	ES	Orden de destacados
+	IT	Ordine highlight
+
+PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_ORDER_DESC
+	EN	Choose whether selected highlights play in original album order or highest score first.
+	NL	Kies of de gekozen highlights in originele albumvolgorde of hoogste score eerst spelen.
+	DE	Wähle, ob die Highlights in Original-Albumreihenfolge oder nach höchster Punktzahl gespielt werden.
+	FR	Choisissez si les titres forts jouent dans l'ordre de l'album ou par meilleur score.
+	ES	Elige si los destacados se reproducen en el orden del álbum o por mayor puntuación.
+	IT	Scegli se riprodurre gli highlight nell'ordine dell'album o per punteggio più alto.
+
+PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_ORDER_ALBUM
+	EN	Original album order
+	NL	Originele albumvolgorde
+	DE	Original-Albumreihenfolge
+	FR	Ordre de l'album
+	ES	Orden original del álbum
+	IT	Ordine originale dell'album
+
+PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_ORDER_SCORE
+	EN	Highest score first
+	NL	Hoogste score eerst
+	DE	Höchste Punktzahl zuerst
+	FR	Meilleur score d'abord
+	ES	Mayor puntuación primero
+	IT	Punteggio più alto prima
+
 PLUGIN_OMNIFLOW_ALBUM_MIN_TRACKS
 	EN	Minimum album tracks
 	NL	Minimaal aantal nummers
@@ -1631,12 +1687,28 @@ PLUGIN_OMNIFLOW_ALBUM_FALLBACK_AUTO
 	IT	Auto (Last.fm / ListenBrainz), poi genere
 
 PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE
-	EN	Track Mode only - disabled while Full Albums is selected.
-	NL	Alleen bij Nummers - uitgeschakeld bij Hele albums.
-	DE	Nur im Track-Modus - bei Ganzen Alben deaktiviert.
-	FR	Mode pistes uniquement - désactivé en mode Albums complets.
-	ES	Solo en modo pistas - desactivado en Álbumes completos.
-	IT	Solo in modalità brani - disattivato in Album completi.
+	EN	Track Mode only - disabled in album modes.
+	NL	Alleen bij Nummers - uitgeschakeld in albummodi.
+	DE	Nur im Track-Modus - in Alben-Modi deaktiviert.
+	FR	Mode pistes uniquement - désactivé en modes album.
+	ES	Solo en modo pistas - desactivado en modos de álbum.
+	IT	Solo in modalità brani - disattivato nelle modalità album.
+
+PLUGIN_OMNIFLOW_ALBUM_TASTE_NOTE
+	EN	In album modes, your taste profile blends into album ranking and (in Album Highlights) track scoring.
+	NL	In albummodi weegt je smaakprofiel mee bij het kiezen van albums en (bij Album highlights) bij de selectie van nummers.
+	DE	In Alben-Modi fliesst dein Geschmacksprofil in die Albenwahl und (bei Album-Highlights) in die Titelauswahl ein.
+	FR	En modes album, votre profil de goût influence le choix des albums et (en Highlights) la sélection des titres.
+	ES	En modos de álbum, tu perfil de gustos influye en la elección del álbum y (en Destacados) en la selección de pistas.
+	IT	Nelle modalità album, il profilo gusti incide sulla scelta degli album e (in Highlight) sulla selezione dei brani.
+
+PLUGIN_OMNIFLOW_ALBUM_POP_NOTE
+	EN	In album modes: Prefer hits boosts albums with hits; Hits only checks an album strongest hit (fail-open while cache warms). Album Highlights always uses popularity and fetches missing scores for the winning album in the background.
+	NL	In albummodi: Voorkeur voor hits geeft albums met hits voorrang; Alleen hits kijkt naar de sterkste hit van het album (faalt open tijdens opwarmen). Album highlights haalt ontbrekende scores voor het gekozen album op de achtergrond op.
+	DE	In Alben-Modi: Hits bevorzugen hebt Alben mit Hits hervor; Nur Hits prüft den stärksten Hit (fail-open beim Cache-Aufbau). Album-Highlights lädt fehlende Werte für das gewählte Album im Hintergrund.
+	FR	En modes album : Préférer les hits favorise les albums avec hits; Hits uniquement vérifie le meilleur hit (sans bloquer pendant la mise en cache). Album Highlights récupère les scores manquants en arrière-plan.
+	ES	En modos de álbum: Preferir éxitos prioriza álbumes con éxitos; Solo éxitos comprueba el mayor éxito (sin bloquear durante la caché). Destacados consulta los datos faltantes en segundo plano.
+	IT	Nelle modalità album: Preferisci hit favorisce album con hit; Solo hit controlla la hit più forte (senza bloccare durante la cache). Album Highlights recupera i dati mancanti in background.
 
 PLUGIN_OMNIFLOW_SEC_YEAR
 	EN	Year & Decade Filter

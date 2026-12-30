@@ -180,18 +180,23 @@ sub _recordAlbumVote {
         repTrack => $track,
         votes    => 0,
         scoreSum => 0,
-        seenUrls => {},
-        seedHits => {},
+        seenUrls  => {},
+        seedHits  => {},
+        voteByUrl => {},
     });
 
     my $seedTag = defined $attemptIdx ? "$attemptIdx" : '0';
     $entry->{seedHits}{$seedTag} = 1;
 
     my $u = $track->url;
+    my $sc = defined $score ? $score : 50;
+    if (!defined $entry->{voteByUrl}{$u} || $sc > $entry->{voteByUrl}{$u}) {
+        $entry->{voteByUrl}{$u} = $sc;
+    }
     return if $entry->{seenUrls}{$u};
     $entry->{seenUrls}{$u} = 1;
     $entry->{votes}++;
-    $entry->{scoreSum} += (defined $score ? $score : 50);
+    $entry->{scoreSum} += $sc;
 }
 
 sub _rankVotedAlbums {
@@ -208,10 +213,216 @@ sub _rankVotedAlbums {
     } values %$votesRef;
 }
 
+# Summarize cached global popularity over an album's tracks without triggering network calls.
+sub _getAlbumPopularitySummary {
+    my ($tracksRef, $profile) = @_;
+    return {
+        maxPop     => 0,
+        avgPop     => 0,
+        albumPop   => 0,
+        popCount   => 0,
+        hasAnyData => 0,
+        anyPending => 0,
+        allCached  => 0,
+        byUrl      => {},
+        needLastFm => 0,
+        needDeezer => 0,
+    } unless $tracksRef && ref $tracksRef eq 'ARRAY' && @$tracksRef;
+    my $popProfile = { %{ $profile || {} }, popularitySource => (($profile && $profile->{popularitySource}) ? $profile->{popularitySource} : 'auto') };
+    my ($maxPop, $sumPop, $popCount, $hasAnyData, $anyPending, $allCached, $needLfm, $needDz) = (0, 0, 0, 0, 0, 1, 0, 0);
+    my %byUrl;
+    for my $tr (@$tracksRef) {
+        next unless $tr;
+        my $u = eval { $tr->url } || '';
+        my $info = eval { Plugins::OmniFlow::ExternalData::_getTrackPopularityScore($tr, $popProfile) };
+        if (!$info || ref $info ne 'HASH') {
+            $allCached = 0;
+            next;
+        }
+        my $sc = defined $info->{score} ? int($info->{score}) : 0;
+        $maxPop = $sc if $sc > $maxPop;
+        if ($sc > 0) {
+            $sumPop += $sc;
+            $popCount++;
+        }
+        $hasAnyData = 1 if $info->{hasAnyData};
+        $anyPending = 1 if $info->{pending};
+        $allCached  = 0 if !$info->{hasAnyData} || $info->{pending};
+        $needLfm    = 1 if $info->{needLastFm};
+        $needDz     = 1 if $info->{needDeezer};
+        $byUrl{$u}  = $info if length $u;
+    }
+    my $avgPop   = $popCount > 0 ? int(($sumPop / $popCount) + 0.5) : 0;
+    my $albumPop = $popCount > 0 ? int((0.60 * $maxPop) + (0.40 * $avgPop) + 0.5) : 0;
+    return {
+        maxPop     => $maxPop,
+        avgPop     => $avgPop,
+        albumPop   => $albumPop,
+        popCount   => $popCount,
+        hasAnyData => $hasAnyData,
+        anyPending => $anyPending,
+        allCached  => $allCached,
+        byUrl      => \%byUrl,
+        needLastFm => $needLfm,
+        needDeezer => $needDz,
+    };
+}
+
+# Summarize cached personal taste affinity (ListenBrainz / Last.fm) over an album's tracks.
+sub _getAlbumTasteSummary {
+    my ($tracksRef, $profile) = @_;
+    my $tasteSrc = ($profile && $profile->{tasteSource}) ? $profile->{tasteSource} : 'off';
+    my $tasteWt  = ($profile && defined $profile->{tasteWeight}) ? int($profile->{tasteWeight}) : 0;
+    return { score => 0, basis => 'off', active => 0, hits => 0 }
+        unless $tasteSrc ne 'off' && $tasteWt > 0 && $tracksRef && ref $tracksRef eq 'ARRAY' && @$tracksRef;
+    my ($maxT, $sumT, $hits) = (0, 0, 0);
+    my $basis = 'artist';
+    for my $tr (@$tracksRef) {
+        next unless $tr;
+        my $td = eval { Plugins::OmniFlow::ExternalData::_getTasteScoreDetails($tr, $profile) };
+        next unless $td && ref $td eq 'HASH';
+        my $sc = defined $td->{score} ? int($td->{score}) : 0;
+        if ($sc > 0) {
+            $sumT += $sc;
+            $hits++;
+            if ($sc > $maxT) {
+                $maxT = $sc;
+                $basis = $td->{basis} || 'artist';
+            }
+        }
+    }
+    my $avgT  = $hits > 0 ? ($sumT / $hits) : 0;
+    my $score = $maxT > 0 ? int((0.60 * $maxT) + (0.40 * $avgT) + 0.5) : 0;
+    return {
+        score  => $score,
+        basis  => $hits > 0 ? $basis : 'artist',
+        active => 1,
+        hits   => $hits,
+    };
+}
+
+# Select top N highlight tracks from an album using local rating, cached global popularity, taste profile, and mix votes.
+# Returns (\@selectedTracks, \%scoreByUrl).
+sub _selectAlbumHighlights {
+    my ($tracksRef, $metaMap, $profile, $voteByUrlRef, $popByUrlRef) = @_;
+    return ([], {}) unless $tracksRef && ref $tracksRef eq 'ARRAY' && @$tracksRef;
+    $profile ||= {};
+    $metaMap ||= {};
+    $voteByUrlRef ||= {};
+    $popByUrlRef  ||= {};
+
+    my @ordered = _sortAlbumTracks($tracksRef);
+    return ([], {}) unless @ordered;
+
+    my $limit = defined $profile->{albumHighlightsCount} ? int($profile->{albumHighlightsCount}) : 4;
+    $limit = 1 if $limit < 1;
+    $limit = 12 if $limit > 12;
+    my $orderMode   = (($profile->{albumHighlightsOrder} || 'album_order') eq 'score') ? 'score' : 'album_order';
+    my $minRating   = defined $profile->{minRating} ? int($profile->{minRating}) : 0;
+    my $unratedMode = $profile->{unratedMode} || 'allow';
+    my $popProfile  = { %$profile, popularitySource => ($profile->{popularitySource} || 'auto') };
+    my $tasteSrc    = $profile->{tasteSource} || 'off';
+    my $tasteWt     = defined $profile->{tasteWeight} ? int($profile->{tasteWeight}) : 0;
+    $tasteWt = 0 if $tasteWt < 0;
+    $tasteWt = 100 if $tasteWt > 100;
+    my $tasteActive = ($tasteSrc ne 'off' && $tasteWt > 0) ? 1 : 0;
+    my $tasteNormW  = $tasteActive ? (0.25 * ($tasteWt / 100)) : 0;
+
+    my (@tier1, @unratedFill, @belowMin);
+    my $idx = 0;
+    for my $tr (@ordered) {
+        my $u = eval { $tr->url } || '';
+        my $rating = Plugins::OmniFlow::Filters::_getTrackRating($tr, $metaMap);
+        my $hasRating = (defined $rating && $rating > 0) ? 1 : 0;
+        my $popInfo = (length($u) && ref $popByUrlRef->{$u} eq 'HASH')
+            ? $popByUrlRef->{$u}
+            : eval { Plugins::OmniFlow::ExternalData::_getTrackPopularityScore($tr, $popProfile) };
+        my $popScore = ($popInfo && ref $popInfo eq 'HASH' && defined $popInfo->{score}) ? int($popInfo->{score}) : 0;
+        my $hasPop = ($popScore > 0) ? 1 : 0;
+        my $voteScore = (length($u) && defined $voteByUrlRef->{$u}) ? int($voteByUrlRef->{$u}) : 0;
+        my $hasVote = ($voteScore > 0) ? 1 : 0;
+        my $tasteScore = 0;
+        my $tasteBasis = 'off';
+        my $hasTaste   = 0;
+        if ($tasteActive) {
+            my $td = eval { Plugins::OmniFlow::ExternalData::_getTasteScoreDetails($tr, $profile) };
+            if ($td && ref $td eq 'HASH') {
+                $tasteScore = defined $td->{score} ? int($td->{score}) : 0;
+                $tasteBasis = $td->{basis} || 'artist';
+                $hasTaste   = ($tasteScore > 0) ? 1 : 0;
+            }
+        }
+
+        my $sSum = 0;
+        my $wSum = 0;
+        if ($hasRating) { $sSum += $rating * 0.50;          $wSum += 0.50; }
+        if ($hasPop)    { $sSum += $popScore * 0.35;        $wSum += 0.35; }
+        if ($hasVote)   { $sSum += $voteScore * 0.15;       $wSum += 0.15; }
+        if ($hasTaste)  { $sSum += $tasteScore * $tasteNormW; $wSum += $tasteNormW; }
+        my $score = ($wSum > 0) ? ($sSum / $wSum) : 0;
+        $score += 2 if $hasRating && $hasPop;
+
+        my $secs = eval { $tr->can('secs') ? $tr->secs : 0 } || 0;
+        $score -= 25 if $secs > 0 && $secs < 60;
+
+        my $entry = {
+            track      => $tr,
+            url        => $u,
+            origIdx    => $idx,
+            score      => $score,
+            popScore   => $popScore,
+            voteScore  => $voteScore,
+            tasteScore => $tasteScore,
+            tasteBasis => $tasteBasis,
+            rating     => $hasRating ? int($rating) : undef,
+        };
+        if ($hasRating && $minRating > 0 && $rating < $minRating) {
+            push @belowMin, $entry;
+        }
+        elsif (!$hasRating && $unratedMode ne 'allow') {
+            push @unratedFill, $entry;
+        }
+        else {
+            push @tier1, $entry;
+        }
+        $idx++;
+    }
+
+    my @sortedTier1 = sort { ($b->{score} <=> $a->{score}) || ($a->{origIdx} <=> $b->{origIdx}) } @tier1;
+    my @sortedFill  = sort { ($b->{score} <=> $a->{score}) || ($a->{origIdx} <=> $b->{origIdx}) } @unratedFill;
+    my @ranked      = (@sortedTier1, @sortedFill);
+    if (!@ranked && @belowMin) {
+        @ranked = sort { ($b->{score} <=> $a->{score}) || ($a->{origIdx} <=> $b->{origIdx}) } @belowMin;
+    }
+
+    my $take = scalar(@ranked) < $limit ? scalar(@ranked) : $limit;
+    my @picked = $take > 0 ? @ranked[0 .. ($take - 1)] : ();
+    if ($orderMode eq 'album_order') {
+        @picked = sort { $a->{origIdx} <=> $b->{origIdx} } @picked;
+    }
+
+    my @outTracks;
+    my %infoByUrl;
+    for my $item (@picked) {
+        push @outTracks, $item->{track};
+        $infoByUrl{$item->{url}} = {
+            score      => int($item->{score} + 0.5),
+            pop        => $item->{popScore},
+            vote       => $item->{voteScore},
+            taste      => $item->{tasteScore},
+            tasteBasis => $item->{tasteBasis},
+        } if length($item->{url});
+    }
+    return (\@outTracks, \%infoByUrl);
+}
+
 # Size-neutral album match score (0-100): normalizes hit coverage by album size so
 # bloated 24-track Deluxe editions never beat tighter 10-track studio albums on raw vote count.
+# Optionally blends cached taste profile and global popularity preference.
 sub _computeAlbumMatchScore {
-    my ($cand, $trackCount, $tracksRef, $consensusDenom, $seedGenresRef, $useFamilies) = @_;
+    my ($cand, $trackCount, $tracksRef, $consensusDenom, $seedGenresRef, $useFamilies, $profile, $extraOpts) = @_;
+    $profile   ||= {};
+    $extraOpts ||= {};
     my $votes       = ($cand && $cand->{votes}) ? int($cand->{votes}) : 0;
     my $avgAcoustic = $votes > 0 ? (($cand->{scoreSum} || 0) / $votes) : 50;
     my $total       = ($trackCount && $trackCount > 0) ? int($trackCount) : 1;
@@ -227,30 +438,69 @@ sub _computeAlbumMatchScore {
         $seedScore = ($seedHits / $denom) * 150;
         $seedScore = 100 if $seedScore > 100;
     }
-    else {
-        $seedScore = $avgAcoustic;
-    }
 
     my $genreScore = 50;
     my $genreMatch = 0;
     if ($seedGenresRef && ref $seedGenresRef eq 'ARRAY' && @$seedGenresRef && $tracksRef && @$tracksRef) {
-        my $rep = $tracksRef->[0];
-        for my $g (@$seedGenresRef) {
-            if (Plugins::OmniFlow::Plugin::_trackMatchesGenreToken($rep, $g, $useFamilies ? 1 : 0)) {
-                $genreMatch = 1;
-                last;
+        my $gChecked = 0;
+        my $gHits    = 0;
+        for my $tr (@$tracksRef) {
+            last if $gChecked >= 8;
+            $gChecked++;
+            for my $g (@$seedGenresRef) {
+                if (Plugins::OmniFlow::Plugin::_trackMatchesGenreToken($tr, $g, $useFamilies ? 1 : 0)) {
+                    $gHits++;
+                    last;
+                }
             }
         }
-        $genreScore = $genreMatch ? 100 : 0;
+        $genreMatch = $gHits > 0 ? 1 : 0;
+        $genreScore = $gChecked > 0 ? int((($gHits * 100) / $gChecked) + 0.5) : 0;
     }
 
-    my $matchScore = (0.40 * $covScore) + (0.25 * $seedScore) + (0.25 * $avgAcoustic) + (0.10 * $genreScore);
+    my $matchScore;
+    if ($denom > 1) {
+        $matchScore = (0.40 * $covScore) + (0.25 * $seedScore) + (0.25 * $avgAcoustic) + (0.10 * $genreScore);
+    }
+    else {
+        # Single-seed mode: avoid double-counting avgAcoustic across 1 lucky hit so genre-matched multi-vote studio albums win.
+        $matchScore = (0.50 * $covScore) + (0.30 * $avgAcoustic) + (0.20 * $genreScore);
+        $matchScore *= 0.80 if $votes <= 1 && $total >= 6;
+    }
+
+    my $tasteScore = 0;
+    my $tasteBasis = 'off';
+    my $tasteSrc   = $profile->{tasteSource} || 'off';
+    my $tasteWt    = defined $profile->{tasteWeight} ? int($profile->{tasteWeight}) : 0;
+    $tasteWt = 0 if $tasteWt < 0;
+    $tasteWt = 100 if $tasteWt > 100;
+    if ($tasteSrc ne 'off' && $tasteWt > 0) {
+        my $tSum = $extraOpts->{tasteSummary} || _getAlbumTasteSummary($tracksRef, $profile);
+        $tasteScore = int($tSum->{score} || 0);
+        $tasteBasis = $tSum->{basis} || 'artist';
+        my $w = $tasteWt / 100;
+        $matchScore = ((1 - $w) * $matchScore) + ($w * $tasteScore);
+    }
+
+    my $albumPop = 0;
+    my $popMode  = $profile->{popularityMode} || 'off';
+    if ($popMode eq 'prefer' || $popMode eq 'only') {
+        my $pSum = $extraOpts->{popSummary} || _getAlbumPopularitySummary($tracksRef, $profile);
+        $albumPop = int($pSum->{albumPop} || 0);
+        if ($popMode eq 'prefer' && $albumPop > 0) {
+            $matchScore = (0.85 * $matchScore) + (0.15 * $albumPop);
+        }
+    }
+
     return {
         matchScore  => $matchScore,
         covPct      => int((($votes * 100) / $total) + 0.5),
         seedHits    => $seedHits,
         avgAcoustic => $avgAcoustic,
         genreMatch  => $genreMatch,
+        tasteScore  => $tasteScore,
+        tasteBasis  => $tasteBasis,
+        albumPop    => $albumPop,
     };
 }
 
@@ -292,11 +542,52 @@ sub _evaluateAlbumEligibility {
         }
     }
 
-    # Compilation check
+    # Compilation check: honors LMS compilation flag and also detects untagged multi-artist compilations
+    # (>=4 distinct primary artists with <50% top-artist share), skipping the heuristic ONLY when an explicit
+    # ALBUMARTIST tag (contributor_album role = 5, not LMS's $alb->contributor fallback) names a solo artist.
     if ($profile->{excludeCompilations}) {
+        my %artistCounts;
+        my $artistTracks = 0;
+        my $hasSoloAlbumArtist = 0;
+        my $checkedRole5 = 0;
         for my $tr (@tracks) {
             my $alb = eval { $tr->can('album') ? $tr->album : undef };
             if ($alb && eval { $alb->compilation }) {
+                return { ok => 0, reason => 'compilation', tracks => \@tracks };
+            }
+            if (!$checkedRole5 && $alb && eval { $alb->can('id') } && defined $alb->id) {
+                $checkedRole5 = 1;
+                my $dbh = eval { Slim::Schema->dbh };
+                if ($dbh && eval { $dbh->can('selectrow_array') }) {
+                    my ($explicitAlbArtist) = eval {
+                        $dbh->selectrow_array(
+                            'SELECT c.name FROM contributor_album ca JOIN contributors c ON c.id = ca.contributor WHERE ca.album = ? AND ca.role = 5 LIMIT 1',
+                            undef,
+                            $alb->id
+                        );
+                    };
+                    my $albArtNorm = Plugins::OmniFlow::Plugin::_normalizeArtistKey($explicitAlbArtist || '');
+                    if (length($albArtNorm) && $albArtNorm !~ /^(?:various(?:\s+artists)?|va|verzamel|diverse\s+artiesten|soundtrack)$/) {
+                        $hasSoloAlbumArtist = 1;
+                    }
+                }
+            }
+            my $rawArt = eval { $tr->can('artistName') ? ($tr->artistName || '') : '' };
+            $rawArt =~ s/\s*(?:[\(\[]\s*)?\b(?:feat\.?|ft\.?|featuring)\b.*$//i;
+            $rawArt =~ s/[\(\[\s]+$//;
+            my $normArt = Plugins::OmniFlow::Plugin::_normalizeArtistKey($rawArt);
+            if (length $normArt) {
+                $artistCounts{$normArt}++;
+                $artistTracks++;
+            }
+        }
+        my $distinctArtists = scalar(keys %artistCounts);
+        if (!$hasSoloAlbumArtist && $distinctArtists >= 4 && $artistTracks >= 4) {
+            my $maxShare = 0;
+            for my $c (values %artistCounts) {
+                $maxShare = $c if $c > $maxShare;
+            }
+            if (($maxShare / $artistTracks) < 0.50) {
                 return { ok => 0, reason => 'compilation', tracks => \@tracks };
             }
         }
@@ -788,23 +1079,90 @@ sub _finalizeAlbumSelection {
         ? (scalar(@seeds) || 1)
         : 1;
 
+    my $isHighlightsMode = (($profile->{playbackMode} || 'tracks') eq 'album_highlights') ? 1 : 0;
+    my $popMode          = $profile->{popularityMode} || 'off';
+    my $popThreshold     = Plugins::OmniFlow::ExternalData::_getPopularityThreshold($profile->{popularityStrictness} || 'normal');
+    my $wantPop          = ($popMode ne 'off' || $isHighlightsMode) ? 1 : 0;
+    my $tasteSrc         = $profile->{tasteSource} || 'off';
+    my $tasteWt          = defined $profile->{tasteWeight} ? int($profile->{tasteWeight}) : 0;
+    my $wantTaste        = ($tasteSrc ne 'off' && $tasteWt > 0) ? 1 : 0;
+
+    if ($wantPop && !$state->{dryRun}) {
+        Plugins::OmniFlow::ExternalData::_refreshPopularityCacheIfNeeded($profile);
+    }
+
     my $winner;
     my $winnerSource = 'mix_engine';
     my $winnerVotes  = 0;
     my $winnerAvg    = 0;
     my $winnerMatch  = 0;
     my $winnerSeeds  = 0;
+    my $winnerTaste  = 0;
+    my $winnerTasteBasis = 'off';
+    my $winnerPop    = 0;
+    my $winnerPopSummary;
 
     my $minTracksCfg = defined $profile->{albumMinTracks} ? int($profile->{albumMinTracks}) : 3;
     $minTracksCfg = 1 if $minTracksCfg < 1;
     my $maxTracksCfg = defined $profile->{albumMaxTracks} ? int($profile->{albumMaxTracks}) : 25;
 
     my @ranked = _rankVotedAlbums($state->{albumVotes} || {});
+    # Batch pre-fetch audio track counts in one SQL query so giant compilations (e.g. 1500-track boxes)
+    # are rejected in <1 ms without loading every track object.
+    my %preTrackCount;
+    if (@ranked && ($minTracksCfg > 1 || $maxTracksCfg > 0)) {
+        my $dbhCnt = eval { Slim::Schema->dbh };
+        if ($dbhCnt) {
+            my (@cntIds, %seenCntId);
+            my $cntLimit = $#ranked < 59 ? $#ranked : 59;
+            for my $c (@ranked[0 .. $cntLimit]) {
+                next unless ($c->{albumKey} || '') =~ /^id:(\d+)$/;
+                my $aid = int($1);
+                next if $aid <= 0 || $seenCntId{$aid}++;
+                push @cntIds, $aid;
+            }
+            if (@cntIds) {
+                my $cntPh = join(',', ('?') x @cntIds);
+                my $cntRows = eval {
+                    $dbhCnt->selectall_arrayref(
+                        "SELECT t.album, COUNT(*) FROM tracks t WHERE t.album IN ($cntPh) AND t.audio = 1 GROUP BY t.album",
+                        undef,
+                        @cntIds
+                    )
+                } || [];
+                for my $r (@$cntRows) {
+                    next unless $r && defined $r->[0] && defined $r->[1];
+                    $preTrackCount{int($r->[0])} = int($r->[1]);
+                }
+            }
+        }
+    }
+
     my @eligiblePool;
     my $inspected = 0;
     for my $cand (@ranked) {
         last if $inspected >= 60 || scalar(@eligiblePool) >= 25;
         $inspected++;
+        if (($cand->{albumKey} || '') =~ /^id:(\d+)$/) {
+            my $aid = int($1);
+            if (exists $preTrackCount{$aid}) {
+                my $preCnt = $preTrackCount{$aid};
+                if ($preCnt < $minTracksCfg) {
+                    my $rReason = "too_short ($preCnt < $minTracksCfg)";
+                    $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), $rReason));
+                    $state->{skipStats}{duration} = ($state->{skipStats}{duration} || 0) + 1;
+                    Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, 'duration', $rReason);
+                    next;
+                }
+                if ($maxTracksCfg > 0 && $preCnt > $maxTracksCfg) {
+                    my $rReason = "too_long ($preCnt > $maxTracksCfg)";
+                    $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), $rReason));
+                    $state->{skipStats}{duration} = ($state->{skipStats}{duration} || 0) + 1;
+                    Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, 'duration', $rReason);
+                    next;
+                }
+            }
+        }
         my $fullTracks = _getAlbumTracks($cand->{repTrack});
         next unless $fullTracks && @$fullTracks;
         my $tCnt = scalar(@$fullTracks);
@@ -826,13 +1184,31 @@ sub _finalizeAlbumSelection {
         my $metaMap = Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(\@urls);
         my $res = _evaluateAlbumEligibility($cand->{albumKey}, $fullTracks, $metaMap, $profile, $evalOpts);
         if ($res->{ok}) {
-            my $ms = _computeAlbumMatchScore($cand, scalar(@{$res->{tracks}}), $res->{tracks}, $consensusDenom, \@seedGenres, $useFamilies);
+            my $popSum = $wantPop ? _getAlbumPopularitySummary($res->{tracks}, $profile) : undef;
+            if ($popMode eq 'only' && $popSum && $popSum->{allCached} && !$popSum->{anyPending} && ($popSum->{maxPop} || 0) < $popThreshold) {
+                my $rReason = sprintf('not_popular_album (max=%d < %d)', int($popSum->{maxPop} || 0), $popThreshold);
+                $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), $rReason));
+                $state->{skipStats}{notPopular} = ($state->{skipStats}{notPopular} || 0) + 1;
+                Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, 'notPopular', $rReason);
+                next;
+            }
+            my $tasteSum = $wantTaste ? _getAlbumTasteSummary($res->{tracks}, $profile) : undef;
+            $res->{_metaMap}    = $metaMap;
+            $res->{_popSummary} = $popSum if $popSum;
+            my $ms = _computeAlbumMatchScore(
+                $cand, scalar(@{$res->{tracks}}), $res->{tracks}, $consensusDenom, \@seedGenres, $useFamilies,
+                $profile, { popSummary => $popSum, tasteSummary => $tasteSum }
+            );
             push @eligiblePool, {
                 cand        => $cand,
                 res         => $res,
                 matchScore  => $ms->{matchScore},
                 avgAcoustic => $ms->{avgAcoustic},
                 seedHits    => $ms->{seedHits},
+                tasteScore  => $ms->{tasteScore} || 0,
+                tasteBasis  => $ms->{tasteBasis} || 'off',
+                albumPop    => $ms->{albumPop} || 0,
+                popSummary  => $popSum,
             };
             next;
         }
@@ -849,6 +1225,7 @@ sub _finalizeAlbumSelection {
         Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, $skKey, $rejReason);
     }
 
+    my $winnerVoteByUrl = {};
     if (@eligiblePool) {
         @eligiblePool = sort {
             ($b->{matchScore} <=> $a->{matchScore})
@@ -857,12 +1234,17 @@ sub _finalizeAlbumSelection {
             || (lc($a->{res}{title} || '') cmp lc($b->{res}{title} || ''))
         } @eligiblePool;
         my $top = $eligiblePool[0];
-        $winner       = $top->{res};
-        $winnerSource = 'mix_engine';
-        $winnerVotes  = $top->{cand}{votes} || 0;
-        $winnerAvg    = $top->{avgAcoustic} || 0;
-        $winnerMatch  = $top->{matchScore} || 0;
-        $winnerSeeds  = $top->{seedHits} || 0;
+        $winner           = $top->{res};
+        $winnerSource     = 'mix_engine';
+        $winnerVotes      = $top->{cand}{votes} || 0;
+        $winnerAvg        = $top->{avgAcoustic} || 0;
+        $winnerMatch      = $top->{matchScore} || 0;
+        $winnerSeeds      = $top->{seedHits} || 0;
+        $winnerTaste      = $top->{tasteScore} || 0;
+        $winnerTasteBasis = $top->{tasteBasis} || 'off';
+        $winnerPop        = $top->{albumPop} || 0;
+        $winnerPopSummary = $top->{popSummary};
+        $winnerVoteByUrl  = $top->{cand}{voteByUrl} || {};
 
         $state->{roundRunnerUps} ||= [];
         for my $ruIdx (1 .. $#eligiblePool) {
@@ -872,9 +1254,9 @@ sub _finalizeAlbumSelection {
             next unless $ruTr && $ruTr->can('url');
             my $si = {
                 acoustic   => int(($ru->{avgAcoustic} || 0) + 0.5),
-                taste      => 0,
-                tasteBasis => 'off',
-                pop        => 0,
+                taste      => int(($ru->{tasteScore} || 0) + 0.5),
+                tasteBasis => $ru->{tasteBasis} || 'off',
+                pop        => int(($ru->{albumPop} || 0) + 0.5),
                 total      => int(($ru->{matchScore} || 0) + 0.5),
                 route      => 'album:runner_up',
             };
@@ -919,8 +1301,22 @@ sub _finalizeAlbumSelection {
                 for my $fbCand (@$chunkRef) {
                     my $res = _evaluateAlbumEligibility($fbCand->{albumKey}, $fbCand->{tracks}, $sharedFbMeta, $profile, $evalOpts);
                     if ($res->{ok}) {
+                        my $popSum = $wantPop ? _getAlbumPopularitySummary($res->{tracks}, $profile) : undef;
+                        if ($popMode eq 'only' && $popSum && $popSum->{allCached} && !$popSum->{anyPending} && ($popSum->{maxPop} || 0) < $popThreshold) {
+                            $state->{skipStats}{notPopular} = ($state->{skipStats}{notPopular} || 0) + 1;
+                            next;
+                        }
+                        $res->{_metaMap}    = $sharedFbMeta;
+                        $res->{_popSummary} = $popSum if $popSum;
                         $winner = $res;
                         $winnerSource = $srcTag;
+                        $winnerPopSummary = $popSum;
+                        $winnerPop = $popSum ? int($popSum->{albumPop} || 0) : 0;
+                        if ($wantTaste) {
+                            my $tSum = _getAlbumTasteSummary($res->{tracks}, $profile);
+                            $winnerTaste = int($tSum->{score} || 0);
+                            $winnerTasteBasis = $tSum->{basis} || 'artist';
+                        }
                         last;
                     }
                 }
@@ -930,45 +1326,118 @@ sub _finalizeAlbumSelection {
         }
     }
 
+    my $popQueued = 0;
     if ($winner && $winner->{tracks} && @{$winner->{tracks}}) {
-        $state->{selected} = $winner->{tracks};
-        my $winCount = scalar(@{$winner->{tracks}});
-        $state->{scoreByUrl} ||= {};
-        my $winSi = {
-            acoustic   => int(($winnerAvg || 0) + 0.5),
-            taste      => 0,
-            tasteBasis => 'off',
-            pop        => 0,
-            total      => int(($winnerMatch || 0) + 0.5),
-            route      => "album:$winnerSource",
-        };
-        for my $wTr (@{$winner->{tracks}}) {
-            next unless $wTr && $wTr->can('url') && defined $wTr->url;
-            $state->{scoreByUrl}{$wTr->url} = { %$winSi };
+        if ($wantPop && !$state->{dryRun}) {
+            my $hasRu    = (!$isHighlightsMode && @eligiblePool > 1) ? 1 : 0;
+            my $maxLfm   = $isHighlightsMode ? 1 : 3;
+            my $maxDz    = ($isHighlightsMode || $popMode eq 'only') ? 12 : 6;
+            my $winPerDz = $isHighlightsMode ? 12 : ($popMode eq 'only' ? ($hasRu ? 8 : 12) : ($hasRu ? 4 : 6));
+            my $ruPerDz  = ($popMode eq 'only') ? 4 : 2;
+            my $lfmQueued = 0;
+            my $dzQueued  = 0;
+            my %seenLfmArt;
+            my @queueTargets = ({ tracks => $winner->{tracks}, popSummary => $winnerPopSummary, perAlbumDz => $winPerDz });
+            if (!$isHighlightsMode && @eligiblePool > 1) {
+                my $ruMax = $#eligiblePool < 2 ? $#eligiblePool : 2;
+                for my $ruIdx (1 .. $ruMax) {
+                    push @queueTargets, {
+                        tracks     => $eligiblePool[$ruIdx]{res}{tracks},
+                        popSummary => $eligiblePool[$ruIdx]{popSummary},
+                        perAlbumDz => $ruPerDz,
+                    };
+                }
+            }
+            for my $qt (@queueTargets) {
+                my $tList = $qt->{tracks} || [];
+                my $pByU  = ($qt->{popSummary} && ref $qt->{popSummary}{byUrl} eq 'HASH') ? $qt->{popSummary}{byUrl} : {};
+                my $albumDz = 0;
+                for my $qTr (@$tList) {
+                    next unless $qTr;
+                    my $qu = eval { $qTr->url } || '';
+                    my $pInfo = length($qu) ? $pByU->{$qu} : undef;
+                    next unless $pInfo && ref $pInfo eq 'HASH';
+                    if ($pInfo->{needLastFm} && $lfmQueued < $maxLfm) {
+                        my $art = eval { $qTr->artistName } || '';
+                        my $ak = lc($art);
+                        if (length($ak) && !$seenLfmArt{$ak}++) {
+                            $lfmQueued += Plugins::OmniFlow::ExternalData::_queueLastFmArtistPopularityFetch($art);
+                        }
+                    }
+                    if ($pInfo->{needDeezer} && $dzQueued < $maxDz && $albumDz < $qt->{perAlbumDz}) {
+                        my $added = Plugins::OmniFlow::ExternalData::_queueDeezerTrackPopularityFetch($qTr);
+                        $dzQueued += $added;
+                        $albumDz  += $added;
+                    }
+                }
+            }
+            $popQueued = $lfmQueued + $dzQueued;
         }
-        if (!length($state->{explorationNote} || '')) {
-            $state->{explorationNote} = sprintf(
-                'Album "%s" (%d tracks, match=%.1f, votes=%d/%d, source=%s)',
-                ($winner->{title} || 'Unknown'),
-                $winCount,
-                $winnerMatch,
-                $winnerVotes,
-                $winCount,
-                $winnerSource
+
+        my $fullWinCount = scalar(@{$winner->{tracks}});
+        my $selectedTracks = $winner->{tracks};
+        my $hlInfoByUrl = {};
+        if ($isHighlightsMode) {
+            my $pByU = ($winnerPopSummary && ref $winnerPopSummary->{byUrl} eq 'HASH') ? $winnerPopSummary->{byUrl} : {};
+            ($selectedTracks, $hlInfoByUrl) = _selectAlbumHighlights(
+                $winner->{tracks}, $winner->{_metaMap} || {}, $profile, $winnerVoteByUrl, $pByU
             );
         }
+        $state->{selected} = $selectedTracks;
+        my $winCount = scalar(@$selectedTracks);
+        $state->{scoreByUrl} ||= {};
+        my $routePrefix = $isHighlightsMode ? 'album_highlights' : 'album';
+        for my $wTr (@$selectedTracks) {
+            next unless $wTr && $wTr->can('url') && defined $wTr->url;
+            my $hlInfo = $hlInfoByUrl->{$wTr->url};
+            $state->{scoreByUrl}{$wTr->url} = {
+                acoustic   => int(($winnerAvg || 0) + 0.5),
+                taste      => $hlInfo ? ($hlInfo->{taste} || 0) : int(($winnerTaste || 0) + 0.5),
+                tasteBasis => $hlInfo ? ($hlInfo->{tasteBasis} || 'off') : ($winnerTasteBasis || 'off'),
+                pop        => $hlInfo ? ($hlInfo->{pop} || 0) : int(($winnerPop || 0) + 0.5),
+                total      => $hlInfo ? ($hlInfo->{score} || 0) : int(($winnerMatch || 0) + 0.5),
+                route      => "${routePrefix}:$winnerSource",
+            };
+        }
+        if (!length($state->{explorationNote} || '')) {
+            $state->{explorationNote} = $isHighlightsMode
+                ? sprintf(
+                    'Album Highlights "%s" (%d/%d tracks, match=%.1f, votes=%d/%d, source=%s)',
+                    ($winner->{title} || 'Unknown'),
+                    $winCount,
+                    $fullWinCount,
+                    $winnerMatch,
+                    $winnerVotes,
+                    $fullWinCount,
+                    $winnerSource
+                )
+                : sprintf(
+                    'Album "%s" (%d tracks, match=%.1f, votes=%d/%d, source=%s)',
+                    ($winner->{title} || 'Unknown'),
+                    $winCount,
+                    $winnerMatch,
+                    $winnerVotes,
+                    $fullWinCount,
+                    $winnerSource
+                );
+        }
         $log->info(sprintf(
-            'Album selected: "%s" by %s (%d tracks, match=%.1f, votes=%d/%d, seeds=%d/%d, avgAcoustic=%.1f, avgRating=%s, source=%s)',
+            '%s selected: "%s" by %s (%d%s tracks, match=%.1f, votes=%d/%d, seeds=%d/%d, avgAcoustic=%.1f, avgRating=%s, taste=%d, pop=%d, popQueued=%d, source=%s)',
+            ($isHighlightsMode ? 'Album highlights' : 'Album'),
             ($winner->{title} || 'Unknown'),
             ($winner->{artist} || 'Unknown'),
             $winCount,
+            ($isHighlightsMode ? "/$fullWinCount" : ''),
             $winnerMatch,
             $winnerVotes,
-            $winCount,
+            $fullWinCount,
             $winnerSeeds,
             $consensusDenom,
             $winnerAvg,
             (defined $winner->{avgRating} ? $winner->{avgRating} : 'unrated'),
+            int(($winnerTaste || 0) + 0.5),
+            int(($winnerPop || 0) + 0.5),
+            $popQueued,
             $winnerSource
         ));
     }
@@ -992,7 +1461,8 @@ sub _finalizeAlbumSelection {
 
 sub _prepareAlbumContext {
     my ($seedTracks, $profile) = @_;
-    my $isAlbumMode = (($profile->{playbackMode} || 'tracks') eq 'albums') ? 1 : 0;
+    my $pm = $profile->{playbackMode} || 'tracks';
+    my $isAlbumMode = ($pm eq 'albums' || $pm eq 'album_highlights') ? 1 : 0;
     my $mixSrcMode = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
     if (!$isAlbumMode) {
         my $maxR = (($profile->{fallbackBehavior} || 'retry_next_seed') eq 'stop_strict') ? 1 : ($profile->{maxRetries} || 3);

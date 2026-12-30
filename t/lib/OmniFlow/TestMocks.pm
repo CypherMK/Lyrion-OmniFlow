@@ -37,6 +37,7 @@ our @TIMERS;
 our %MOCK_LIBRARY_TRACKS;
 our %MOCK_CLIENT_LIBS;
 our %MOCK_PERSISTENT;
+our %MOCK_ALBUM_ARTIST_ROLE5;
 our $USE_MOCK_DBH = 0;
 our @EXECUTED_COMMANDS;
 our @PROTECTED_URIS;
@@ -72,6 +73,7 @@ sub reset_state {
     %MOCK_LIBRARY_TRACKS = ();
     %MOCK_CLIENT_LIBS = ();
     %MOCK_PERSISTENT = ();
+    %MOCK_ALBUM_ARTIST_ROLE5 = ();
     $USE_MOCK_DBH = 0;
     @EXECUTED_COMMANDS = ();
     @PROTECTED_URIS = ();
@@ -110,6 +112,7 @@ sub reset_state {
     *main::MOCK_LIBRARY_TRACKS = \%MOCK_LIBRARY_TRACKS;
     *main::MOCK_CLIENT_LIBS = \%MOCK_CLIENT_LIBS;
     *main::MOCK_PERSISTENT = \%MOCK_PERSISTENT;
+    *main::MOCK_ALBUM_ARTIST_ROLE5 = \%MOCK_ALBUM_ARTIST_ROLE5;
     *main::USE_MOCK_DBH = \$USE_MOCK_DBH;
     *main::EXECUTED_COMMANDS = \@EXECUTED_COMMANDS;
     *main::PROTECTED_URIS = \@PROTECTED_URIS;
@@ -149,11 +152,18 @@ sub reset_state {
 }
 
 {
+    package MockContributor;
+    sub new  { my ($class, $name) = @_; return bless { name => $name }, $class; }
+    sub name { return $_[0]->{name} || ''; }
+}
+
+{
     package MockAlbum;
     sub new         { my ($class, %args) = @_; return bless \%args, $class; }
     sub id          { return $_[0]->{id}; }
     sub title       { return $_[0]->{title} || ''; }
     sub compilation { return $_[0]->{compilation} ? 1 : 0; }
+    sub contributor { return defined $_[0]->{albumArtist} ? MockContributor->new($_[0]->{albumArtist}) : undef; }
     sub tracks      { return $_[0]->{tracks}; }
 }
 
@@ -175,6 +185,7 @@ sub reset_state {
     sub title      { return $_[0]->{title} || ''; }
     sub artistName { return $_[0]->{artist} || ''; }
     sub albumname  { return $_[0]->{album} || ''; }
+    sub albumartist { return $_[0]->{albumArtist}; }
     sub disc       { return defined $_[0]->{disc} ? $_[0]->{disc} : 1; }
     sub tracknum   { return defined $_[0]->{tracknum} ? $_[0]->{tracknum} : 0; }
     sub secs       { return defined $_[0]->{secs} ? $_[0]->{secs} : 200; }
@@ -191,11 +202,12 @@ sub reset_state {
         return MockGenreRS->new(@objs);
     }
     sub album      {
-        return undef unless defined $_[0]->{album} || defined $_[0]->{compilation} || defined $_[0]->{albumId};
+        return undef unless defined $_[0]->{album} || defined $_[0]->{compilation} || defined $_[0]->{albumId} || defined $_[0]->{albumArtist};
         return MockAlbum->new(
             id          => $_[0]->{albumId},
             title       => $_[0]->{album} || '',
             compilation => $_[0]->{compilation},
+            albumArtist => $_[0]->{albumArtist},
             tracks      => $_[0]->{albumTracks},
         );
     }
@@ -418,6 +430,14 @@ sub reset_state {
             }
         }
         return \@out;
+    }
+    sub selectrow_array {
+        my ($self, $sql, $attr, @params) = @_;
+        if ($sql =~ /FROM\s+contributor_album/i && defined $params[0]) {
+            my $name = $main::MOCK_ALBUM_ARTIST_ROLE5{$params[0]};
+            return defined $name ? ($name) : ();
+        }
+        return ();
     }
 }
 

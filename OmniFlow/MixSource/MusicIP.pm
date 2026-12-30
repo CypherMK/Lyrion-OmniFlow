@@ -41,6 +41,10 @@ sub _fetchMusicIpMix {
         my $baseSize = $profile->{mixSize} || 50;
         $sizeOverride = $baseSize < 200 ? 200 : $baseSize;
     }
+    elsif ($state->{albumMode} && ($state->{albumSeedMode} || 'single') eq 'single' && ($state->{maxRetries} || 1) <= 1) {
+        my $baseSize = $profile->{mixSize} || 50;
+        $sizeOverride = $baseSize < 150 ? 150 : $baseSize;
+    }
 
     if (!$state->{albumMode} && $fallback eq 'widen_variety') {
         $variety = $variety + ($state->{attempt} * 2);

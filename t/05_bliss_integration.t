@@ -209,5 +209,40 @@ ok(!Plugins::OmniFlow::Plugin->can('_diagnoseAndRescueBlissDb'), 'Plugin removes
     is(join(',', @cliSeedIds), '71,72,73', 'Album Mode HTTP-to-CLI fallback iterates all spread album seeds via CLI');
 }
 
+# v1.6.1: Bliss CLI error bailout stops after 3 consecutive failures instead of retrying all seeds
+{
+    no warnings 'redefine', 'once';
+    my $cliCalls = 0;
+    my $finalized = 0;
+    local *Plugins::OmniFlow::Plugin::_finalizeSelection = sub {
+        $finalized++;
+    };
+    local *Slim::Control::Request::new = sub {
+        die "simulated CLI failure";
+    };
+    my $errTrack = MockTrack->new(id => 991, url => 'file:///music/Err/01.flac', title => 'Err1', artist => 'ErrArt', album => 'ErrAlb', secs => 200);
+    my $stErr = {
+        client => bless({ _id => 'err-c' }, 'MockClient'),
+        profile => { mixSource => 'bliss', mixSize => 25, tracksToAdd => 2 },
+        seeds => [$errTrack],
+        attempt => 0,
+        maxRetries => 10,
+        wanted => 2,
+        selected => [],
+        seenUrls => {},
+        triedSeeds => {},
+        skipStats => { lines => 0, dups => 0, notInDb => 0 },
+    };
+    local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {
+        my ($st) = @_;
+        $cliCalls++;
+        Plugins::OmniFlow::MixSource::Bliss::_fetchBlissMixerCli($st, $errTrack, 25, 'list', []);
+    };
+    Plugins::OmniFlow::MixSource::Bliss::_fetchBlissMixerCli($stErr, $errTrack, 25, 'list', []);
+    is($stErr->{consecutiveMixErrors}, 3, 'Bliss CLI counts 3 consecutive failures before bailing out');
+    is($cliCalls, 2, 'Bliss CLI stops retrying on the 3rd consecutive failure (not 10)');
+    is($finalized, 1, 'Bliss CLI invokes _finalizeSelection once on 3rd consecutive failure');
+}
+
 print "1..$tests\n";
 exit($failures ? 1 : 0);

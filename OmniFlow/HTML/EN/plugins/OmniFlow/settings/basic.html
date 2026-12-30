@@ -212,7 +212,7 @@
   .of-row-disabled {
     opacity: 0.52;
   }
-  .of-track-only-note {
+  .of-track-only-note, .of-album-info-note {
     display: none;
     font-size: 11px;
     line-height: 1.35;
@@ -950,7 +950,7 @@
     [% END %]
 
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_TASTE" | string %]</h2>
-    <div class="of-track-only-note">[% "PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE" | string %]</div>
+    <div class="of-album-info-note">[% "PLUGIN_OMNIFLOW_ALBUM_TASTE_NOTE" | string %]</div>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_SOURCE" desc="PLUGIN_OMNIFLOW_TASTE_SOURCE_DESC" %]
       <select class="stdedit" id="pf_tasteSource">
@@ -984,7 +984,7 @@
     [% END %]
 
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_POPULARITY" | string %]</h2>
-    <div class="of-track-only-note">[% "PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE" | string %]</div>
+    <div class="of-album-info-note">[% "PLUGIN_OMNIFLOW_ALBUM_POP_NOTE" | string %]</div>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_POPULARITY_MODE" desc="PLUGIN_OMNIFLOW_POPULARITY_MODE_DESC" %]
       <select class="stdedit" id="pf_popularityMode">
@@ -1127,6 +1127,18 @@
       <select class="stdedit" id="pf_playbackMode">
         <option value="tracks">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_TRACKS" | string %]</option>
         <option value="albums">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_ALBUMS" | string %]</option>
+        <option value="album_highlights">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_HIGHLIGHTS" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT" desc="PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT_DESC" %]
+      <input type="text" class="stdedit" id="pf_albumHighlightsCount" size="4">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_ORDER" desc="PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_ORDER_DESC" %]
+      <select class="stdedit" id="pf_albumHighlightsOrder">
+        <option value="album_order">[% "PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_ORDER_ALBUM" | string %]</option>
+        <option value="score">[% "PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_ORDER_SCORE" | string %]</option>
       </select>
     [% END %]
 
@@ -1527,7 +1539,9 @@
       albumMaxSeedTracks: 20,
       albumLibraryViewMode: 'all',
       albumRepeatMaxPct: 0,
-      albumFallbackMode: 'auto_then_genre'
+      albumFallbackMode: 'auto_then_genre',
+      albumHighlightsCount: 4,
+      albumHighlightsOrder: 'album_order'
     };
 
     function clone(obj) {
@@ -1616,7 +1630,8 @@
       ['albumMinTracks', 3, 1, 50],
       ['albumMaxTracks', 25, 0, 200],
       ['albumMaxSeedTracks', 20, 1, 30],
-      ['albumRepeatMaxPct', 0, 0, 100]
+      ['albumRepeatMaxPct', 0, 0, 100],
+      ['albumHighlightsCount', 4, 1, 12]
     ];
 
     var stringFields = [
@@ -1648,7 +1663,8 @@
       'addedWindowUnit',
       'playbackMode',
       'albumLibraryViewMode',
-      'albumFallbackMode'
+      'albumFallbackMode',
+      'albumHighlightsOrder'
     ];
 
     var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions', 'genreFamilies'];
@@ -1830,9 +1846,11 @@
       setRowDisabled(['pf_libraryViewPicker', 'pf_libraryViewId'], !lvEl || lvEl.value !== 'fixed');
 
       var pmEl = document.getElementById('pf_playbackMode');
-      var albumsOff = !pmEl || pmEl.value !== 'albums';
-      var albumsOn = !albumsOff;
+      var albumsOn = !!(pmEl && (pmEl.value === 'albums' || pmEl.value === 'album_highlights'));
+      var albumsOff = !albumsOn;
+      var highlightsOff = !pmEl || pmEl.value !== 'album_highlights';
       setRowDisabled(['pf_albumMinTracks', 'pf_albumMaxTracks', 'pf_albumMaxSeedTracks', 'pf_albumLibraryViewMode', 'pf_albumRepeatMaxPct', 'pf_albumFallbackMode'], albumsOff);
+      setRowDisabled(['pf_albumHighlightsCount', 'pf_albumHighlightsOrder'], highlightsOff);
 
       var unratedEl = document.getElementById('pf_unratedMode');
       setRowDisabled(['pf_unratedRatioCount', 'pf_unratedRatioInterval'], albumsOn || !unratedEl || unratedEl.value !== 'ratio');
@@ -1844,15 +1862,21 @@
         trackOnlyNotes[tni].style.display = albumsOn ? 'block' : 'none';
       }
 
+      var albumInfoNotes = document.querySelectorAll('.of-album-info-note');
+      for (var ani = 0; ani < albumInfoNotes.length; ani++) {
+        albumInfoNotes[ani].style.display = albumsOn ? 'block' : 'none';
+      }
+
       var tasteEl = document.getElementById('pf_tasteSource');
-      var tasteOff = albumsOn || !tasteEl || tasteEl.value === 'off';
-      setRowDisabled(['pf_tasteSource'], albumsOn);
+      var tasteOff = !tasteEl || tasteEl.value === 'off';
+      setRowDisabled(['pf_tasteSource'], false);
       setRowDisabled(['pf_tasteWeight', 'pf_tasteRange', 'pf_tasteLevel'], tasteOff);
 
       var popEl = document.getElementById('pf_popularityMode');
-      var popOff = albumsOn || !popEl || popEl.value === 'off';
-      setRowDisabled(['pf_popularityMode'], albumsOn);
-      setRowDisabled(['pf_popularityStrictness', 'pf_popularitySource'], popOff);
+      var popModeOff = !popEl || popEl.value === 'off';
+      setRowDisabled(['pf_popularityMode'], false);
+      setRowDisabled(['pf_popularityStrictness'], popModeOff);
+      setRowDisabled(['pf_popularitySource'], popModeOff && highlightsOff);
 
       function biasWord(val) {
         var step = Math.max(0, Math.min(10, Math.round((Number(val) || 0) / 10)));
@@ -1998,8 +2022,10 @@
       var srcEl = document.getElementById('pf_popularitySource');
       if (!warnEl || !modeEl || !srcEl) return;
       var mode = modeEl.value || 'off';
+      var pmEl = document.getElementById('pf_playbackMode');
+      var isHl = !!(pmEl && pmEl.value === 'album_highlights');
       var src = srcEl.value || 'auto';
-      if (mode !== 'off' && (src === 'lastfm' || src === 'both') && !i18n.hasLfmKey) {
+      if ((mode !== 'off' || isHl) && (src === 'lastfm' || src === 'both') && !i18n.hasLfmKey) {
         warnEl.innerHTML = '';
         warnEl.appendChild(document.createTextNode(i18n.warnLfmKey));
         var link = document.createElement('a');

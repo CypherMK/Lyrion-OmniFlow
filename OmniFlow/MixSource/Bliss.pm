@@ -300,6 +300,7 @@ sub _handleBlissHttpResponse {
     my ($state, $seedTrack, $body, $mediaDirsRef) = @_;
     my $st = $state->{skipStats};
     my @lines = grep { defined $_ && $_ !~ /^\s*$/ } split(/\r?\n/, $body || '');
+    $state->{consecutiveMixErrors} = 0;
     $st->{lines} += scalar(@lines);
     Plugins::OmniFlow::Plugin::_log()->info('Bliss Mixer returned ' . scalar(@lines) . ' candidate path(s).');
 
@@ -538,7 +539,8 @@ sub _fetchBlissMixerCli {
                 $loop = [] unless ref $loop eq 'ARRAY';
                 my $cliCount = $req->getResult('count');
                 $st->{lines} += scalar(@$loop);
-                if (!@$loop && eval { $req->isStatusError }) {
+                my $isCliErr = (!@$loop && eval { $req->isStatusError }) ? 1 : 0;
+                if ($isCliErr) {
                     Plugins::OmniFlow::Plugin::_log()->warn('Bliss Mixer (LMS plugin ' . $cliCmd . ') CLI error: ' . (eval { $req->getStatusText } || 'unknown'));
                 }
                 Plugins::OmniFlow::Plugin::_log()->info("Bliss Mixer (LMS plugin $cliCmd) returned " . scalar(@$loop) . ' candidate track(s).');
@@ -546,6 +548,17 @@ sub _fetchBlissMixerCli {
                 if (!@$loop && $cliCmd eq 'list') {
                     Plugins::OmniFlow::Plugin::_fetchBlissMixerCli($state, $seedTrack, $count, 'mix', $mediaDirsRef);
                     return;
+                }
+                if ($isCliErr) {
+                    $state->{consecutiveMixErrors} = ($state->{consecutiveMixErrors} || 0) + 1;
+                    if ($state->{consecutiveMixErrors} >= 3) {
+                        Plugins::OmniFlow::Plugin::_log()->warn(sprintf(
+                            'Bliss Mixer CLI failed %d consecutive times; stopping remaining retries early.',
+                            $state->{consecutiveMixErrors}
+                        ));
+                        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
+                        return;
+                    }
                 }
 
                 my @resolved;
@@ -600,6 +613,7 @@ sub _fetchBlissMixerCli {
                     }
                 }
 
+                $state->{consecutiveMixErrors} = 0 if @resolved;
                 Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($state, $seedTrack, \@resolved, 'Bliss Mixer');
             });
         };
@@ -631,6 +645,15 @@ sub _fetchBlissMixerCli {
 
     if (!$ok) {
         Plugins::OmniFlow::Plugin::_log()->error("Bliss Mixer LMS CLI call failed: $@");
+        $state->{consecutiveMixErrors} = ($state->{consecutiveMixErrors} || 0) + 1;
+        if ($state->{consecutiveMixErrors} >= 3) {
+            Plugins::OmniFlow::Plugin::_log()->warn(sprintf(
+                'Bliss Mixer CLI failed %d consecutive times; stopping remaining retries early.',
+                $state->{consecutiveMixErrors}
+            ));
+            Plugins::OmniFlow::Plugin::_finalizeSelection($state);
+            return;
+        }
         Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
     }
 }
