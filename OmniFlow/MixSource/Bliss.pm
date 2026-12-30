@@ -109,6 +109,27 @@ sub _blissPathToTrack {
     return ($fallbackTrack, $fallbackPath, $fallbackUrl);
 }
 
+sub _willUseBlissCli {
+    my ($seedTrack) = @_;
+    my $host = Plugins::OmniFlow::Plugin::_prefs()->get('blissHost') || '127.0.0.1';
+    my $port = Plugins::OmniFlow::Plugin::_prefs()->get('blissPort') || 12000;
+    my $blissPluginEnabled = Slim::Utils::PluginManager->isEnabled('Plugins::BlissMixer::Plugin') ? 1 : 0;
+    if ($seedTrack) {
+        $blissPluginEnabled = ($blissPluginEnabled && $seedTrack->can('id') && defined $seedTrack->id) ? 1 : 0;
+    }
+    return 0 unless $blissPluginEnabled;
+    my $lmsAddr = eval {
+        require Slim::Utils::Network;
+        return Slim::Utils::Network::serverAddr();
+    } || '';
+    my $isLocalBlissHost = (
+        $host eq '127.0.0.1'
+        || lc($host) eq 'localhost'
+        || (length($lmsAddr) && lc($host) eq lc($lmsAddr))
+    );
+    return ($isLocalBlissHost && int($port) == 12000) ? 1 : 0;
+}
+
 sub _fetchBlissMix {
     my ($state) = @_;
 
@@ -172,18 +193,8 @@ sub _fetchBlissMix {
         && $seedTrack->can('id')
         && defined $seedTrack->id
     ) ? 1 : 0;
-    my $lmsAddr = eval {
-        require Slim::Utils::Network;
-        return Slim::Utils::Network::serverAddr();
-    } || '';
-    my $isLocalBlissHost = (
-        $host eq '127.0.0.1'
-        || lc($host) eq 'localhost'
-        || (length($lmsAddr) && lc($host) eq lc($lmsAddr))
-    );
-    my $isLocalDefault = $isLocalBlissHost && int($port) == 12000;
 
-    if ($blissPluginEnabled && ($isLocalDefault || $state->{blissHttpUnreachable})) {
+    if (_willUseBlissCli($seedTrack) || ($blissPluginEnabled && $state->{blissHttpUnreachable})) {
         Plugins::OmniFlow::Plugin::_log()->info(sprintf(
             'Attempt %d/%d requesting Bliss Mixer mix via LMS BlissMixer plugin for seed "%s" (count=%d)',
             $state->{attempt},
@@ -256,6 +267,9 @@ sub _fetchBlissMix {
                 my $isEndpointMissing = (defined $errCode && ($errCode == 404 || $errCode == 405)) ? 1 : 0;
                 if ($blissPluginEnabled && (!$isHttpStatusError || $isEndpointMissing)) {
                     $state->{blissHttpUnreachable} = 1;
+                    if ($state->{albumMode} && ($state->{albumSeedMode} || '') eq 'album' && ref $state->{seeds} eq 'ARRAY' && scalar(@{$state->{seeds}}) > ($state->{maxRetries} || 1)) {
+                        $state->{maxRetries} = scalar(@{$state->{seeds}});
+                    }
                     if ($isEndpointMissing) {
                         Plugins::OmniFlow::Plugin::_log()->info("Bliss Mixer HTTP ($url) returned HTTP $errCode; falling back to LMS BlissMixer plugin.");
                     }
@@ -290,6 +304,7 @@ sub _handleBlissHttpResponse {
     Plugins::OmniFlow::Plugin::_log()->info('Bliss Mixer returned ' . scalar(@lines) . ' candidate path(s).');
 
     my @resolved;
+    my %inResponse;
     for my $rawPath (@lines) {
         $rawPath =~ s/^\s+|\s+$//g;
         my ($track, $lmsPath, $url) = _blissPathToTrack($rawPath, $mediaDirsRef);
@@ -297,11 +312,19 @@ sub _handleBlissHttpResponse {
             $st->{notInDb}++;
             next;
         }
-        if ($state->{seenUrls}->{$url}) {
-            $st->{dups}++;
-            next;
+        if ($state->{albumMode}) {
+            if (($state->{seedUrlSet} && $state->{seedUrlSet}->{$url}) || $inResponse{$url}++) {
+                $st->{dups}++;
+                next;
+            }
         }
-        $state->{seenUrls}->{$url} = 1;
+        else {
+            if ($state->{seenUrls}->{$url}) {
+                $st->{dups}++;
+                next;
+            }
+            $state->{seenUrls}->{$url} = 1;
+        }
         if (!$track) {
             $st->{notInDb}++;
             Plugins::OmniFlow::Plugin::_log()->debug("Skip (not in LMS DB): $lmsPath");
@@ -420,13 +443,22 @@ sub _fetchBlissViaDstmPlugin {
             }
 
             my @resolved;
+            my %inResponse;
             for my $u (@$urlsRef) {
                 next unless defined $u && length $u;
-                if ($state->{seenUrls}->{$u}) {
-                    $st->{dups}++;
-                    next;
+                if ($state->{albumMode}) {
+                    if (($state->{seedUrlSet} && $state->{seedUrlSet}->{$u}) || $inResponse{$u}++) {
+                        $st->{dups}++;
+                        next;
+                    }
                 }
-                $state->{seenUrls}->{$u} = 1;
+                else {
+                    if ($state->{seenUrls}->{$u}) {
+                        $st->{dups}++;
+                        next;
+                    }
+                    $state->{seenUrls}->{$u} = 1;
+                }
                 my $track = Plugins::OmniFlow::Plugin::_findTrackByUrl($u);
                 if (!$track) {
                     $st->{notInDb}++;
@@ -517,6 +549,7 @@ sub _fetchBlissMixerCli {
                 }
 
                 my @resolved;
+                my %inResponse;
                 for my $item (@$loop) {
                     next unless ref $item eq 'HASH';
                     my $u = $item->{url} || '';
@@ -528,11 +561,19 @@ sub _fetchBlissMixerCli {
                         $st->{notInDb}++;
                         next;
                     }
-                    if ($state->{seenUrls}->{$u}) {
-                        $st->{dups}++;
-                        next;
+                    if ($state->{albumMode}) {
+                        if (($state->{seedUrlSet} && $state->{seedUrlSet}->{$u}) || $inResponse{$u}++) {
+                            $st->{dups}++;
+                            next;
+                        }
                     }
-                    $state->{seenUrls}->{$u} = 1;
+                    else {
+                        if ($state->{seenUrls}->{$u}) {
+                            $st->{dups}++;
+                            next;
+                        }
+                        $state->{seenUrls}->{$u} = 1;
+                    }
                     my $track = Plugins::OmniFlow::Plugin::_findTrackByUrl($u);
                     if (!$track) {
                         $st->{notInDb}++;

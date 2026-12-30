@@ -4496,11 +4496,20 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     {
         no warnings 'redefine';
         my @reqUrls;
+        my @reqHeaders;
+        my $lbNow = 9_000_000_000;
+        local *Time::HiRes::time = sub { return $lbNow; };
+        local *Slim::Utils::Timers::setTimer = sub { return 1; };
         local *Slim::Networking::SimpleAsyncHTTP::get = sub {
-            my ($self, $u) = @_;
+            my ($self, $u, @hdrs) = @_;
             push @reqUrls, $u;
+            push @reqHeaders, \@hdrs;
             if ($u =~ m{musicbrainz\.org/ws/2/artist}) {
                 local $main::NEXT_HTTP_BODY = '{"artists":[{"id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","name":"TestAct"}]}';
+                $self->{onRes}->(bless { content => $main::NEXT_HTTP_BODY }, 'MockHttpResp') if $self->{onRes};
+            }
+            elsif ($u =~ m{musicbrainz\.org/ws/2/recording}) {
+                local $main::NEXT_HTTP_BODY = '{"first-release-date":"1991-05-01"}';
                 $self->{onRes}->(bless { content => $main::NEXT_HTTP_BODY }, 'MockHttpResp') if $self->{onRes};
             }
             elsif ($u =~ m{labs\.api\.listenbrainz\.org/similar-artists/json}) {
@@ -4513,12 +4522,288 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
             return bless { onRes => $onRes, onErr => $onErr }, $cls;
         };
         Plugins::OmniFlow::ExternalData::_queueSimilarArtistsFetch('listenbrainz', 'TestAct');
+        is(scalar(@reqUrls), 0, 'v1.6.0 listenbrainz MusicBrainz artist lookup is enqueued into shared rate-limit queue');
+        my $mbSharedTr = MockTrack->new(id => 859, url => 'file:///music/YrAlb/q.flac', title => 'QTrack', artist => 'OldBand', album => 'YrLP', year => 0);
+        Plugins::OmniFlow::Plugin::_queueMusicBrainzYearFetch($mbSharedTr);
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
         ok(($reqUrls[0] || '') =~ m{^https://musicbrainz\.org/ws/2/artist/\?query=.*fmt=json} ? 1 : 0,
             'v1.6.0 listenbrainz similar-artists step 1 resolves MBID via MusicBrainz WS/2 (never ListenBrainz artist_name=)');
+        my $mbHdrStr = join(' ', @{$reqHeaders[0] || []});
+        ok($mbHdrStr =~ m{User-Agent Lyrion-OmniFlow/\S+ \(https://github\.com/CypherMK/Lyrion-OmniFlow\)},
+            'v1.6.0 MusicBrainz User-Agent uses CypherMK/Lyrion-OmniFlow');
         ok(($reqUrls[1] || '') =~ m{^https://labs\.api\.listenbrainz\.org/similar-artists/json\?artist_mbids=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee&algorithm=} ? 1 : 0,
             'v1.6.0 listenbrainz similar-artists step 2 passes required algorithm parameter to Labs API');
+        my $lbHdrStr = join(' ', @{$reqHeaders[1] || []});
+        ok($lbHdrStr =~ m{User-Agent Lyrion-OmniFlow/\S+ \(https://github\.com/CypherMK/Lyrion-OmniFlow\)},
+            'v1.6.0 ListenBrainz User-Agent uses CypherMK/Lyrion-OmniFlow');
+        $lbNow += 4;
+        Plugins::OmniFlow::Plugin::_processMusicBrainzYearQueue();
+        ok(($reqUrls[2] || '') =~ m{^https://musicbrainz\.org/ws/2/recording/\?} ? 1 : 0,
+            'v1.6.0 MusicBrainz recording year lookup waits behind shared MusicBrainz rate-limit queue');
         my $cachedSim = Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists('listenbrainz_then_genre', 'TestAct');
         is($cachedSim->[0], 'Kindred Band', 'v1.6.0 listenbrainz similar-artists caches Labs result');
+    }
+
+    # SQLite album fallback SQL hardening: CAST(? AS INTEGER), whole-album audio COUNT subquery, and c.namesearch accents
+    {
+        my @accentTokens = Plugins::OmniFlow::Albums::_artistSearchTokens("\x{00C9}milie Simon");
+        ok((grep { $_ eq 'EMILIE SIMON' } @accentTokens) ? 1 : 0,
+            'v1.6.0 _artistSearchTokens normalizes decoded Unicode Émilie Simon -> EMILIE SIMON for c.namesearch');
+        my @byteTokens = Plugins::OmniFlow::Albums::_artistSearchTokens("Émilie Simon");
+        ok((grep { $_ eq 'EMILIE SIMON' } @byteTokens) ? 1 : 0,
+            'v1.6.0 _artistSearchTokens normalizes UTF-8 byte Émilie Simon -> EMILIE SIMON for c.namesearch');
+
+        my @sqlQueries;
+        my $mockDbh = bless {}, 'MockAlbumFallbackDbh';
+        {
+            no warnings 'redefine';
+            local *MockAlbumFallbackDbh::selectall_arrayref = sub {
+                my ($self, $sql, $attr, @binds) = @_;
+                push @sqlQueries, { sql => $sql, binds => \@binds };
+                return [[1, 'Jazz']] if $sql =~ /FROM genres/;
+                return [];
+            };
+            local *Slim::Schema::dbh = sub { return $mockDbh; };
+            my $fbSeed = MockTrack->new(id => 861, url => 'file:///music/Fb/1.flac', title => 'Fb1', artist => 'SeedArt', album => 'SeedAlb', genre => 'Jazz');
+            Plugins::OmniFlow::Albums::_collectLocalFallbackAlbums(
+                $fbSeed, 'id:42',
+                { albumMinTracks => 3, albumMaxTracks => 25, excludeCompilations => 1 },
+                '',
+                ["Émilie Simon"],
+                ['Jazz']
+            );
+        }
+        my ($artQ) = grep { $_->{sql} =~ /contributors c/ } @sqlQueries;
+        my ($genQ) = grep { $_->{sql} =~ /genre_track gt/ } @sqlQueries;
+        ok($artQ && $artQ->{sql} =~ /t\.album != CAST\(\? AS INTEGER\)/,
+            'v1.6.0 similar-artist SQL uses CAST(? AS INTEGER) for seed exclusion');
+        ok($artQ && $artQ->{sql} =~ /SELECT COUNT\(\*\) FROM tracks x WHERE x\.album = t\.album AND x\.audio = 1/,
+            'v1.6.0 similar-artist SQL counts total album audio tracks via correlated subquery');
+        ok($artQ && $artQ->{sql} =~ /BETWEEN CAST\(\? AS INTEGER\) AND CAST\(\? AS INTEGER\)/,
+            'v1.6.0 similar-artist SQL casts HAVING min/max track bounds as INTEGER for DBD::SQLite');
+        ok($artQ && $artQ->{sql} =~ /c\.namesearch IN \(/,
+            'v1.6.0 similar-artist SQL queries c.namesearch alongside LOWER(c.name)');
+        ok($genQ && $genQ->{sql} =~ /HAVING \(SELECT COUNT\(\*\) FROM tracks x WHERE x\.album = t\.album AND x\.audio = 1\) BETWEEN CAST\(\? AS INTEGER\) AND CAST\(\? AS INTEGER\)/,
+            'v1.6.0 genre fallback SQL uses full-album audio COUNT subquery + CAST(? AS INTEGER)');
+        ok($artQ && $artQ->{sql} =~ /tracks_persistent tp ON tp\.urlmd5 = xr\.urlmd5/,
+            'v1.6.0 similar-artist SQL pre-filters tracks_persistent rating when ratingSource=lms_persistent');
+        ok($genQ && $genQ->{sql} =~ /tracks_persistent tp ON tp\.urlmd5 = xr\.urlmd5/,
+            'v1.6.0 genre fallback SQL pre-filters tracks_persistent rating when ratingSource=lms_persistent');
+        ok($artQ && $artQ->{sql} !~ /sqlite_master/i,
+            'v1.6.0 fallback SQL never relies on sqlite_master (LMS attaches tracks_persistent as persistentdb)');
+
+        # External rating sources (ratings_light / trackstat) must NOT pre-filter tracks_persistent
+        for my $extSrc (qw(ratings_light trackstat)) {
+            my @extQueries;
+            local $main::PREFS{ratingSource} = $extSrc;
+            {
+                no warnings 'redefine';
+                local *MockAlbumFallbackDbh::selectall_arrayref = sub {
+                    my ($self, $sql, $attr, @binds) = @_;
+                    push @extQueries, { sql => $sql, binds => \@binds };
+                    return [[1, 'Jazz']] if $sql =~ /FROM genres/;
+                    return [];
+                };
+                local *Slim::Schema::dbh = sub { return $mockDbh; };
+                my $fbSeed2 = MockTrack->new(id => 862, url => 'file:///music/Fb/2.flac', title => 'Fb2', artist => 'SeedArt', album => 'SeedAlb', genre => 'Jazz');
+                Plugins::OmniFlow::Albums::_collectLocalFallbackAlbums(
+                    $fbSeed2, 'id:42',
+                    { albumMinTracks => 3, albumMaxTracks => 25, excludeCompilations => 1, unratedMode => 'exclude', minRating => 60 },
+                    '',
+                    ["Émilie Simon"],
+                    ['Jazz']
+                );
+            }
+            my ($eArtQ) = grep { $_->{sql} =~ /contributors c/ } @extQueries;
+            my ($eGenQ) = grep { $_->{sql} =~ /genre_track gt/ } @extQueries;
+            ok($eArtQ && $eArtQ->{sql} !~ /tracks_persistent/i,
+                "v1.6.0 similar-artist SQL omits tracks_persistent pre-filter when ratingSource=$extSrc");
+            ok($eGenQ && $eGenQ->{sql} !~ /tracks_persistent/i,
+                "v1.6.0 genre fallback SQL omits tracks_persistent pre-filter when ratingSource=$extSrc");
+        }
+
+        # Lazy 25-album fallback loading: must only fetch track rows for the first chunk when it yields a winner
+        {
+            my @chunkQueries;
+            my @lazyTracks;
+            my %lazyByUrl;
+            for my $aid (1 .. 60) {
+                for my $tn (1 .. 3) {
+                    my $u = "file:///music/Lazy/$aid/$tn.flac";
+                    my $tr = MockTrack->new(
+                        id => 10000 + $aid * 10 + $tn, url => $u,
+                        title => "L${aid}_$tn", artist => "LazyArt$aid",
+                        album => "LazyAlb$aid", disc => 1, tracknum => $tn,
+                        secs => 200, year => 2020, genre => 'Jazz',
+                    );
+                    push @lazyTracks, $tr;
+                    $lazyByUrl{$u} = $tr;
+                }
+            }
+            my $lazyDbh = bless {}, 'MockAlbumFallbackDbh';
+            no warnings 'redefine';
+            local *MockAlbumFallbackDbh::selectall_arrayref = sub {
+                my ($self, $sql, $attr, @binds) = @_;
+                return [[1, 'Jazz']] if $sql =~ /FROM genres/;
+                return [map { [$_] } (1 .. 60)] if $sql =~ /genre_track gt/;
+                if ($sql =~ /t\.album IN \(/) {
+                    push @chunkQueries, scalar(@binds);
+                    my @rows;
+                    for my $aid (@binds) {
+                        for my $tn (1 .. 3) {
+                            push @rows, [$aid, "file:///music/Lazy/$aid/$tn.flac"];
+                        }
+                    }
+                    return \@rows;
+                }
+                return [];
+            };
+            local *Slim::Schema::dbh = sub { return $lazyDbh; };
+            local *Plugins::OmniFlow::Plugin::_batchFetchTracksByUrl = sub {
+                my ($urlsRef) = @_;
+                my %res;
+                for my $u (@{$urlsRef || []}) {
+                    $res{$u} = $lazyByUrl{$u} if exists $lazyByUrl{$u};
+                }
+                return \%res;
+            };
+            my $lazySeed = MockTrack->new(id => 9999, url => 'file:///music/LazySeed/1.flac', title => 'LS1', artist => 'SeedArt', album => 'SeedAlb', genre => 'Jazz');
+            my $lazyState = {
+                albumMode     => 1,
+                albumSeedMode => 'single',
+                seedAlbumKey  => 'id:999',
+                seeds         => [$lazySeed],
+                seedUrlSet    => { $lazySeed->url => 1 },
+                albumVotes    => {},
+                skipStats     => {},
+                profile       => {
+                    playbackMode      => 'albums',
+                    albumFallbackMode => 'genre',
+                    albumMinTracks    => 3,
+                    albumMaxTracks    => 25,
+                    unratedMode       => 'allow',
+                    excludeCompilations => 0,
+                },
+                dryRun        => 1,
+                selected      => [],
+            };
+            Plugins::OmniFlow::Albums::_finalizeAlbumSelection($lazyState);
+            is(scalar(@chunkQueries), 1, 'v1.6.0 fallback loads only 1 chunk of 25 albums when first chunk has a winner');
+            is($chunkQueries[0] || 0, 25, 'v1.6.0 fallback chunk query binds at most 25 album IDs');
+            ok($lazyState->{selected} && scalar(@{$lazyState->{selected}}) == 3,
+                'v1.6.0 lazy fallback selects a complete winning album from the first chunk');
+        }
+    }
+
+    # Bliss CLI multi-seed Album Mode: enables full spread-seed rotation regardless of fallbackBehavior
+    {
+        no warnings 'redefine';
+        local $main::PREFS{blissHost} = '127.0.0.1';
+        local $main::PREFS{blissPort} = 12000;
+        local $Slim::Utils::PluginManager::ENABLED{'Plugins::BlissMixer::Plugin'} = 1;
+        my @cliAlbSeeds = map {
+            MockTrack->new(id => 870 + $_, url => "file:///music/BAlb/$_.flac", title => "B$_", artist => 'BArt', album => 'BLP', disc => 1, tracknum => $_, secs => 220)
+        } (1 .. 3);
+        my ($am, $asm, $ak, $eff, $maxR) = Plugins::OmniFlow::Albums::_prepareAlbumContext(
+            \@cliAlbSeeds,
+            { playbackMode => 'albums', mixSource => 'bliss', fallbackBehavior => 'widen_variety', albumMaxSeedTracks => 5 }
+        );
+        is($am, 1, 'v1.6.0 Bliss CLI _prepareAlbumContext activates album mode');
+        is($asm, 'album', 'v1.6.0 Bliss CLI _prepareAlbumContext detects multi-seed album');
+        is($maxR, 3, 'v1.6.0 Bliss CLI _prepareAlbumContext sets maxRetries = scalar(@seeds) when using local BlissMixer CLI');
+
+        my $rotState = {
+            albumMode => 1, albumSeedMode => 'album',
+            profile => { fallbackBehavior => 'widen_variety' },
+            seeds => \@cliAlbSeeds, attempt => 1,
+        };
+        my $pickedSecond = Plugins::OmniFlow::Plugin::_pickSeedForAttempt($rotState);
+        is($pickedSecond->title, 'B2', 'v1.6.0 _pickSeedForAttempt rotates spread album seeds even when fallbackBehavior=widen_variety');
+    }
+
+    # Review fixes: multi-seed consensus through _handleMusicIpResponse, consecutive album detection,
+    # word-boundary keyword exclusions, dry-run cache-only similar artists, and LIMIT 100 SQL fallback.
+    {
+        # 1. End-to-end consensus via _handleMusicIpResponse (5 seeds returning the same 3 tracks -> seedHits=5)
+        my @cSeeds = map {
+            MockTrack->new(id => 900 + $_, url => "file:///music/SeedAlb/S$_.flac", title => "S$_", artist => 'SArt', album => 'SeedAlb', disc => 1, tracknum => $_, secs => 220, rating => 80)
+        } (1 .. 5);
+        my @cTracks = map {
+            MockTrack->new(id => 910 + $_, url => "file:///music/ConsLP/C$_.flac", title => "C$_", artist => 'CArt', album => 'ConsLP', disc => 1, tracknum => $_, secs => 220, rating => 80)
+        } (1 .. 3);
+        local %main::TRACKS_BY_URL = (%main::TRACKS_BY_URL, map { $_->url => $_ } (@cSeeds, @cTracks));
+        my %seedSet = map { $_->url => 1 } @cSeeds;
+        my %seenSet = %seedSet;
+        my $consState = {
+            client        => MockClient->new(id => 'cons-player'),
+            cb            => sub {},
+            finalized     => 0,
+            profile       => { playbackMode => 'albums', minRating => 60, unratedMode => 'exclude', mixSource => 'musicip', albumMinTracks => 3, albumMaxTracks => 25 },
+            libraryId     => '',
+            seeds         => \@cSeeds,
+            seedUrlSet    => \%seedSet,
+            seenUrls      => \%seenSet,
+            albumMode     => 1,
+            albumSeedMode => 'album',
+            seedAlbumKey  => Plugins::OmniFlow::Albums::_albumIdentity($cSeeds[0]),
+            albumVotes    => {},
+            attempt       => 0,
+            maxRetries    => 5,
+            wanted        => 1,
+            selected      => [],
+            fallbackUnrated => [],
+            skipStats     => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, year => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, cooldown => 0, genreCooldown => 0 },
+        };
+        my $respBody = join("\n",
+            '/music/SeedAlb/S1.flac',
+            '/music/ConsLP/C1.flac',
+            '/music/ConsLP/C1.flac',
+            '/music/ConsLP/C2.flac',
+            '/music/ConsLP/C3.flac'
+        );
+        no warnings 'redefine';
+        local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub { };
+        for my $i (1 .. 5) {
+            $consState->{attempt} = $i;
+            Plugins::OmniFlow::MixSource::MusicIP::_handleMusicIpResponse($consState, $cSeeds[$i - 1], $respBody);
+        }
+        my $consAk = Plugins::OmniFlow::Albums::_albumIdentity($cTracks[0]);
+        is(scalar(keys %{$consState->{albumVotes}{$consAk}{seedHits} || {}}), 5,
+            'v1.6.0 _handleMusicIpResponse preserves cross-seed album consensus (seedHits=5)');
+        is($consState->{skipStats}{dups}, 10,
+            'v1.6.0 _handleMusicIpResponse skips seed URL and intra-response duplicate on each of 5 attempts');
+
+        # 2. Consecutive album detection: [A1, X, A2] -> single; [A1, A2, X] -> album
+        my $trA1 = MockTrack->new(id => 921, url => 'file:///music/SeqA/1.flac', title => 'A1', artist => 'ArtA', album => 'SeqA', disc => 1, tracknum => 1, secs => 200);
+        my $trA2 = MockTrack->new(id => 922, url => 'file:///music/SeqA/2.flac', title => 'A2', artist => 'ArtA', album => 'SeqA', disc => 1, tracknum => 2, secs => 200);
+        my $trX1 = MockTrack->new(id => 923, url => 'file:///music/SeqX/1.flac', title => 'X1', artist => 'ArtX', album => 'SeqX', disc => 1, tracknum => 1, secs => 200);
+        my ($gapMode) = Plugins::OmniFlow::Albums::_detectPlayedSeeds([$trA1, $trX1, $trA2], 20);
+        my ($seqMode) = Plugins::OmniFlow::Albums::_detectPlayedSeeds([$trA1, $trA2, $trX1], 20);
+        is($gapMode, 'single', 'v1.6.0 _detectPlayedSeeds stays single when same-album tracks are not consecutive');
+        is($seqMode, 'album', 'v1.6.0 _detectPlayedSeeds enters album mode when latest tracks are consecutive');
+
+        # 3. Word-boundary keyword exclusions
+        my $kwProf = { excludedTitleKeywords => 'live, demo' };
+        my $trAlive = MockTrack->new(id => 931, url => 'file:///music/Alive/1.flac', title => 'Alive', artist => 'Band', album => 'Deliver', secs => 200);
+        my $trLive  = MockTrack->new(id => 932, url => 'file:///music/Live/1.flac', title => 'Anthem (Live)', artist => 'Band', album => 'Show', secs => 200);
+        my $trDemol = MockTrack->new(id => 933, url => 'file:///music/Demol/1.flac', title => 'Demolition', artist => 'Band', album => 'Noise', secs => 200);
+        my $trDemo  = MockTrack->new(id => 934, url => 'file:///music/Demo/1.flac', title => 'Sketch - Demo', artist => 'Band', album => 'Tape', secs => 200);
+        is(Plugins::OmniFlow::Filters::_isExcludedTrack($trAlive, $trAlive->url, $kwProf), 0, 'v1.6.0 keyword live does not match Alive/Deliver');
+        is(Plugins::OmniFlow::Filters::_isExcludedTrack($trLive, $trLive->url, $kwProf), 1, 'v1.6.0 keyword live matches (Live)');
+        is(Plugins::OmniFlow::Filters::_isExcludedTrack($trDemol, $trDemol->url, $kwProf), 0, 'v1.6.0 keyword demo does not match Demolition');
+        is(Plugins::OmniFlow::Filters::_isExcludedTrack($trDemo, $trDemo->url, $kwProf), 1, 'v1.6.0 keyword demo matches - Demo');
+
+        # 4. Dry-run _getCachedSimilarArtists returns cached entry without queueing outbound fetch
+        my $queuedFetch = 0;
+        local *Plugins::OmniFlow::ExternalData::_queueSimilarArtistsFetch = sub { $queuedFetch++; };
+        local *Plugins::OmniFlow::ExternalData::_cacheGet = sub {
+            my ($k) = @_;
+            return ['Cached Twin'] if $k eq 'sim_artists_lastfm_test artist';
+            return undef;
+        };
+        my $drySim = Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists('auto_then_genre', 'Test Artist', 1);
+        is($drySim->[0] || '', 'Cached Twin', 'v1.6.0 dry-run _getCachedSimilarArtists reuses cached similar artists');
+        is($queuedFetch, 0, 'v1.6.0 dry-run _getCachedSimilarArtists never queues outbound HTTP fetches');
     }
 }
 

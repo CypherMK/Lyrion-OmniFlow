@@ -32,6 +32,7 @@ my $MB_MAX_BACKOFF_SEC = 60;
 my $MB_LONG_PAUSE_SEC = 300;
 my $MB_LONG_PAUSE_AFTER = 5;
 my $MB_MAX_RETRIES = 2;
+my %similarFetchInFlight;
 
 sub resetLastFmKeyState {
     $lastfmBadKey = '';
@@ -52,6 +53,7 @@ sub shutdownTimers {
     $deezerPopBackoffUntil    = 0;
     %tasteFetchInFlight       = ();
     %popularityFetchInFlight  = ();
+    %similarFetchInFlight     = ();
     $lastfmBadKey             = '';
 }
 
@@ -1240,6 +1242,12 @@ sub _processMusicBrainzYearQueue {
                 my $data = eval { Plugins::OmniFlow::Plugin::from_json($res->content) };
                 unless (ref $data eq 'HASH' && !defined $data->{error}) {
                     Plugins::OmniFlow::Plugin::_log()->debug("MusicBrainz returned invalid/error payload for $item->{label}; skipping cache.");
+                    eval { $item->{onFail}->($item) } if ref $item->{onFail} eq 'CODE';
+                    _finishMusicBrainzRequest($MB_MIN_INTERVAL_SEC);
+                    return;
+                }
+                if (ref $item->{onData} eq 'CODE') {
+                    eval { $item->{onData}->($data, $item) };
                     _finishMusicBrainzRequest($MB_MIN_INTERVAL_SEC);
                     return;
                 }
@@ -1276,6 +1284,7 @@ sub _processMusicBrainzYearQueue {
                     }
                     else {
                         delete $musicbrainzYearInFlight{$cacheKey};
+                        eval { $item->{onFail}->($item) } if ref $item->{onFail} eq 'CODE';
                         Plugins::OmniFlow::Plugin::_log()->debug(sprintf(
                             'MusicBrainz rate-limited (%s) for %s; max retries reached, pausing %ds (streak=%d).',
                             $errText, $item->{label}, $musicbrainzBackoffSec, $musicbrainzConsecutive503
@@ -1286,7 +1295,8 @@ sub _processMusicBrainzYearQueue {
                 }
 
                 delete $musicbrainzYearInFlight{$cacheKey};
-                Plugins::OmniFlow::Plugin::_log()->debug("MusicBrainz year lookup failed for $item->{label}: $errText");
+                eval { $item->{onFail}->($item) } if ref $item->{onFail} eq 'CODE';
+                Plugins::OmniFlow::Plugin::_log()->debug("MusicBrainz lookup failed for $item->{label}: $errText");
                 _finishMusicBrainzRequest($MB_MIN_INTERVAL_SEC);
             },
             { timeout => 10 }
@@ -1296,6 +1306,7 @@ sub _processMusicBrainzYearQueue {
     if ($@) {
         if (!$handled++) {
             delete $musicbrainzYearInFlight{$cacheKey};
+            eval { $item->{onFail}->($item) } if ref $item->{onFail} eq 'CODE';
             Plugins::OmniFlow::Plugin::_log()->debug("MusicBrainz queue error: $@");
             _finishMusicBrainzRequest($MB_MIN_INTERVAL_SEC);
         }
@@ -1340,10 +1351,9 @@ sub _resolveEffectiveTrackYear {
 }
 
 # v1.6.0: Cached non-blocking similar-artist lookups for Album Mode fallback (Last.fm & ListenBrainz).
-my %similarFetchInFlight;
 
 sub _getCachedSimilarArtists {
-    my ($mode, $artistName) = @_;
+    my ($mode, $artistName, $cacheOnly) = @_;
     $mode ||= 'auto_then_genre';
     return [] if $mode eq 'off' || $mode eq 'genre';
     return [] unless defined $artistName && length $artistName;
@@ -1376,7 +1386,7 @@ sub _getCachedSimilarArtists {
             }
         }
         else {
-            _queueSimilarArtistsFetch($src, $artistName);
+            _queueSimilarArtistsFetch($src, $artistName) unless $cacheOnly;
         }
     }
     return \@out;
@@ -1470,60 +1480,69 @@ sub _queueSimilarArtistsFetch {
     }
 
     if ($src eq 'listenbrainz') {
+        return 0 if $musicbrainzYearInFlight{$ck};
+        return 0 if scalar(@musicbrainzYearQueue) >= 40;
         $similarFetchInFlight{$ck} = $now;
+        $musicbrainzYearInFlight{$ck} = $now;
         (my $qArtist = $artistName) =~ s/"/ /g;
         my $mbUrl = 'https://musicbrainz.org/ws/2/artist/?query='
             . uri_escape_utf8('artist:"' . $qArtist . '"')
             . '&fmt=json&limit=1';
-        my $ua = 'OmniFlow/1.6.0 (https://github.com/mauriceklerken/Lyrion-OmniFlow)';
-        my $http = Slim::Networking::SimpleAsyncHTTP->new(
-            sub {
-                my $res = shift;
-                Plugins::OmniFlow::Plugin::_runGuarded(undef, 'ListenBrainz MBID lookup', sub {
-                    my $data = eval { Plugins::OmniFlow::Plugin::from_json($res->content) };
-                    if (ref $data ne 'HASH' || ref $data->{artists} ne 'ARRAY') {
-                        delete $similarFetchInFlight{$ck};
-                        return;
-                    }
-                    my $mbid = _extractMusicBrainzArtistMbid($data);
-                    if (!length $mbid) {
-                        # Valid empty MusicBrainz response: artist unknown, safe to negative-cache 7d.
-                        _cacheSet($ck, [], 7 * 86400) if scalar(@{$data->{artists}}) == 0;
-                        delete $similarFetchInFlight{$ck};
-                        return;
-                    }
-                    my $algo = 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
-                    my $simUrl = 'https://labs.api.listenbrainz.org/similar-artists/json?artist_mbids='
-                        . uri_escape_utf8($mbid)
-                        . '&algorithm=' . $algo;
-                    my $simHttp = Slim::Networking::SimpleAsyncHTTP->new(
-                        sub {
-                            my $sres = shift;
-                            Plugins::OmniFlow::Plugin::_runGuarded(undef, 'ListenBrainz labs similar artists response', sub {
-                                my $sdata = eval { Plugins::OmniFlow::Plugin::from_json($sres->content) };
-                                my $namesRef = _extractListenBrainzSimilarArtists($sdata);
-                                if (ref $namesRef eq 'ARRAY') {
-                                    _cacheSet($ck, $namesRef, 30 * 86400);
-                                }
-                                delete $similarFetchInFlight{$ck};
-                            });
-                        },
-                        sub {
-                            delete $similarFetchInFlight{$ck};
-                            Plugins::OmniFlow::Plugin::_log()->debug("ListenBrainz similar artists fetch failed for '$artistName'");
-                        },
-                        { timeout => 5 }
-                    );
-                    $simHttp->get($simUrl, 'User-Agent' => $ua);
-                });
-            },
-            sub {
+        my $ua = 'Lyrion-OmniFlow/1.6.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+        push @musicbrainzYearQueue, {
+            cacheKey => $ck,
+            url      => $mbUrl,
+            label    => "artist:$artistName",
+            retries  => 0,
+            onFail   => sub {
                 delete $similarFetchInFlight{$ck};
-                Plugins::OmniFlow::Plugin::_log()->debug("MusicBrainz artist MBID lookup failed for '$artistName'");
             },
-            { timeout => 5 }
-        );
-        $http->get($mbUrl, 'User-Agent' => $ua);
+            onData   => sub {
+                my ($data) = @_;
+                if (ref $data ne 'HASH' || ref $data->{artists} ne 'ARRAY') {
+                    delete $similarFetchInFlight{$ck};
+                    return;
+                }
+                my $mbid = _extractMusicBrainzArtistMbid($data);
+                if (!length $mbid) {
+                    # Valid empty MusicBrainz response: artist unknown, safe to negative-cache 7d.
+                    _cacheSet($ck, [], 7 * 86400) if scalar(@{$data->{artists}}) == 0;
+                    delete $similarFetchInFlight{$ck};
+                    return;
+                }
+                my $algo = 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
+                my $simUrl = 'https://labs.api.listenbrainz.org/similar-artists/json?artist_mbids='
+                    . uri_escape_utf8($mbid)
+                    . '&algorithm=' . $algo;
+                my $simHttp = Slim::Networking::SimpleAsyncHTTP->new(
+                    sub {
+                        my $sres = shift;
+                        Plugins::OmniFlow::Plugin::_runGuarded(undef, 'ListenBrainz labs similar artists response', sub {
+                            my $sdata = eval { Plugins::OmniFlow::Plugin::from_json($sres->content) };
+                            my $namesRef = _extractListenBrainzSimilarArtists($sdata);
+                            if (ref $namesRef eq 'ARRAY') {
+                                _cacheSet($ck, $namesRef, 30 * 86400);
+                            }
+                            delete $similarFetchInFlight{$ck};
+                        });
+                    },
+                    sub {
+                        delete $similarFetchInFlight{$ck};
+                        Plugins::OmniFlow::Plugin::_log()->debug("ListenBrainz similar artists fetch failed for '$artistName'");
+                    },
+                    { timeout => 5 }
+                );
+                $simHttp->get($simUrl, 'User-Agent' => $ua);
+            },
+        };
+        if (!$musicbrainzTimerActive && !$musicbrainzRequestActive) {
+            my $qNow = Time::HiRes::time();
+            my $wait = 0.05;
+            my $backoffWait = $musicbrainzBackoffUntil - $qNow;
+            $wait = $backoffWait if $backoffWait > $wait;
+            $musicbrainzTimerActive = 1;
+            Slim::Utils::Timers::setTimer(undef, $qNow + $wait, \&_processMusicBrainzYearQueue);
+        }
         return 1;
     }
 

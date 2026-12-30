@@ -212,10 +212,22 @@
   .of-row-disabled {
     opacity: 0.52;
   }
+  .of-track-only-note {
+    display: none;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--text-color, #475569);
+    background: rgba(100, 116, 139, 0.08);
+    border-left: 3px solid rgba(100, 116, 139, 0.45);
+    padding: 6px 10px;
+    margin: 4px 0 8px;
+    border-radius: 0 4px 4px 0;
+  }
   .of-settings select.stdedit.of-ctrl-enabled,
   .of-settings input.stdedit.of-ctrl-enabled,
   .of-settings textarea.stdedit.of-ctrl-enabled,
   .of-settings input[type="checkbox"].of-ctrl-enabled,
+  .of-settings input[type="range"].of-ctrl-enabled,
   .of-settings button.of-ctrl-enabled {
     color: var(--text-color, inherit) !important;
     border-bottom-color: var(--text-color, currentColor) !important;
@@ -226,6 +238,7 @@
   }
   .of-settings select.stdedit.of-ctrl-enabled,
   .of-settings input[type="checkbox"].of-ctrl-enabled,
+  .of-settings input[type="range"].of-ctrl-enabled,
   .of-settings button.of-ctrl-enabled {
     cursor: pointer;
   }
@@ -235,7 +248,8 @@
   }
   .of-settings select.stdedit:disabled,
   .of-settings input.stdedit:disabled,
-  .of-settings textarea.stdedit:disabled {
+  .of-settings textarea.stdedit:disabled,
+  .of-settings input[type="range"]:disabled {
     opacity: 0.48 !important;
     cursor: default;
   }
@@ -243,8 +257,44 @@
   .of-row-disabled input.stdedit,
   .of-row-disabled textarea.stdedit,
   .of-row-disabled input[type="checkbox"],
+  .of-row-disabled input[type="range"],
   .of-row-disabled button.of-ctrl-disabled {
     opacity: 1 !important;
+  }
+  .of-range-wrap {
+    max-width: 320px;
+    display: block;
+  }
+  .of-range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .of-range {
+    flex: 1 1 auto;
+    min-width: 140px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--active-color, #2563eb);
+    background: transparent;
+    cursor: pointer;
+  }
+  .of-range-val {
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-color, #0f172a);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .of-range-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text-color, #64748b);
+    opacity: 0.7;
+    margin-top: 2px;
+    max-width: 185px;
   }
   button.of-btn,
   .of-btn,
@@ -694,6 +744,19 @@
     data-reason-genre-cooldown="[% "PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN" | string | html %]"
     data-genre-cooldown-paused="[% "PLUGIN_OMNIFLOW_GENRE_COOLDOWN_PAUSED_HINT" | string | html %]"
     data-test-exploration="[% "PLUGIN_OMNIFLOW_TEST_EXPLORATION" | string | html %]"
+    data-bias-scale-low="[% "PLUGIN_OMNIFLOW_BIAS_SCALE_LOW" | string | html %]"
+    data-bias-scale-high="[% "PLUGIN_OMNIFLOW_BIAS_SCALE_HIGH" | string | html %]"
+    data-bias-step-0="[% "PLUGIN_OMNIFLOW_BIAS_STEP_0" | string | html %]"
+    data-bias-step-1="[% "PLUGIN_OMNIFLOW_BIAS_STEP_1" | string | html %]"
+    data-bias-step-2="[% "PLUGIN_OMNIFLOW_BIAS_STEP_2" | string | html %]"
+    data-bias-step-3="[% "PLUGIN_OMNIFLOW_BIAS_STEP_3" | string | html %]"
+    data-bias-step-4="[% "PLUGIN_OMNIFLOW_BIAS_STEP_4" | string | html %]"
+    data-bias-step-5="[% "PLUGIN_OMNIFLOW_BIAS_STEP_5" | string | html %]"
+    data-bias-rating-max="[% "PLUGIN_OMNIFLOW_BIAS_RATING_MAX" | string | html %]"
+    data-bias-weight-effect="[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_EFFECT" | string | html %]"
+    data-bias-rating-effect="[% "PLUGIN_OMNIFLOW_BIAS_RATING_EFFECT" | string | html %]"
+    data-bias-rating-hint="[% "PLUGIN_OMNIFLOW_RATING_BIAS_PCT_HINT" | string | html %]"
+    data-bias-weight-hint="[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string | html %]"
     data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]">
   </div>
 
@@ -851,10 +914,12 @@
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIN_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MIN_DURATION_SEC_DESC" %]
       <input type="text" class="stdedit" id="pf_minDurationSec" size="6">
+      <div class="of-hint of-track-only-inline" style="display:none;">[% "PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE" | string %]</div>
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_MAX_DURATION_SEC" desc="PLUGIN_OMNIFLOW_MAX_DURATION_SEC_DESC" %]
       <input type="text" class="stdedit" id="pf_maxDurationSec" size="6">
+      <div class="of-hint of-track-only-inline" style="display:none;">[% "PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE" | string %]</div>
     [% END %]
 
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_COOLDOWNS" | string %]</h2>
@@ -885,6 +950,7 @@
     [% END %]
 
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_TASTE" | string %]</h2>
+    <div class="of-track-only-note">[% "PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE" | string %]</div>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_TASTE_SOURCE" desc="PLUGIN_OMNIFLOW_TASTE_SOURCE_DESC" %]
       <select class="stdedit" id="pf_tasteSource">
@@ -918,6 +984,7 @@
     [% END %]
 
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_POPULARITY" | string %]</h2>
+    <div class="of-track-only-note">[% "PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE" | string %]</div>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_POPULARITY_MODE" desc="PLUGIN_OMNIFLOW_POPULARITY_MODE_DESC" %]
       <select class="stdedit" id="pf_popularityMode">
@@ -947,10 +1014,20 @@
     [% END %]
 
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_BIAS" | string %]</h2>
+    <div class="of-track-only-note">[% "PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE" | string %]</div>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_BIAS_PCT" desc="PLUGIN_OMNIFLOW_RATING_BIAS_PCT_DESC" %]
-      <input type="text" class="stdedit" id="pf_ratingBiasPct" size="6">
-      <div class="of-hint">[% "PLUGIN_OMNIFLOW_RATING_BIAS_PCT_HINT" | string %]</div>
+      <div class="of-range-wrap">
+        <div class="of-range-row">
+          <input type="range" class="of-range" id="pf_ratingBiasPct" min="0" max="100" step="10" value="0">
+          <span class="of-range-val" id="ofRatingBiasPctLabel"></span>
+        </div>
+        <div class="of-range-scale">
+          <span>[% "PLUGIN_OMNIFLOW_BIAS_SCALE_LOW" | string %]</span>
+          <span>[% "PLUGIN_OMNIFLOW_BIAS_SCALE_HIGH" | string %]</span>
+        </div>
+      </div>
+      <div class="of-hint" id="ofRatingBiasPctHint">[% "PLUGIN_OMNIFLOW_RATING_BIAS_PCT_HINT" | string %]</div>
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_BIAS_TARGET" desc="PLUGIN_OMNIFLOW_RATING_BIAS_TARGET_DESC" %]
@@ -975,8 +1052,17 @@
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_STRENGTH" desc="PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_STRENGTH_DESC" %]
-      <input type="text" class="stdedit" id="pf_lastPlayedBiasStrength" size="6">
-      <div class="of-hint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
+      <div class="of-range-wrap">
+        <div class="of-range-row">
+          <input type="range" class="of-range" id="pf_lastPlayedBiasStrength" min="0" max="100" step="10" value="0">
+          <span class="of-range-val" id="ofLpBiasLabel"></span>
+        </div>
+        <div class="of-range-scale">
+          <span>[% "PLUGIN_OMNIFLOW_BIAS_SCALE_LOW" | string %]</span>
+          <span>[% "PLUGIN_OMNIFLOW_BIAS_SCALE_HIGH" | string %]</span>
+        </div>
+      </div>
+      <div class="of-hint" id="ofLpBiasHint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
       <div class="of-warn" id="ofLpBiasZeroWarn">[% "PLUGIN_OMNIFLOW_BIAS_ZERO_WEIGHT_WARN" | string %]</div>
     [% END %]
 
@@ -989,8 +1075,17 @@
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_STRENGTH" desc="PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_STRENGTH_DESC" %]
-      <input type="text" class="stdedit" id="pf_playCountBiasStrength" size="6">
-      <div class="of-hint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
+      <div class="of-range-wrap">
+        <div class="of-range-row">
+          <input type="range" class="of-range" id="pf_playCountBiasStrength" min="0" max="100" step="10" value="0">
+          <span class="of-range-val" id="ofPcBiasLabel"></span>
+        </div>
+        <div class="of-range-scale">
+          <span>[% "PLUGIN_OMNIFLOW_BIAS_SCALE_LOW" | string %]</span>
+          <span>[% "PLUGIN_OMNIFLOW_BIAS_SCALE_HIGH" | string %]</span>
+        </div>
+      </div>
+      <div class="of-hint" id="ofPcBiasHint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
       <div class="of-warn" id="ofPcBiasZeroWarn">[% "PLUGIN_OMNIFLOW_BIAS_ZERO_WEIGHT_WARN" | string %]</div>
     [% END %]
 
@@ -1003,8 +1098,17 @@
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_ADDED_BIAS_STRENGTH" desc="PLUGIN_OMNIFLOW_ADDED_BIAS_STRENGTH_DESC" %]
-      <input type="text" class="stdedit" id="pf_addedBiasStrength" size="6">
-      <div class="of-hint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
+      <div class="of-range-wrap">
+        <div class="of-range-row">
+          <input type="range" class="of-range" id="pf_addedBiasStrength" min="0" max="100" step="10" value="0">
+          <span class="of-range-val" id="ofAddBiasLabel"></span>
+        </div>
+        <div class="of-range-scale">
+          <span>[% "PLUGIN_OMNIFLOW_BIAS_SCALE_LOW" | string %]</span>
+          <span>[% "PLUGIN_OMNIFLOW_BIAS_SCALE_HIGH" | string %]</span>
+        </div>
+      </div>
+      <div class="of-hint" id="ofAddBiasHint">[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string %]</div>
       <div class="of-warn" id="ofAddBiasZeroWarn">[% "PLUGIN_OMNIFLOW_BIAS_ZERO_WEIGHT_WARN" | string %]</div>
     [% END %]
 
@@ -1325,6 +1429,19 @@
       reasonGenreCooldown: (i18nEl && i18nEl.getAttribute('data-reason-genre-cooldown')) || 'Genre cooldown',
       genreCooldownPaused: (i18nEl && i18nEl.getAttribute('data-genre-cooldown-paused')) || 'Paused automatically while Mix Genres or Genre Journey is active.',
       testExploration: (i18nEl && i18nEl.getAttribute('data-test-exploration')) || 'Exploration',
+      biasScaleLow: (i18nEl && i18nEl.getAttribute('data-bias-scale-low')) || 'None',
+      biasScaleHigh: (i18nEl && i18nEl.getAttribute('data-bias-scale-high')) || 'Strong',
+      biasStep0: (i18nEl && i18nEl.getAttribute('data-bias-step-0')) || 'None (off)',
+      biasStep1: (i18nEl && i18nEl.getAttribute('data-bias-step-1')) || 'Very light',
+      biasStep2: (i18nEl && i18nEl.getAttribute('data-bias-step-2')) || 'Light',
+      biasStep3: (i18nEl && i18nEl.getAttribute('data-bias-step-3')) || 'Medium',
+      biasStep4: (i18nEl && i18nEl.getAttribute('data-bias-step-4')) || 'Strong',
+      biasStep5: (i18nEl && i18nEl.getAttribute('data-bias-step-5')) || 'Very strong',
+      biasRatingMax: (i18nEl && i18nEl.getAttribute('data-bias-rating-max')) || 'Always first',
+      biasWeightEffect: (i18nEl && i18nEl.getAttribute('data-bias-weight-effect')) || '~{pct}% preference / ~{mix}% acoustic',
+      biasRatingEffect: (i18nEl && i18nEl.getAttribute('data-bias-rating-effect')) || '~{step} in 10 rated tracks',
+      biasRatingHint: (i18nEl && i18nEl.getAttribute('data-bias-rating-hint')) || 'Slide from None (off) to Strong.',
+      biasWeightHint: (i18nEl && i18nEl.getAttribute('data-bias-weight-hint')) || '10 steps from None to Strong.',
       reasonDups: (i18nEl && i18nEl.getAttribute('data-reason-dups')) || 'Duplicate candidate'
     };
     var testTabActive = false;
@@ -1594,7 +1711,14 @@
           ensureMinRatingOption(val);
         } else {
           var el = document.getElementById('pf_' + key);
-          if (el) el.value = String(val);
+          if (el) {
+            if (el.type === 'range') {
+              var snapped = Math.max(0, Math.min(100, Math.round((Number(val) || 0) / 10) * 10));
+              el.value = String(snapped);
+            } else {
+              el.value = String(val);
+            }
+          }
         }
       });
 
@@ -1705,43 +1829,98 @@
       var lvEl = document.getElementById('pf_libraryViewMode');
       setRowDisabled(['pf_libraryViewPicker', 'pf_libraryViewId'], !lvEl || lvEl.value !== 'fixed');
 
-      var unratedEl = document.getElementById('pf_unratedMode');
-      setRowDisabled(['pf_unratedRatioCount', 'pf_unratedRatioInterval'], !unratedEl || unratedEl.value !== 'ratio');
-
-      var tasteEl = document.getElementById('pf_tasteSource');
-      setRowDisabled(['pf_tasteWeight', 'pf_tasteRange', 'pf_tasteLevel'], !tasteEl || tasteEl.value === 'off');
-
-      var popEl = document.getElementById('pf_popularityMode');
-      setRowDisabled(['pf_popularityStrictness', 'pf_popularitySource'], !popEl || popEl.value === 'off');
-
-      var rbPctEl = document.getElementById('pf_ratingBiasPct');
-      var rbPctVal = parseInt(rbPctEl && rbPctEl.value, 10) || 0;
-      setRowDisabled(['pf_ratingBiasTarget'], rbPctVal <= 0);
-
-      var lpModeEl = document.getElementById('pf_lastPlayedBiasMode');
-      var lpOff = !lpModeEl || lpModeEl.value === 'off';
-      setRowDisabled(['pf_lastPlayedBiasStrength'], lpOff);
-      var lpStrEl = document.getElementById('pf_lastPlayedBiasStrength');
-      var lpWarnEl = document.getElementById('ofLpBiasZeroWarn');
-      if (lpWarnEl) lpWarnEl.style.display = (!lpOff && (parseInt(lpStrEl && lpStrEl.value, 10) || 0) <= 0) ? 'block' : 'none';
-
-      var pcModeEl = document.getElementById('pf_playCountBiasMode');
-      var pcOff = !pcModeEl || pcModeEl.value === 'off';
-      setRowDisabled(['pf_playCountBiasStrength'], pcOff);
-      var pcStrEl = document.getElementById('pf_playCountBiasStrength');
-      var pcWarnEl = document.getElementById('ofPcBiasZeroWarn');
-      if (pcWarnEl) pcWarnEl.style.display = (!pcOff && (parseInt(pcStrEl && pcStrEl.value, 10) || 0) <= 0) ? 'block' : 'none';
-
-      var addModeEl = document.getElementById('pf_addedBiasMode');
-      var addOff = !addModeEl || addModeEl.value === 'off';
-      setRowDisabled(['pf_addedBiasStrength', 'pf_addedWindowValue', 'pf_addedWindowUnit'], addOff);
-      var addStrEl = document.getElementById('pf_addedBiasStrength');
-      var addWarnEl = document.getElementById('ofAddBiasZeroWarn');
-      if (addWarnEl) addWarnEl.style.display = (!addOff && (parseInt(addStrEl && addStrEl.value, 10) || 0) <= 0) ? 'block' : 'none';
-
       var pmEl = document.getElementById('pf_playbackMode');
       var albumsOff = !pmEl || pmEl.value !== 'albums';
+      var albumsOn = !albumsOff;
       setRowDisabled(['pf_albumMinTracks', 'pf_albumMaxTracks', 'pf_albumMaxSeedTracks', 'pf_albumLibraryViewMode', 'pf_albumRepeatMaxPct', 'pf_albumFallbackMode'], albumsOff);
+
+      var unratedEl = document.getElementById('pf_unratedMode');
+      setRowDisabled(['pf_unratedRatioCount', 'pf_unratedRatioInterval'], albumsOn || !unratedEl || unratedEl.value !== 'ratio');
+
+      // Track-Mode-only settings are explicitly disabled when Full Albums is selected.
+      setRowDisabled(['pf_minDurationSec', 'pf_maxDurationSec', 'pf_dedupeSongVersions', 'pf_trackCooldown'], albumsOn);
+      var trackOnlyNotes = document.querySelectorAll('.of-track-only-note, .of-track-only-inline');
+      for (var tni = 0; tni < trackOnlyNotes.length; tni++) {
+        trackOnlyNotes[tni].style.display = albumsOn ? 'block' : 'none';
+      }
+
+      var tasteEl = document.getElementById('pf_tasteSource');
+      var tasteOff = albumsOn || !tasteEl || tasteEl.value === 'off';
+      setRowDisabled(['pf_tasteSource'], albumsOn);
+      setRowDisabled(['pf_tasteWeight', 'pf_tasteRange', 'pf_tasteLevel'], tasteOff);
+
+      var popEl = document.getElementById('pf_popularityMode');
+      var popOff = albumsOn || !popEl || popEl.value === 'off';
+      setRowDisabled(['pf_popularityMode'], albumsOn);
+      setRowDisabled(['pf_popularityStrictness', 'pf_popularitySource'], popOff);
+
+      function biasWord(val) {
+        var step = Math.max(0, Math.min(10, Math.round((Number(val) || 0) / 10)));
+        if (step === 0) return i18n.biasStep0;
+        if (step <= 2) return i18n.biasStep1;
+        if (step <= 4) return i18n.biasStep2;
+        if (step <= 6) return i18n.biasStep3;
+        if (step <= 8) return i18n.biasStep4;
+        return i18n.biasStep5;
+      }
+
+      function updateBiasSlider(inputId, labelId, hintId, isRating, isDisabled) {
+        var el = document.getElementById(inputId);
+        var val = parseInt(el && el.value, 10) || 0;
+        var step = Math.max(0, Math.min(10, Math.round(val / 10)));
+        var lbl = document.getElementById(labelId);
+        if (lbl) {
+          if (step === 0) {
+            lbl.textContent = i18n.biasStep0;
+          } else if (isRating && step === 10) {
+            lbl.textContent = '10/10 \u00b7 ' + i18n.biasRatingMax;
+          } else {
+            lbl.textContent = step + '/10 \u00b7 ' + biasWord(val);
+          }
+        }
+        var hint = document.getElementById(hintId);
+        if (hint) {
+          if (step === 0 || isDisabled) {
+            hint.textContent = isRating ? i18n.biasRatingHint : i18n.biasWeightHint;
+          } else if (isRating) {
+            hint.textContent = i18n.biasRatingEffect.replace('{step}', String(step));
+          } else {
+            var biasPct = Math.round(val * 0.65);
+            hint.textContent = i18n.biasWeightEffect
+              .replace('{pct}', String(biasPct))
+              .replace('{mix}', String(100 - biasPct));
+          }
+        }
+        return val;
+      }
+
+      setRowDisabled(['pf_ratingBiasPct'], albumsOn);
+      var rbPctVal = updateBiasSlider('pf_ratingBiasPct', 'ofRatingBiasPctLabel', 'ofRatingBiasPctHint', true, albumsOn);
+      setRowDisabled(['pf_ratingBiasTarget'], albumsOn || rbPctVal <= 0);
+
+      var lpModeEl = document.getElementById('pf_lastPlayedBiasMode');
+      var lpOff = albumsOn || !lpModeEl || lpModeEl.value === 'off';
+      setRowDisabled(['pf_lastPlayedBiasMode'], albumsOn);
+      setRowDisabled(['pf_lastPlayedBiasStrength'], lpOff);
+      var lpVal = updateBiasSlider('pf_lastPlayedBiasStrength', 'ofLpBiasLabel', 'ofLpBiasHint', false, lpOff);
+      var lpWarnEl = document.getElementById('ofLpBiasZeroWarn');
+      if (lpWarnEl) lpWarnEl.style.display = (!lpOff && lpVal <= 0) ? 'block' : 'none';
+
+      var pcModeEl = document.getElementById('pf_playCountBiasMode');
+      var pcOff = albumsOn || !pcModeEl || pcModeEl.value === 'off';
+      setRowDisabled(['pf_playCountBiasMode'], albumsOn);
+      setRowDisabled(['pf_playCountBiasStrength'], pcOff);
+      var pcVal = updateBiasSlider('pf_playCountBiasStrength', 'ofPcBiasLabel', 'ofPcBiasHint', false, pcOff);
+      var pcWarnEl = document.getElementById('ofPcBiasZeroWarn');
+      if (pcWarnEl) pcWarnEl.style.display = (!pcOff && pcVal <= 0) ? 'block' : 'none';
+
+      var addModeEl = document.getElementById('pf_addedBiasMode');
+      var addOff = albumsOn || !addModeEl || addModeEl.value === 'off';
+      setRowDisabled(['pf_addedBiasMode'], albumsOn);
+      setRowDisabled(['pf_addedBiasStrength', 'pf_addedWindowValue', 'pf_addedWindowUnit'], addOff);
+      var addVal = updateBiasSlider('pf_addedBiasStrength', 'ofAddBiasLabel', 'ofAddBiasHint', false, addOff);
+      var addWarnEl = document.getElementById('ofAddBiasZeroWarn');
+      if (addWarnEl) addWarnEl.style.display = (!addOff && addVal <= 0) ? 'block' : 'none';
 
       var minYearEl = document.getElementById('pf_minYear');
       var maxYearEl = document.getElementById('pf_maxYear');
@@ -3159,7 +3338,7 @@
         if (prevMode === 'off' && nextMode !== 'off') {
           var sEl = document.getElementById(biasModeToStrength[tid]);
           if (sEl && (parseInt(sEl.value, 10) || 0) <= 0) {
-            sEl.value = '25';
+            sEl.value = '30';
           }
         }
         prevBiasModes[tid] = nextMode;
@@ -3188,7 +3367,7 @@
     }
 
     // Direct bindings on mode/toggle controls cover skins or browsers that only fire non-bubbling or deferred updates.
-    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_playbackMode'].forEach(function (ctrlId) {
+    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_lastPlayedBiasStrength', 'pf_playCountBiasStrength', 'pf_addedBiasStrength', 'pf_playbackMode'].forEach(function (ctrlId) {
       var ctrl = document.getElementById(ctrlId);
       if (!ctrl) return;
       var syncCtrl = function () {

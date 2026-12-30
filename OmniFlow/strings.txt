@@ -1063,28 +1063,28 @@ PLUGIN_OMNIFLOW_SEC_BIAS
 	IT	Bias mix (preferenze leggere)
 
 PLUGIN_OMNIFLOW_RATING_BIAS_PCT
-	EN	Target rating share (%)
-	NL	Aandeel voorkeursrating (%)
-	DE	Anteil Zielbewertung (%)
-	FR	Part note cible (%)
-	ES	Cuota puntuación objetivo (%)
-	IT	Quota valutazione target (%)
+	EN	Preferred rating share
+	NL	Aandeel voorkeursrating
+	DE	Anteil Zielbewertung
+	FR	Part note cible
+	ES	Cuota puntuación objetivo
+	IT	Quota valutazione target
 
 PLUGIN_OMNIFLOW_RATING_BIAS_PCT_HINT
-	EN	(0-100, e.g. 50 = ~half of rated tracks match; 0 = off)
-	NL	(0-100, bijv. 50 = ca. helft voldoet; 0 = uit)
-	DE	(0-100, z. B. 50 = ca. Hälfte passt; 0 = aus)
-	FR	(0-100, ex. 50 = env. la moitié correspond ; 0 = désactivé)
-	ES	(0-100, ej. 50 = aprox. la mitad cumple; 0 = desactivado)
-	IT	(0-100, es. 50 = circa metà corrisponde; 0 = off)
+	EN	Slide from None (off) to Strong (all rated picks meet your target rating first).
+	NL	Schuif van Geen (uit) naar Sterk (bijna alle beoordeelde nummers voldoen eerst aan je voorkeursrating).
+	DE	Von Keine (aus) bis Stark (fast alle bewerteten Titel erfüllen zuerst die Zielbewertung).
+	FR	Faites glisser de Aucun (désactivé) à Fort (les titres notés atteignent d'abord votre note cible).
+	ES	Desliza de Ninguno (desactivado) a Fuerte (las pistas puntuadas cumplen primero tu puntuación).
+	IT	Scorri da Nessuno (off) a Forte (i brani valutati soddisfano prima la valutazione scelta).
 
 PLUGIN_OMNIFLOW_RATING_BIAS_PCT_DESC
-	EN	Desired share (0-100%) of rated picks meeting the preferred rating or higher below (e.g. 50% + 80+ = about half are 80, 90 or 100). Soft preference only: always obeys Minimum rating and never blocks lower eligible tracks (0 = off).
-	NL	Gewenst aandeel (0-100%) beoordeelde nummers met de voorkeursrating of hoger (bijv. 50% + 80+ = ongeveer de helft is 80, 90 of 100). Alleen een zachte voorkeur: houdt altijd rekening met de minimumrating en sluit geen toegestane lagere nummers uit (0 = uit).
-	DE	Zielanteil (0-100%) bewerteter Titel mit der Zielbewertung oder höher (z. B. 50% + 80+ = etwa die Hälfte ist 80, 90 oder 100). Nur weiche Vorliebe: beachtet stets die Mindestbewertung (0 = aus).
-	FR	Part cible (0-100%) des titres notés atteignant la note préférée ou plus (ex. 50% + 80+ = environ la moitié à 80, 90 ou 100). Préférence souple uniquement (0 = désactivé).
-	ES	Porcentaje objetivo (0-100%) de pistas puntuadas con la puntuación preferida o superior (ej. 50% + 80+ = aprox. la mitad son 80, 90 o 100). Solo preferencia suave (0 = desactivado).
-	IT	Quota obiettivo (0-100%) dei brani valutati con la valutazione preferita o superiore (es. 50% + 80+ = circa la metà è 80, 90 o 100). Solo preferenza leggera (0 = off).
+	EN	Desired share of rated picks meeting the preferred rating or higher below (10 steps from None to Strong). Soft preference only: always obeys Minimum rating and never blocks lower eligible tracks.
+	NL	Gewenst aandeel beoordeelde nummers met de voorkeursrating of hoger (10 stappen van Geen tot Sterk). Alleen een zachte voorkeur: houdt altijd rekening met de minimumrating en sluit geen toegestane lagere nummers uit.
+	DE	Zielanteil bewerteter Titel mit der Zielbewertung oder höher (10 Stufen von Keine bis Stark). Nur weiche Vorliebe: beachtet stets die Mindestbewertung.
+	FR	Part cible des titres notés atteignant la note préférée ou plus (10 paliers de Aucun à Fort). Préférence souple uniquement.
+	ES	Porcentaje objetivo de pistas puntuadas con la puntuación preferida o superior (10 pasos de Ninguno a Fuerte). Solo preferencia suave.
+	IT	Quota obiettivo dei brani valutati con la valutazione preferita o superiore (10 passi da Nessuno a Forte). Solo preferenza leggera.
 
 PLUGIN_OMNIFLOW_RATING_BIAS_TARGET
 	EN	Target rating
@@ -1111,20 +1111,108 @@ PLUGIN_OMNIFLOW_RATING_BIAS_TARGET_DESC
 	IT	Soglia minima (>=) favorita dalla quota sopra sulla scala LMS 0-100. Es.: 80+ favorisce 80, 90 e 100 (4,0 stelle o più).
 
 PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT
-	EN	(0-100, e.g. 50 = ~67% mix / 33% bias; max 65% bias)
-	NL	(0-100, bijv. 50 = ~67% mix / 33% bias; max 65% bias)
-	DE	(0-100, z. B. 50 = ~67% Mix / 33% Bias; max 65% Bias)
-	FR	(0-100, ex. 50 = ~67% mix / 33% biais ; max 65% biais)
-	ES	(0-100, ej. 50 = ~67% mezcla / 33% sesgo; máx 65% sesgo)
-	IT	(0-100, es. 50 = ~67% mix / 33% bias; max 65% bias)
+	EN	10 steps from None to Strong. Acoustic matching always stays at least 35% of the ranking.
+	NL	10 stappen van Geen tot Sterk. Akoestische match houdt altijd minstens 35% gewicht.
+	DE	10 Stufen von Keine bis Stark. Akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
+	FR	10 paliers de Aucun à Fort. La similarité acoustique garde toujours au moins 35%.
+	ES	10 pasos de Ninguno a Fuerte. La similitud acústica conserva siempre al menos el 35%.
+	IT	10 passi da Nessuno a Forte. La somiglianza acustica mantiene sempre almeno il 35%.
 
 PLUGIN_OMNIFLOW_BIAS_ZERO_WEIGHT_WARN
-	EN	Weight is 0: this preference currently has no effect.
-	NL	Gewicht is 0: deze voorkeur heeft nu geen effect.
-	DE	Gewicht ist 0: diese Vorliebe hat derzeit keine Wirkung.
-	FR	Poids à 0 : cette préférence n'a actuellement aucun effet.
-	ES	El peso es 0: esta preferencia no tiene efecto ahora.
-	IT	Il peso è 0: questa preferenza non ha effetto ora.
+	EN	Strength is set to None: this preference currently has no effect.
+	NL	Sterkte staat op Geen: deze voorkeur heeft nu geen effect.
+	DE	Stärke steht auf Keine: diese Vorliebe hat derzeit keine Wirkung.
+	FR	Force sur Aucun : cette préférence n'a actuellement aucun effet.
+	ES	La fuerza está en Ninguno: esta preferencia no tiene efecto ahora.
+	IT	Intensità su Nessuno: questa preferenza non ha effetto ora.
+
+PLUGIN_OMNIFLOW_BIAS_SCALE_LOW
+	EN	None
+	NL	Geen
+	DE	Keine
+	FR	Aucun
+	ES	Ninguno
+	IT	Nessuno
+
+PLUGIN_OMNIFLOW_BIAS_SCALE_HIGH
+	EN	Strong
+	NL	Sterk
+	DE	Stark
+	FR	Fort
+	ES	Fuerte
+	IT	Forte
+
+PLUGIN_OMNIFLOW_BIAS_STEP_0
+	EN	None (off)
+	NL	Geen (uit)
+	DE	Keine (aus)
+	FR	Aucun (désactivé)
+	ES	Ninguno (off)
+	IT	Nessuno (off)
+
+PLUGIN_OMNIFLOW_BIAS_STEP_1
+	EN	Very light
+	NL	Zeer licht
+	DE	Sehr leicht
+	FR	Très léger
+	ES	Muy leve
+	IT	Molto leggero
+
+PLUGIN_OMNIFLOW_BIAS_STEP_2
+	EN	Light
+	NL	Licht
+	DE	Leicht
+	FR	Léger
+	ES	Leve
+	IT	Leggero
+
+PLUGIN_OMNIFLOW_BIAS_STEP_3
+	EN	Medium
+	NL	Gemiddeld
+	DE	Mittel
+	FR	Moyen
+	ES	Medio
+	IT	Medio
+
+PLUGIN_OMNIFLOW_BIAS_STEP_4
+	EN	Strong
+	NL	Sterk
+	DE	Stark
+	FR	Fort
+	ES	Fuerte
+	IT	Forte
+
+PLUGIN_OMNIFLOW_BIAS_STEP_5
+	EN	Very strong
+	NL	Zeer sterk
+	DE	Sehr stark
+	FR	Très fort
+	ES	Muy fuerte
+	IT	Molto forte
+
+PLUGIN_OMNIFLOW_BIAS_RATING_MAX
+	EN	Always first
+	NL	Altijd eerst
+	DE	Immer zuerst
+	FR	Toujours d'abord
+	ES	Siempre primero
+	IT	Sempre prima
+
+PLUGIN_OMNIFLOW_BIAS_WEIGHT_EFFECT
+	EN	~{pct}% preference / ~{mix}% acoustic
+	NL	~{pct}% voorkeur / ~{mix}% akoestisch
+	DE	~{pct}% Vorliebe / ~{mix}% akustisch
+	FR	~{pct}% préférence / ~{mix}% acoustique
+	ES	~{pct}% preferencia / ~{mix}% acústico
+	IT	~{pct}% preferenza / ~{mix}% acustico
+
+PLUGIN_OMNIFLOW_BIAS_RATING_EFFECT
+	EN	~{step} in 10 rated tracks
+	NL	~{step} op de 10 beoordeelde nummers
+	DE	~{step} von 10 bewerteten Titeln
+	FR	~{step} titres notés sur 10
+	ES	~{step} de cada 10 pistas puntuadas
+	IT	~{step} brani valutati su 10
 
 PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_MODE
 	EN	Last played preference
@@ -1167,20 +1255,20 @@ PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_MOST
 	IT	Più recenti prima
 
 PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_STRENGTH
-	EN	Last played weight (%)
-	NL	Gewicht laatst afgespeeld (%)
-	DE	Gewicht zuletzt gespielt (%)
-	FR	Poids dernière lecture (%)
-	ES	Peso última reproducción (%)
-	IT	Peso ultima riproduzione (%)
+	EN	Last played influence
+	NL	Invloed laatst afgespeeld
+	DE	Einfluss zuletzt gespielt
+	FR	Influence dernière lecture
+	ES	Influencia última reproducción
+	IT	Influenza ultima riproduzione
 
 PLUGIN_OMNIFLOW_LAST_PLAYED_BIAS_STRENGTH_DESC
-	EN	How strongly last played date affects ranking (0-100). At 0 this preference has no effect; acoustic matching always keeps at least 35% weight.
-	NL	Hoe sterk laatst afgespeeld meetelt in de volgorde (0-100). Op 0 heeft deze voorkeur geen effect; akoestische match houdt altijd minstens 35% gewicht.
-	DE	Wie stark das letzte Wiedergabedatum zählt (0-100). Bei 0 ohne Wirkung; akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
-	FR	Poids de la dernière lecture dans le classement (0-100). À 0 sans effet ; la similarité acoustique garde au moins 35%.
-	ES	Cuánto influye la última reproducción en el orden (0-100). En 0 no tiene efecto; la similitud acústica conserva al menos 35%.
-	IT	Quanto influisce l'ultimo ascolto nell'ordine (0-100). A 0 nessun effetto; la somiglianza acustica mantiene almeno il 35%.
+	EN	How strongly last played date nudges the ranking (10 steps from None to Strong). Acoustic matching always keeps at least 35% weight.
+	NL	Hoe sterk laatst afgespeeld meetelt in de volgorde (10 stappen van Geen tot Sterk). Akoestische match houdt altijd minstens 35% gewicht.
+	DE	Wie stark das letzte Wiedergabedatum zählt (10 Stufen von Keine bis Stark). Akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
+	FR	Poids de la dernière lecture dans le classement (10 paliers de Aucun à Fort). La similarité acoustique garde au moins 35%.
+	ES	Cuánto influye la última reproducción en el orden (10 pasos de Ninguno a Fuerte). La similitud acústica conserva al menos 35%.
+	IT	Quanto influisce l'ultimo ascolto nell'ordine (10 passi da Nessuno a Forte). La somiglianza acustica mantiene almeno il 35%.
 
 PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_MODE
 	EN	Play count preference
@@ -1223,20 +1311,20 @@ PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_HIGHER
 	IT	Più ascoltati prima (preferiti)
 
 PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_STRENGTH
-	EN	Play count weight (%)
-	NL	Gewicht aantal keer gespeeld (%)
-	DE	Gewicht Wiedergabezähler (%)
-	FR	Poids nombre de lectures (%)
-	ES	Peso reproducciones (%)
-	IT	Peso numero ascolti (%)
+	EN	Play count influence
+	NL	Invloed aantal keer gespeeld
+	DE	Einfluss Wiedergabezähler
+	FR	Influence nombre de lectures
+	ES	Influencia reproducciones
+	IT	Influenza numero ascolti
 
 PLUGIN_OMNIFLOW_PLAY_COUNT_BIAS_STRENGTH_DESC
-	EN	How strongly play count affects ranking (0-100). At 0 this preference has no effect; acoustic matching always keeps at least 35% weight.
-	NL	Hoe sterk het aantal keer gespeeld meetelt in de volgorde (0-100). Op 0 heeft deze voorkeur geen effect; akoestische match houdt altijd minstens 35% gewicht.
-	DE	Wie stark der Wiedergabezähler zählt (0-100). Bei 0 ohne Wirkung; akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
-	FR	Poids du nombre de lectures dans le classement (0-100). À 0 sans effet ; la similarité acoustique garde au moins 35%.
-	ES	Cuánto influye el número de reproducciones (0-100). En 0 no tiene efecto; la similitud acústica conserva al menos 35%.
-	IT	Quanto influisce il numero di ascolti (0-100). A 0 nessun effetto; la somiglianza acustica mantiene almeno il 35%.
+	EN	How strongly play count nudges the ranking (10 steps from None to Strong). Acoustic matching always keeps at least 35% weight.
+	NL	Hoe sterk het aantal keer gespeeld meetelt in de volgorde (10 stappen van Geen tot Sterk). Akoestische match houdt altijd minstens 35% gewicht.
+	DE	Wie stark der Wiedergabezähler zählt (10 Stufen von Keine bis Stark). Akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
+	FR	Poids du nombre de lectures dans le classement (10 paliers de Aucun à Fort). La similarité acoustique garde au moins 35%.
+	ES	Cuánto influye el número de reproducciones (10 pasos de Ninguno a Fuerte). La similitud acústica conserva al menos 35%.
+	IT	Quanto influisce il numero di ascolti (10 passi da Nessuno a Forte). La somiglianza acustica mantiene almeno il 35%.
 
 PLUGIN_OMNIFLOW_ADDED_BIAS_MODE
 	EN	Library added date preference
@@ -1279,20 +1367,20 @@ PLUGIN_OMNIFLOW_ADDED_BIAS_OLDER
 	IT	Più vecchi prima
 
 PLUGIN_OMNIFLOW_ADDED_BIAS_STRENGTH
-	EN	Added date weight (%)
-	NL	Gewicht toevoegdatum (%)
-	DE	Gewicht Hinzugefügt-Datum (%)
-	FR	Poids date d'ajout (%)
-	ES	Peso fecha de adición (%)
-	IT	Peso data aggiunta (%)
+	EN	Added date influence
+	NL	Invloed toevoegdatum
+	DE	Einfluss Hinzugefügt-Datum
+	FR	Influence date d'ajout
+	ES	Influencia fecha de adición
+	IT	Influenza data aggiunta
 
 PLUGIN_OMNIFLOW_ADDED_BIAS_STRENGTH_DESC
-	EN	How strongly the library added date affects ranking (0-100). At 0 this preference has no effect; acoustic matching always keeps at least 35% weight.
-	NL	Hoe sterk de toevoegdatum meetelt in de volgorde (0-100). Op 0 heeft deze voorkeur geen effect; akoestische match houdt altijd minstens 35% gewicht.
-	DE	Wie stark das Hinzugefügt-Datum zählt (0-100). Bei 0 ohne Wirkung; akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
-	FR	Poids de la date d'ajout dans le classement (0-100). À 0 sans effet ; la similarité acoustique garde au moins 35%.
-	ES	Cuánto influye la fecha de adición (0-100). En 0 no tiene efecto; la similitud acústica conserva al menos 35%.
-	IT	Quanto influisce la data di aggiunta (0-100). A 0 nessun effetto; la somiglianza acustica mantiene almeno il 35%.
+	EN	How strongly the library added date nudges the ranking (10 steps from None to Strong). Acoustic matching always keeps at least 35% weight.
+	NL	Hoe sterk de toevoegdatum meetelt in de volgorde (10 stappen van Geen tot Sterk). Akoestische match houdt altijd minstens 35% gewicht.
+	DE	Wie stark das Hinzugefügt-Datum zählt (10 Stufen von Keine bis Stark). Akustische Ähnlichkeit behält stets mindestens 35% Gewicht.
+	FR	Poids de la date d'ajout dans le classement (10 paliers de Aucun à Fort). La similarité acoustique garde au moins 35%.
+	ES	Cuánto influye la fecha de adición (10 pasos de Ninguno a Fuerte). La similitud acústica conserva al menos 35%.
+	IT	Quanto influisce la data di aggiunta (10 passi da Nessuno a Forte). La somiglianza acustica mantiene almeno il 35%.
 
 PLUGIN_OMNIFLOW_ADDED_WINDOW
 	EN	Added date window
@@ -1541,6 +1629,14 @@ PLUGIN_OMNIFLOW_ALBUM_FALLBACK_AUTO
 	FR	Auto (Last.fm / ListenBrainz), puis genre
 	ES	Auto (Last.fm / ListenBrainz), luego género
 	IT	Auto (Last.fm / ListenBrainz), poi genere
+
+PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE
+	EN	Track Mode only - disabled while Full Albums is selected.
+	NL	Alleen bij Nummers - uitgeschakeld bij Hele albums.
+	DE	Nur im Track-Modus - bei Ganzen Alben deaktiviert.
+	FR	Mode pistes uniquement - désactivé en mode Albums complets.
+	ES	Solo en modo pistas - desactivado en Álbumes completos.
+	IT	Solo in modalità brani - disattivato in Album completi.
 
 PLUGIN_OMNIFLOW_SEC_YEAR
 	EN	Year & Decade Filter

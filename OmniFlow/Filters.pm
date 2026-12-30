@@ -245,7 +245,10 @@ sub _isExcludedTrack {
     if (@keywords) {
         my $haystack = lc(($track->title || '') . ' ' . ($track->albumname || ''));
         for my $entry (@keywords) {
-            if (index($haystack, $entry) >= 0) {
+            my $q     = quotemeta($entry);
+            my $left  = ($entry =~ /^[a-z0-9]/) ? '(?<![a-z0-9])' : '';
+            my $right = ($entry =~ /[a-z0-9]$/) ? '(?![a-z0-9])' : '';
+            if ($haystack =~ /${left}${q}${right}/) {
                 Plugins::OmniFlow::Plugin::_log()->debug("Skip (excluded keyword '$entry'): " . $track->title);
                 return 1;
             }

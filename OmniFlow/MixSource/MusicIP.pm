@@ -118,6 +118,15 @@ sub _fetchMusicIpMix {
                         }
                     }
                     Plugins::OmniFlow::Plugin::_log()->error("MusicIP request failed: $error");
+                    $state->{consecutiveMixErrors} = ($state->{consecutiveMixErrors} || 0) + 1;
+                    if ($state->{consecutiveMixErrors} >= 3) {
+                        Plugins::OmniFlow::Plugin::_log()->warn(sprintf(
+                            'Aborting remaining mix attempts after %d consecutive MusicIP error(s).',
+                            $state->{consecutiveMixErrors}
+                        ));
+                        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
+                        return;
+                    }
                     Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
                 });
             },
@@ -189,12 +198,14 @@ sub _buildMusicIpMixUrl {
 
 sub _handleMusicIpResponse {
     my ($state, $seedTrack, $body) = @_;
+    $state->{consecutiveMixErrors} = 0;
     my $st = $state->{skipStats};
     my @lines = grep { defined $_ && $_ !~ /^\s*$/ } split(/\r?\n/, $body || '');
     $st->{lines} += scalar(@lines);
     Plugins::OmniFlow::Plugin::_log()->info('MusicIP returned ' . scalar(@lines) . ' candidate path(s).');
 
     my @resolved;
+    my %inResponse;
     for my $rawPath (@lines) {
         $rawPath =~ s/^\s+|\s+$//g;
         my $lmsPath = Plugins::OmniFlow::Plugin::_translatePath(
@@ -203,11 +214,19 @@ sub _handleMusicIpResponse {
             Plugins::OmniFlow::Plugin::_prefs()->get('lmsPathPrefix')
         );
         my $url = Slim::Utils::Misc::fileURLFromPath($lmsPath);
-        if ($state->{seenUrls}->{$url}) {
-            $st->{dups}++;
-            next;
+        if ($state->{albumMode}) {
+            if (($state->{seedUrlSet} && $state->{seedUrlSet}->{$url}) || $inResponse{$url}++) {
+                $st->{dups}++;
+                next;
+            }
         }
-        $state->{seenUrls}->{$url} = 1;
+        else {
+            if ($state->{seenUrls}->{$url}) {
+                $st->{dups}++;
+                next;
+            }
+            $state->{seenUrls}->{$url} = 1;
+        }
         push @resolved, { lmsPath => $lmsPath, url => $url };
     }
 

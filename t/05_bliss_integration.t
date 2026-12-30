@@ -161,5 +161,53 @@ is($wd_cb, 1, 'watchdog callback completes DSTM request if BlissMixer hangs');
 ok(Plugins::OmniFlow::Plugin->can('_diagnoseBlissDb'), 'Plugin defines read-only _diagnoseBlissDb');
 ok(!Plugins::OmniFlow::Plugin->can('_diagnoseAndRescueBlissDb'), 'Plugin removes random-seed _diagnoseAndRescueBlissDb');
 
+# 8. Album Mode multi-seed rotation across HTTP-to-CLI fallback
+{
+    no warnings 'redefine';
+    local $main::PREFS{blissHost} = '192.168.1.99';
+    local $main::PREFS{blissPort} = 12000;
+    local $Slim::Utils::PluginManager::ENABLED{'Plugins::BlissMixer::Plugin'} = 1;
+    my @cliSeeds = map {
+        MockTrack->new(id => 70 + $_, url => "file:///music/Albums/Multi/$_.flac", title => "M$_", artist => 'MultiArt', album => 'MultiLP')
+    } (1 .. 3);
+    my @cliSeedIds;
+    my $postErrCb;
+    local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+        my ($cls, $okCb, $errCb) = @_;
+        $postErrCb = $errCb;
+        return bless {}, $cls;
+    };
+    local *Slim::Networking::SimpleAsyncHTTP::post = sub { return 1; };
+    my $stAlbCli = {
+        client => $client,
+        cb => sub {},
+        finalized => 0,
+        albumMode => 1,
+        albumSeedMode => 'album',
+        seedAlbumKey => 'name:multilp|multiart',
+        albumVotes => {},
+        profile => { mixSource => 'bliss', mixSize => 50, tracksToAdd => 2, fallbackBehavior => 'widen_variety', playbackMode => 'albums' },
+        seeds => \@cliSeeds,
+        attempt => 0,
+        maxRetries => 1,
+        wanted => 2,
+        selected => [],
+        fallbackUnrated => [],
+        seenUrls => {},
+        triedSeeds => {},
+        skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, cooldown => 0 },
+    };
+    local *Plugins::OmniFlow::Plugin::_fetchBlissMixerCli = sub {
+        my ($st, $tr) = @_;
+        push @cliSeedIds, $tr->id;
+        Plugins::OmniFlow::Plugin::_fetchNextMixBatch($st);
+        return 1;
+    };
+    Plugins::OmniFlow::Plugin::_fetchBlissMix($stAlbCli);
+    $postErrCb->(bless({}, 'MockHttpObj'), '404 Not Found', bless({ _code => 404 }, 'MockHttpRes')) if $postErrCb;
+    is($stAlbCli->{maxRetries}, 3, 'Album Mode HTTP-to-CLI fallback expands maxRetries to scalar(@seeds)');
+    is(join(',', @cliSeedIds), '71,72,73', 'Album Mode HTTP-to-CLI fallback iterates all spread album seeds via CLI');
+}
+
 print "1..$tests\n";
 exit($failures ? 1 : 0);

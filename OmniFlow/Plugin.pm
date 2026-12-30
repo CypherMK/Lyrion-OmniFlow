@@ -2508,8 +2508,10 @@ sub _pickSeedForAttempt {
     if (length($state->{libraryId} || '') && $state->{extraViewSeeds} && @{$state->{extraViewSeeds}}) {
         push @seedPool, @{$state->{extraViewSeeds}};
     }
-    my $seedCount = scalar @seedPool;
-    my $seedIdx   = $fallback eq 'retry_next_seed'
+    my $seedCount   = scalar @seedPool;
+    my $rotateSeeds = ($state->{albumMode} && ($state->{albumSeedMode} || '') eq 'album')
+        || $fallback eq 'retry_next_seed';
+    my $seedIdx     = ($rotateSeeds && $seedCount > 1)
         ? ($state->{attempt} % $seedCount)
         : 0;
     return $seedPool[$seedIdx];
