@@ -1225,6 +1225,11 @@ sub _finalizeAlbumSelection {
         Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, $skKey, $rejReason);
     }
 
+    my $albumsToAdd = defined $profile->{albumsToAdd} ? int($profile->{albumsToAdd}) : 1;
+    $albumsToAdd = 1 if $albumsToAdd < 1;
+    $albumsToAdd = 5 if $albumsToAdd > 5;
+    my @selectedEntries;
+    my (%pickedAlbumKeys, %pickedArtistKeys);
     my $winnerVoteByUrl = {};
     if (@eligiblePool) {
         @eligiblePool = sort {
@@ -1233,7 +1238,30 @@ sub _finalizeAlbumSelection {
             || (($b->{cand}{votes} || 0) <=> ($a->{cand}{votes} || 0))
             || (lc($a->{res}{title} || '') cmp lc($b->{res}{title} || ''))
         } @eligiblePool;
-        my $top = $eligiblePool[0];
+
+        # First pass: prefer distinct artists across albums inside the same batch
+        for my $entry (@eligiblePool) {
+            last if scalar(@selectedEntries) >= $albumsToAdd;
+            my $albKey = $entry->{res}{albumKey} || '';
+            next if length($albKey) && $pickedAlbumKeys{$albKey};
+            my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
+            next if length($artKey) && $pickedArtistKeys{$artKey};
+            push @selectedEntries, $entry;
+            $pickedAlbumKeys{$albKey} = 1 if length $albKey;
+            $pickedArtistKeys{$artKey} = 1 if length $artKey;
+        }
+        # Second pass: fill remaining slots with other albums if fewer unique artists were eligible
+        if (scalar(@selectedEntries) < $albumsToAdd) {
+            for my $entry (@eligiblePool) {
+                last if scalar(@selectedEntries) >= $albumsToAdd;
+                my $albKey = $entry->{res}{albumKey} || '';
+                next if length($albKey) && $pickedAlbumKeys{$albKey};
+                push @selectedEntries, $entry;
+                $pickedAlbumKeys{$albKey} = 1 if length $albKey;
+            }
+        }
+
+        my $top = $selectedEntries[0];
         $winner           = $top->{res};
         $winnerSource     = 'mix_engine';
         $winnerVotes      = $top->{cand}{votes} || 0;
@@ -1247,10 +1275,15 @@ sub _finalizeAlbumSelection {
         $winnerVoteByUrl  = $top->{cand}{voteByUrl} || {};
 
         $state->{roundRunnerUps} ||= [];
-        for my $ruIdx (1 .. $#eligiblePool) {
-            last if scalar(@{$state->{roundRunnerUps}}) >= 5;
-            my $ru = $eligiblePool[$ruIdx];
-            my $ruTr = $ru->{res}{tracks} && $ru->{res}{tracks}[0];
+        $state->{albumRunnerUps} ||= [];
+        my $ruRoutePrefix = $isHighlightsMode ? 'album_highlights' : 'album';
+        for my $ru (@eligiblePool) {
+            last if scalar(@{$state->{albumRunnerUps}}) >= 5 && scalar(@{$state->{roundRunnerUps}}) >= 5;
+            my $ruKey = $ru->{res}{albumKey} || '';
+            next if length($ruKey) && $pickedAlbumKeys{$ruKey};
+            my $ruFullTracks = $ru->{res}{tracks} || [];
+            next unless @$ruFullTracks;
+            my $ruTr = $ruFullTracks->[0];
             next unless $ruTr && $ruTr->can('url');
             my $si = {
                 acoustic   => int(($ru->{avgAcoustic} || 0) + 0.5),
@@ -1258,9 +1291,47 @@ sub _finalizeAlbumSelection {
                 tasteBasis => $ru->{tasteBasis} || 'off',
                 pop        => int(($ru->{albumPop} || 0) + 0.5),
                 total      => int(($ru->{matchScore} || 0) + 0.5),
-                route      => 'album:runner_up',
+                route      => "${ruRoutePrefix}:runner_up",
             };
-            push @{$state->{roundRunnerUps}}, Plugins::OmniFlow::Plugin::_buildCandidateEntry($ruTr, $si, undef);
+            if (scalar(@{$state->{roundRunnerUps}}) < 5) {
+                push @{$state->{roundRunnerUps}}, Plugins::OmniFlow::Plugin::_buildCandidateEntry($ruTr, $si, undef);
+            }
+            if (scalar(@{$state->{albumRunnerUps}}) < 5) {
+                my $ruSelTracks = $ruFullTracks;
+                my $ruHlInfo = {};
+                if ($isHighlightsMode) {
+                    my $ruPByU = ($ru->{popSummary} && ref $ru->{popSummary}{byUrl} eq 'HASH') ? $ru->{popSummary}{byUrl} : {};
+                    ($ruSelTracks, $ruHlInfo) = _selectAlbumHighlights(
+                        $ruFullTracks, $ru->{res}{_metaMap} || {}, $profile, ($ru->{cand}{voteByUrl} || {}), $ruPByU
+                    );
+                }
+                my @ruTrackEntries;
+                for my $rTr (@$ruSelTracks) {
+                    next unless $rTr && $rTr->can('url') && defined $rTr->url;
+                    my $hl = $ruHlInfo->{$rTr->url};
+                    my $tSi = $hl ? {
+                        acoustic   => int(($ru->{avgAcoustic} || 0) + 0.5),
+                        taste      => ($hl->{taste} || 0),
+                        tasteBasis => ($hl->{tasteBasis} || 'off'),
+                        pop        => ($hl->{pop} || 0),
+                        total      => ($hl->{score} || 0),
+                        route      => 'album_highlights:runner_up',
+                    } : { %$si };
+                    push @ruTrackEntries, Plugins::OmniFlow::Plugin::_buildCandidateEntry($rTr, $tSi, undef);
+                }
+                if (@ruTrackEntries) {
+                    push @{$state->{albumRunnerUps}}, {
+                        albumKey   => $ruKey,
+                        title      => ($ru->{res}{title} || 'Unknown'),
+                        artist     => ($ru->{res}{artist} || ''),
+                        url        => $ruTrackEntries[0]{url},
+                        trackCount => scalar(@ruTrackEntries),
+                        fullCount  => scalar(@$ruFullTracks),
+                        tracks     => \@ruTrackEntries,
+                        scoreInfo  => { %$si },
+                    };
+                }
+            }
         }
     }
 
@@ -1374,72 +1445,134 @@ sub _finalizeAlbumSelection {
             $popQueued = $lfmQueued + $dzQueued;
         }
 
-        my $fullWinCount = scalar(@{$winner->{tracks}});
-        my $selectedTracks = $winner->{tracks};
-        my $hlInfoByUrl = {};
-        if ($isHighlightsMode) {
-            my $pByU = ($winnerPopSummary && ref $winnerPopSummary->{byUrl} eq 'HASH') ? $winnerPopSummary->{byUrl} : {};
-            ($selectedTracks, $hlInfoByUrl) = _selectAlbumHighlights(
-                $winner->{tracks}, $winner->{_metaMap} || {}, $profile, $winnerVoteByUrl, $pByU
-            );
+        if (!@selectedEntries) {
+            @selectedEntries = ({
+                res         => $winner,
+                cand        => { votes => $winnerVotes, voteByUrl => $winnerVoteByUrl },
+                avgAcoustic => $winnerAvg,
+                matchScore  => $winnerMatch,
+                seedHits    => $winnerSeeds,
+                tasteScore  => $winnerTaste,
+                tasteBasis  => $winnerTasteBasis,
+                albumPop    => $winnerPop,
+                popSummary  => $winnerPopSummary,
+            });
         }
-        $state->{selected} = $selectedTracks;
-        my $winCount = scalar(@$selectedTracks);
+
+        my @allSelectedTracks;
+        my @summaryParts;
+        my @selectedAlbumBlocks;
         $state->{scoreByUrl} ||= {};
         my $routePrefix = $isHighlightsMode ? 'album_highlights' : 'album';
-        for my $wTr (@$selectedTracks) {
-            next unless $wTr && $wTr->can('url') && defined $wTr->url;
-            my $hlInfo = $hlInfoByUrl->{$wTr->url};
-            $state->{scoreByUrl}{$wTr->url} = {
-                acoustic   => int(($winnerAvg || 0) + 0.5),
-                taste      => $hlInfo ? ($hlInfo->{taste} || 0) : int(($winnerTaste || 0) + 0.5),
-                tasteBasis => $hlInfo ? ($hlInfo->{tasteBasis} || 'off') : ($winnerTasteBasis || 'off'),
-                pop        => $hlInfo ? ($hlInfo->{pop} || 0) : int(($winnerPop || 0) + 0.5),
-                total      => $hlInfo ? ($hlInfo->{score} || 0) : int(($winnerMatch || 0) + 0.5),
-                route      => "${routePrefix}:$winnerSource",
-            };
-        }
-        if (!length($state->{explorationNote} || '')) {
-            $state->{explorationNote} = $isHighlightsMode
-                ? sprintf(
-                    'Album Highlights "%s" (%d/%d tracks, match=%.1f, votes=%d/%d, source=%s)',
-                    ($winner->{title} || 'Unknown'),
-                    $winCount,
-                    $fullWinCount,
-                    $winnerMatch,
-                    $winnerVotes,
-                    $fullWinCount,
-                    $winnerSource
-                )
-                : sprintf(
-                    'Album "%s" (%d tracks, match=%.1f, votes=%d/%d, source=%s)',
-                    ($winner->{title} || 'Unknown'),
-                    $winCount,
-                    $winnerMatch,
-                    $winnerVotes,
-                    $fullWinCount,
-                    $winnerSource
+        for my $entry (@selectedEntries) {
+            my $eRes = $entry->{res};
+            my $eFullCount = scalar(@{$eRes->{tracks}});
+            my $eTracks = $eRes->{tracks};
+            my $hlInfoByUrl = {};
+            if ($isHighlightsMode) {
+                my $pByU = ($entry->{popSummary} && ref $entry->{popSummary}{byUrl} eq 'HASH') ? $entry->{popSummary}{byUrl} : {};
+                ($eTracks, $hlInfoByUrl) = _selectAlbumHighlights(
+                    $eRes->{tracks}, $eRes->{_metaMap} || {}, $profile, ($entry->{cand}{voteByUrl} || {}), $pByU
                 );
+            }
+            push @allSelectedTracks, @$eTracks;
+            my $eWinCount = scalar(@$eTracks);
+            my @blockUrls;
+            for my $wTr (@$eTracks) {
+                next unless $wTr && $wTr->can('url') && defined $wTr->url;
+                push @blockUrls, $wTr->url;
+                my $hlInfo = $hlInfoByUrl->{$wTr->url};
+                $state->{scoreByUrl}{$wTr->url} = {
+                    acoustic   => int(($entry->{avgAcoustic} || 0) + 0.5),
+                    taste      => $hlInfo ? ($hlInfo->{taste} || 0) : int(($entry->{tasteScore} || 0) + 0.5),
+                    tasteBasis => $hlInfo ? ($hlInfo->{tasteBasis} || 'off') : ($entry->{tasteBasis} || 'off'),
+                    pop        => $hlInfo ? ($hlInfo->{pop} || 0) : int(($entry->{albumPop} || 0) + 0.5),
+                    total      => $hlInfo ? ($hlInfo->{score} || 0) : int(($entry->{matchScore} || 0) + 0.5),
+                    route      => "${routePrefix}:$winnerSource",
+                };
+            }
+            push @selectedAlbumBlocks, {
+                albumKey   => ($eRes->{albumKey} || ''),
+                title      => ($eRes->{title} || 'Unknown'),
+                artist     => ($eRes->{artist} || ''),
+                urls       => \@blockUrls,
+                trackCount => $eWinCount,
+                fullCount  => $eFullCount,
+                scoreInfo  => {
+                    acoustic   => int(($entry->{avgAcoustic} || 0) + 0.5),
+                    taste      => int(($entry->{tasteScore} || 0) + 0.5),
+                    tasteBasis => ($entry->{tasteBasis} || 'off'),
+                    pop        => int(($entry->{albumPop} || 0) + 0.5),
+                    total      => int(($entry->{matchScore} || 0) + 0.5),
+                    route      => "${routePrefix}:$winnerSource",
+                },
+            };
+            push @summaryParts, sprintf(
+                '"%s" by %s (%d%s tracks)',
+                ($eRes->{title} || 'Unknown'),
+                ($eRes->{artist} || 'Unknown'),
+                $eWinCount,
+                ($isHighlightsMode ? "/$eFullCount" : '')
+            );
+            $log->info(sprintf(
+                '%s selected: "%s" by %s (%d%s tracks, match=%.1f, votes=%d/%d, seeds=%d/%d, avgAcoustic=%.1f, avgRating=%s, taste=%d, pop=%d, popQueued=%d, source=%s)',
+                ($isHighlightsMode ? 'Album highlights' : 'Album'),
+                ($eRes->{title} || 'Unknown'),
+                ($eRes->{artist} || 'Unknown'),
+                $eWinCount,
+                ($isHighlightsMode ? "/$eFullCount" : ''),
+                ($entry->{matchScore} || 0),
+                ($entry->{cand}{votes} || 0),
+                $eFullCount,
+                ($entry->{seedHits} || 0),
+                $consensusDenom,
+                ($entry->{avgAcoustic} || 0),
+                (defined $eRes->{avgRating} ? $eRes->{avgRating} : 'unrated'),
+                int(($entry->{tasteScore} || 0) + 0.5),
+                int(($entry->{albumPop} || 0) + 0.5),
+                $popQueued,
+                $winnerSource
+            ));
         }
-        $log->info(sprintf(
-            '%s selected: "%s" by %s (%d%s tracks, match=%.1f, votes=%d/%d, seeds=%d/%d, avgAcoustic=%.1f, avgRating=%s, taste=%d, pop=%d, popQueued=%d, source=%s)',
-            ($isHighlightsMode ? 'Album highlights' : 'Album'),
-            ($winner->{title} || 'Unknown'),
-            ($winner->{artist} || 'Unknown'),
-            $winCount,
-            ($isHighlightsMode ? "/$fullWinCount" : ''),
-            $winnerMatch,
-            $winnerVotes,
-            $fullWinCount,
-            $winnerSeeds,
-            $consensusDenom,
-            $winnerAvg,
-            (defined $winner->{avgRating} ? $winner->{avgRating} : 'unrated'),
-            int(($winnerTaste || 0) + 0.5),
-            int(($winnerPop || 0) + 0.5),
-            $popQueued,
-            $winnerSource
-        ));
+
+        $state->{selected} = \@allSelectedTracks;
+        $state->{selectedAlbumBlocks} = \@selectedAlbumBlocks;
+        my $winCount = scalar(@allSelectedTracks);
+        my $fullWinCount = scalar(@{$winner->{tracks}});
+        if (!length($state->{explorationNote} || '')) {
+            if (scalar(@selectedEntries) > 1) {
+                $state->{explorationNote} = sprintf(
+                    '%s (%d albums, %d tracks, source=%s): %s',
+                    ($isHighlightsMode ? 'Album Highlights' : 'Albums'),
+                    scalar(@selectedEntries),
+                    $winCount,
+                    $winnerSource,
+                    join(' | ', @summaryParts)
+                );
+            }
+            else {
+                $state->{explorationNote} = $isHighlightsMode
+                    ? sprintf(
+                        'Album Highlights "%s" (%d/%d tracks, match=%.1f, votes=%d/%d, source=%s)',
+                        ($winner->{title} || 'Unknown'),
+                        $winCount,
+                        $fullWinCount,
+                        $winnerMatch,
+                        $winnerVotes,
+                        $fullWinCount,
+                        $winnerSource
+                    )
+                    : sprintf(
+                        'Album "%s" (%d tracks, match=%.1f, votes=%d/%d, source=%s)',
+                        ($winner->{title} || 'Unknown'),
+                        $winCount,
+                        $winnerMatch,
+                        $winnerVotes,
+                        $fullWinCount,
+                        $winnerSource
+                    );
+            }
+        }
     }
     else {
         $state->{selected} = [];
@@ -2082,38 +2215,67 @@ sub _finalizeArtistHighlightsSelection {
             || (lc($a->{cand}{artistName} || '') cmp lc($b->{cand}{artistName} || ''))
         } @eligiblePool;
 
-        my $win = $eligiblePool[0];
-        my $pickedTracks = $win->{picked};
-        my $hlInfoByUrl  = $win->{hlInfoByUrl};
-        my $sum          = $win->{summary};
-        $state->{selected} = $pickedTracks;
+        my $blocksToAdd = defined $profile->{albumsToAdd} ? int($profile->{albumsToAdd}) : 1;
+        $blocksToAdd = 1 if $blocksToAdd < 1;
+        $blocksToAdd = 5 if $blocksToAdd > 5;
+        my $maxIdx = $#eligiblePool < ($blocksToAdd - 1) ? $#eligiblePool : ($blocksToAdd - 1);
+        my @winners = @eligiblePool[0 .. $maxIdx];
+        my @allPicked;
+        my @artSummaries;
         $state->{scoreByUrl} ||= {};
 
-        for my $pTr (@$pickedTracks) {
-            my $u = $pTr->url;
-            my $inf = $hlInfoByUrl->{$u} || {};
-            $state->{scoreByUrl}{$u} = {
-                acoustic   => int(($win->{cand}{bestScore} || 0) + 0.5),
-                taste      => int(($inf->{taste} || 0) + 0.5),
-                tasteBasis => $inf->{tasteBasis} || 'off',
-                pop        => int(($inf->{pop} || 0) + 0.5),
-                total      => int(($inf->{score} || $win->{matchScore} || 0) + 0.5),
-                route      => "artist_highlights:$focusMode:$win->{source}",
-            };
-            my $rkTxt = defined($inf->{rank}) ? "#$inf->{rank}" : ($sum->{artistPending} ? 'warming' : 'unranked');
-            $log->info(sprintf(
-                'Accepted Artist Highlight track "%s" by %s (focus=%s, rank=%s/%s, score=%d)',
-                ($pTr->can('title') ? ($pTr->title || $u) : $u),
+        for my $win (@winners) {
+            my $pickedTracks = $win->{picked};
+            my $hlInfoByUrl  = $win->{hlInfoByUrl};
+            my $sum          = $win->{summary};
+            push @allPicked, @$pickedTracks;
+
+            for my $pTr (@$pickedTracks) {
+                my $u = $pTr->url;
+                my $inf = $hlInfoByUrl->{$u} || {};
+                $state->{scoreByUrl}{$u} = {
+                    acoustic   => int(($win->{cand}{bestScore} || 0) + 0.5),
+                    taste      => int(($inf->{taste} || 0) + 0.5),
+                    tasteBasis => $inf->{tasteBasis} || 'off',
+                    pop        => int(($inf->{pop} || 0) + 0.5),
+                    total      => int(($inf->{score} || $win->{matchScore} || 0) + 0.5),
+                    route      => "artist_highlights:$focusMode:$win->{source}",
+                };
+                my $rkTxt = defined($inf->{rank}) ? "#$inf->{rank}" : ($sum->{artistPending} ? 'warming' : 'unranked');
+                $log->info(sprintf(
+                    'Accepted Artist Highlight track "%s" by %s (focus=%s, rank=%s/%s, score=%d)',
+                    ($pTr->can('title') ? ($pTr->title || $u) : $u),
+                    $win->{cand}{artistName},
+                    $focusMode,
+                    $rkTxt,
+                    ($inf->{focusSrc} || 'local'),
+                    int(($inf->{score} || 0) + 0.5)
+                ));
+            }
+            push @artSummaries, sprintf(
+                '"%s" (%d/%d tracks)',
                 $win->{cand}{artistName},
+                scalar(@$pickedTracks),
+                ($sum->{eligibleTotal} || scalar(@$pickedTracks))
+            );
+            $log->info(sprintf(
+                'Artist highlights selected: "%s" (%d/%d tracks, focus=%s, topN=%d, match=%.1f, votes=%d, cachedRanks=%d, popQueued=%d, source=%s)',
+                $win->{cand}{artistName},
+                scalar(@$pickedTracks),
+                ($sum->{eligibleTotal} || scalar(@$pickedTracks)),
                 $focusMode,
-                $rkTxt,
-                ($inf->{focusSrc} || 'local'),
-                int(($inf->{score} || 0) + 0.5)
+                $topN,
+                $win->{matchScore},
+                ($win->{cand}{votes} || 0),
+                ($sum->{cachedRanks} || 0),
+                $popQueued,
+                $win->{source}
             ));
         }
 
+        $state->{selected} = \@allPicked;
         $state->{roundRunnerUps} ||= [];
-        for my $ruIdx (1 .. $#eligiblePool) {
+        for my $ruIdx (($maxIdx + 1) .. $#eligiblePool) {
             last if scalar(@{$state->{roundRunnerUps}}) >= 5;
             my $ru   = $eligiblePool[$ruIdx];
             my $ruTr = $ru->{picked} && $ru->{picked}[0];
@@ -2129,30 +2291,28 @@ sub _finalizeArtistHighlightsSelection {
             push @{$state->{roundRunnerUps}}, Plugins::OmniFlow::Plugin::_buildCandidateEntry($ruTr, $si, $ru->{avgRating});
         }
 
-        $state->{explorationNote} = sprintf(
-            'Artist Highlights "%s" (%d/%d tracks, %s topN=%d, cachedRanks=%d, source=%s)',
-            $win->{cand}{artistName},
-            scalar(@$pickedTracks),
-            ($sum->{eligibleTotal} || scalar(@$pickedTracks)),
-            $focusMode,
-            $topN,
-            ($sum->{cachedRanks} || 0),
-            $win->{source}
-        ) if !length($state->{explorationNote} || '');
-
-        $log->info(sprintf(
-            'Artist highlights selected: "%s" (%d/%d tracks, focus=%s, topN=%d, match=%.1f, votes=%d, cachedRanks=%d, popQueued=%d, source=%s)',
-            $win->{cand}{artistName},
-            scalar(@$pickedTracks),
-            ($sum->{eligibleTotal} || scalar(@$pickedTracks)),
-            $focusMode,
-            $topN,
-            $win->{matchScore},
-            ($win->{cand}{votes} || 0),
-            ($sum->{cachedRanks} || 0),
-            $popQueued,
-            $win->{source}
-        ));
+        if (!length($state->{explorationNote} || '')) {
+            my $win0 = $winners[0];
+            $state->{explorationNote} = (scalar(@winners) > 1)
+                ? sprintf(
+                    'Artist Highlights (%d artists, %d tracks, %s topN=%d): %s',
+                    scalar(@winners),
+                    scalar(@allPicked),
+                    $focusMode,
+                    $topN,
+                    join(' | ', @artSummaries)
+                )
+                : sprintf(
+                    'Artist Highlights "%s" (%d/%d tracks, %s topN=%d, cachedRanks=%d, source=%s)',
+                    $win0->{cand}{artistName},
+                    scalar(@allPicked),
+                    ($win0->{summary}{eligibleTotal} || scalar(@allPicked)),
+                    $focusMode,
+                    $topN,
+                    ($win0->{summary}{cachedRanks} || 0),
+                    $win0->{source}
+                );
+        }
     }
     else {
         $state->{selected} = [];
@@ -2169,6 +2329,345 @@ sub _finalizeArtistHighlightsSelection {
     }
     my $outUrls = Plugins::OmniFlow::Plugin::_recordFinalizedRound($state);
     $state->{cb}->($client, $outUrls) if $state->{cb};
+}
+
+sub _findAlbumBlockIndexForTrack {
+    my ($round, $trackUrl) = @_;
+    return 0 unless ref $round eq 'HASH' && length($trackUrl || '') && ref $round->{selectedAlbums} eq 'ARRAY';
+    my $albs = $round->{selectedAlbums};
+    for my $ai (0 .. $#$albs) {
+        my $alb = $albs->[$ai];
+        next unless ref $alb eq 'HASH' && ref $alb->{tracks} eq 'ARRAY';
+        for my $tr (@{$alb->{tracks}}) {
+            next unless ref $tr eq 'HASH' && $tr->{url};
+            return $ai if Plugins::OmniFlow::Plugin::_urlsMatch($tr->{url}, $trackUrl);
+        }
+    }
+    return 0;
+}
+
+sub _buildLiveAlbumRoundData {
+    my ($state, $profile, $liveSelectedRef) = @_;
+    my $roundPm = ($profile && $profile->{playbackMode}) ? $profile->{playbackMode} : 'tracks';
+    my $roundIsAlbumMode = ($roundPm eq 'albums' || $roundPm eq 'album_highlights') ? 1 : 0;
+    return ($roundPm, $roundIsAlbumMode, [], []) unless $roundIsAlbumMode;
+
+    my %liveSelByUrl = map { ($_ && $_->{url}) ? ($_->{url} => $_) : () } @{$liveSelectedRef || []};
+    my (@liveSelectedAlbums, %pickedAlbKeys);
+    if (ref $state->{selectedAlbumBlocks} eq 'ARRAY') {
+        for my $blk (@{$state->{selectedAlbumBlocks}}) {
+            next unless ref $blk eq 'HASH';
+            my @blkTracks;
+            for my $bu (@{$blk->{urls} || []}) {
+                push @blkTracks, $liveSelByUrl{$bu} if defined $bu && $liveSelByUrl{$bu};
+            }
+            next unless @blkTracks;
+            my $ak = $blk->{albumKey} || '';
+            $pickedAlbKeys{$ak} = 1 if length $ak;
+            push @liveSelectedAlbums, {
+                albumKey   => $ak,
+                title      => ($blk->{title} || 'Unknown'),
+                artist     => ($blk->{artist} || ''),
+                trackCount => scalar(@blkTracks),
+                fullCount  => ($blk->{fullCount} || scalar(@blkTracks)),
+                tracks     => \@blkTracks,
+                scoreInfo  => ($blk->{scoreInfo} ? { %{$blk->{scoreInfo}} } : { acoustic => 0, taste => 0, tasteBasis => 'off', pop => 0, total => 0, route => 'album' }),
+            };
+        }
+    }
+
+    my @topAlbumCandidates;
+    if (ref $state->{albumRunnerUps} eq 'ARRAY') {
+        my %seenTopAlb;
+        my @sortedAlbRunners = sort {
+            (($b && $b->{scoreInfo} && $b->{scoreInfo}{total}) || 0) <=> (($a && $a->{scoreInfo} && $a->{scoreInfo}{total}) || 0)
+        } @{$state->{albumRunnerUps}};
+        for my $ac (@sortedAlbRunners) {
+            last if scalar(@topAlbumCandidates) >= 5;
+            next unless ref $ac eq 'HASH' && ref $ac->{tracks} eq 'ARRAY' && @{$ac->{tracks}};
+            my $ak = $ac->{albumKey} || '';
+            next if length($ak) && ($pickedAlbKeys{$ak} || $seenTopAlb{$ak});
+            $seenTopAlb{$ak} = 1 if length $ak;
+            my @clonedTracks = map {
+                {
+                    %$_,
+                    scoreInfo => ($_->{scoreInfo} ? { %{$_->{scoreInfo}} } : { acoustic => 0, taste => 0, tasteBasis => 'off', pop => 0, total => 0, route => 'album:runner_up' }),
+                }
+            } @{$ac->{tracks}};
+            push @topAlbumCandidates, {
+                albumKey   => $ak,
+                title      => ($ac->{title} || 'Unknown'),
+                artist     => ($ac->{artist} || ''),
+                url        => ($ac->{url} || $clonedTracks[0]{url} || ''),
+                trackCount => scalar(@clonedTracks),
+                fullCount  => ($ac->{fullCount} || scalar(@clonedTracks)),
+                tracks     => \@clonedTracks,
+                scoreInfo  => ($ac->{scoreInfo} ? { %{$ac->{scoreInfo}} } : { acoustic => 0, taste => 0, tasteBasis => 'off', pop => 0, total => 0, route => 'album:runner_up' }),
+            };
+        }
+    }
+    return ($roundPm, $roundIsAlbumMode, \@liveSelectedAlbums, \@topAlbumCandidates);
+}
+
+sub _buildAlbumTop5Items {
+    my ($client, $round, $rawIdx) = @_;
+    my $albCands = $round->{topAlbumCandidates} || [];
+    my $selAlbums = $round->{selectedAlbums} || [];
+    my $trWord = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_ALBUM_TRACKS_LABEL') } || 'tracks';
+    my @items;
+    if (!defined $rawIdx && scalar(@$selAlbums) > 1) {
+        my $replaceAlbLbl = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_REPLACE_ALBUM_TARGET') } || 'Replace album in playlist';
+        for my $aIdx (0 .. $#$selAlbums) {
+            my $alb = $selAlbums->[$aIdx];
+            my $aCnt = $alb->{trackCount} || scalar(@{$alb->{tracks} || []});
+            my $aName = '#' . ($aIdx + 1) . ' ' . ($alb->{artist} ? $alb->{artist} . ' - ' : '') . ($alb->{title} || 'Album') . " ($aCnt $trWord)";
+            push @items, {
+                text    => "$replaceAlbLbl: $aName",
+                actions => { go => { player => 0, cmd => ['omniflow', 'top5', "$round->{seq}_$aIdx"] } },
+            };
+        }
+        return \@items;
+    }
+    my $albIdx = (defined $rawIdx && "$rawIdx" =~ /^\d+$/) ? int($rawIdx) : 0;
+    $albIdx = 0 if $albIdx < 0 || $albIdx > $#$selAlbums;
+    for my $cIdx (0 .. $#$albCands) {
+        my $cand = $albCands->[$cIdx];
+        my $cTok = Plugins::OmniFlow::Plugin::_shortUrlToken($cand->{url} || $cand->{albumKey} || '');
+        next unless length $cTok;
+        my $cCnt = $cand->{trackCount} || scalar(@{$cand->{tracks} || []});
+        my $cName = ($cand->{artist} ? $cand->{artist} . ' - ' : '') . ($cand->{title} || 'Album') . " ($cCnt $trWord)";
+        my $cLabel = ($cIdx + 1) . '. ' . $cName . Plugins::OmniFlow::Plugin::_formatNativeScoreSuffix($cand->{scoreInfo}, $client);
+        push @items, {
+            text    => $cLabel,
+            actions => { go => { player => 0, cmd => ['omniflow', 'replacealbum', "$round->{seq}_" . $albIdx . "_$cTok"] } },
+        };
+    }
+    return \@items;
+}
+
+sub _replaceLiveDstmAlbumImpl {
+    my ($opts, $feedMapRef, $historyMapRef) = @_;
+    my $log = Plugins::OmniFlow::Plugin::_log();
+    $opts ||= {};
+    my $rawPid = defined $opts->{player} ? "$opts->{player}" : '';
+    $rawPid =~ s/^\s+|\s+$//g;
+
+    my $targetClient = length($rawPid) ? eval { Slim::Player::Client::getClient($rawPid) } : undef;
+    if (!$targetClient) {
+        my @all = eval { Slim::Player::Client::clients() };
+        $targetClient = $all[0] if @all && !length($rawPid);
+    }
+    return { status => 'error', error => 'no_player' }
+        unless $targetClient && $targetClient->can('id');
+
+    my $cid = $targetClient->id;
+    my $feedList = ($feedMapRef && $feedMapRef->{$cid}) ? $feedMapRef->{$cid} : [];
+    my $rawSeq = defined $opts->{seq} ? "$opts->{seq}" : '';
+    return { status => 'error', error => 'not_found' } unless $rawSeq =~ /^\d+$/;
+    my $seq = int($rawSeq);
+
+    my $round;
+    for my $r (@$feedList) {
+        if (ref $r eq 'HASH' && defined($r->{seq}) && int($r->{seq}) == $seq) {
+            $round = $r;
+            last;
+        }
+    }
+    return { status => 'error', error => 'not_found' } unless $round;
+
+    my $selAlbums = $round->{selectedAlbums} || [];
+    my $rawIdx = defined $opts->{albumIndex} ? "$opts->{albumIndex}" : '0';
+    return { status => 'error', error => 'invalid_index' } unless $rawIdx =~ /^\d+$/;
+    my $albIdx = int($rawIdx);
+    return { status => 'error', error => 'invalid_index' } if $albIdx < 0 || $albIdx > $#$selAlbums;
+
+    my $candKey = defined $opts->{candidateAlbumKey} ? "$opts->{candidateAlbumKey}" : '';
+    $candKey =~ s/^\s+|\s+$//g;
+    my $candUrl = defined $opts->{candidateUrl} ? "$opts->{candidateUrl}" : '';
+    $candUrl =~ s/^\s+|\s+$//g;
+    return { status => 'error', error => 'candidate_not_found' } unless length($candKey) || length($candUrl);
+
+    my $topAlbs = $round->{topAlbumCandidates} || [];
+    my $cand;
+    for my $c (@$topAlbs) {
+        next unless ref $c eq 'HASH';
+        if (length($candKey) && ($c->{albumKey} || '') eq $candKey) {
+            $cand = $c;
+            last;
+        }
+        if (length($candUrl) && Plugins::OmniFlow::Plugin::_urlsMatch($c->{url} || '', $candUrl)) {
+            $cand = $c;
+            last;
+        }
+    }
+    return { status => 'error', error => 'candidate_not_found' } unless $cand && ref $cand->{tracks} eq 'ARRAY' && @{$cand->{tracks}};
+
+    my $oldAlbum = $selAlbums->[$albIdx];
+    my $oldTracks = (ref $oldAlbum eq 'HASH' && ref $oldAlbum->{tracks} eq 'ARRAY') ? $oldAlbum->{tracks} : [];
+    return { status => 'error', error => 'not_in_playlist' } unless @$oldTracks;
+
+    my $shuffleMode = 0;
+    my $shuffleOk = eval { $shuffleMode = Slim::Player::Playlist::shuffle($targetClient) || 0; 1 };
+    if (!$shuffleOk) {
+        $log->warn("Could not read shuffle mode for player $cid (failing closed): $@");
+        return { status => 'error', error => 'shuffle_check_failed' };
+    }
+    return { status => 'error', error => 'shuffle_enabled' } if $shuffleMode;
+
+    my @oldUrls = grep { length $_ } map { (ref $_ eq 'HASH' && $_->{url}) ? $_->{url} : '' } @$oldTracks;
+    return { status => 'error', error => 'not_in_playlist' } unless @oldUrls;
+
+    my $pl = eval { Slim::Player::Playlist::playList($targetClient) } || [];
+    my @matchedIndices;
+    for (my $i = 0; $i < scalar(@$pl); $i++) {
+        my $item = $pl->[$i];
+        my $u = (blessed($item) && $item->can('url')) ? ($item->url || '') : (defined $item ? "$item" : '');
+        next unless length $u;
+        for my $ou (@oldUrls) {
+            if (Plugins::OmniFlow::Plugin::_urlsMatch($u, $ou)) {
+                push @matchedIndices, $i;
+                last;
+            }
+        }
+    }
+    return { status => 'error', error => 'not_in_playlist' } unless @matchedIndices;
+
+    my $playingIdx = eval { Slim::Player::Source::playingSongIndex($targetClient) };
+    my $curIdx = (defined($playingIdx) && $playingIdx =~ /^\d+$/) ? int($playingIdx) : -1;
+    if ($curIdx < 0) {
+        my $curSong = eval { Slim::Player::Playlist::song($targetClient) };
+        my $curUrl = (blessed($curSong) && $curSong->can('url')) ? ($curSong->url || '') : '';
+        if (length $curUrl) {
+            for my $mi (@matchedIndices) {
+                my $item = $pl->[$mi];
+                my $u = (blessed($item) && $item->can('url')) ? ($item->url || '') : (defined $item ? "$item" : '');
+                if (Plugins::OmniFlow::Plugin::_urlsMatch($u, $curUrl)) {
+                    $curIdx = $mi;
+                    last;
+                }
+            }
+        }
+    }
+    my $isCurrent = ($curIdx >= 0 && scalar(grep { $_ == $curIdx } @matchedIndices) > 0) ? 1 : 0;
+
+    my @newUrls = grep { length $_ } map { (ref $_ eq 'HASH' && $_->{url}) ? $_->{url} : '' } @{$cand->{tracks}};
+    return { status => 'error', error => 'candidate_not_found' } unless @newUrls;
+    my $newCount = scalar(@newUrls);
+    my $origEnd = scalar(@$pl);
+
+    for my $nu (@newUrls) {
+        $targetClient->execute(['playlist', 'add', $nu]);
+    }
+    if ($isCurrent) {
+        my $targetBase = $curIdx + 1;
+        for my $j (0 .. ($newCount - 1)) {
+            my ($src, $dst) = ($origEnd + $j, $targetBase + $j);
+            $targetClient->execute(['playlist', 'move', $src, $dst]) if $src > $dst;
+        }
+        $targetClient->execute(['playlist', 'index', $targetBase]);
+        my @delIndices = sort { $b <=> $a } map { $_ > $curIdx ? ($_ + $newCount) : $_ } @matchedIndices;
+        $targetClient->execute(['playlist', 'delete', $_]) for @delIndices;
+    }
+    else {
+        my $targetBase = $matchedIndices[0];
+        for my $j (0 .. ($newCount - 1)) {
+            my ($src, $dst) = ($origEnd + $j, $targetBase + $j);
+            $targetClient->execute(['playlist', 'move', $src, $dst]) if $src > $dst;
+        }
+        my @delIndices = sort { $b <=> $a } map { $_ + $newCount } @matchedIndices;
+        $targetClient->execute(['playlist', 'delete', $_]) for @delIndices;
+    }
+
+    my @clonedNewTracks = map {
+        {
+            %$_,
+            scoreInfo => ($_->{scoreInfo} ? { %{$_->{scoreInfo}} } : { acoustic => 0, taste => 0, tasteBasis => 'off', pop => 0, total => 0, route => 'album' }),
+        }
+    } @{$cand->{tracks}};
+    my $clonedCand = {
+        albumKey   => ($cand->{albumKey} || ''),
+        title      => ($cand->{title} || 'Unknown'),
+        artist     => ($cand->{artist} || ''),
+        url        => ($cand->{url} || $clonedNewTracks[0]{url} || ''),
+        trackCount => scalar(@clonedNewTracks),
+        fullCount  => ($cand->{fullCount} || scalar(@clonedNewTracks)),
+        tracks     => \@clonedNewTracks,
+        scoreInfo  => ($cand->{scoreInfo} ? { %{$cand->{scoreInfo}} } : { acoustic => 0, taste => 0, tasteBasis => 'off', pop => 0, total => 0, route => 'album' }),
+    };
+    $selAlbums->[$albIdx] = $clonedCand;
+    my @rebuiltSel;
+    for my $sa (@$selAlbums) {
+        push @rebuiltSel, @{$sa->{tracks}} if ref $sa eq 'HASH' && ref $sa->{tracks} eq 'ARRAY';
+    }
+    $round->{selected} = \@rebuiltSel;
+
+    my $newAlbKey = $cand->{albumKey} || '';
+    my $oldAlbKey = (ref $oldAlbum eq 'HASH') ? ($oldAlbum->{albumKey} || '') : '';
+    my @nextTop = grep {
+        ref $_ eq 'HASH' && (!length($newAlbKey) || ($_->{albumKey} || '') ne $newAlbKey) && !(!length($newAlbKey) && Plugins::OmniFlow::Plugin::_urlsMatch($_->{url} || '', $cand->{url} || ''))
+    } @$topAlbs;
+    if (ref $oldAlbum eq 'HASH' && @$oldTracks) {
+        my $already = scalar(grep {
+            (length($oldAlbKey) && ($_->{albumKey} || '') eq $oldAlbKey)
+            || Plugins::OmniFlow::Plugin::_urlsMatch($_->{url} || '', $oldUrls[0] || '')
+        } @nextTop);
+        if (!$already) {
+            my @clonedOldTracks = map {
+                {
+                    %$_,
+                    scoreInfo => ($_->{scoreInfo} ? { %{$_->{scoreInfo}} } : { acoustic => 0, taste => 0, tasteBasis => 'off', pop => 0, total => 0, route => 'album:runner_up' }),
+                }
+            } @$oldTracks;
+            push @nextTop, {
+                albumKey   => $oldAlbKey,
+                title      => ($oldAlbum->{title} || 'Unknown'),
+                artist     => ($oldAlbum->{artist} || ''),
+                url        => $oldUrls[0],
+                trackCount => scalar(@clonedOldTracks),
+                fullCount  => ($oldAlbum->{fullCount} || scalar(@clonedOldTracks)),
+                tracks     => \@clonedOldTracks,
+                scoreInfo  => ($oldAlbum->{scoreInfo} ? { %{$oldAlbum->{scoreInfo}} } : { acoustic => 0, taste => 0, tasteBasis => 'off', pop => 0, total => 0, route => 'album:runner_up' }),
+            };
+        }
+    }
+    splice @nextTop, 5 if @nextTop > 5;
+    $round->{topAlbumCandidates} = \@nextTop;
+
+    if ($historyMapRef) {
+        $historyMapRef->{$cid} ||= [];
+        for my $nt (@clonedNewTracks) {
+            my @candGenres = (ref($nt->{genres}) eq 'ARRAY' && @{$nt->{genres}})
+                ? @{$nt->{genres}}
+                : (length($nt->{genre} || '') ? ($nt->{genre}) : ());
+            my @candNorms = grep { length $_ } map { Plugins::OmniFlow::Plugin::_normalizeGenreKey($_) } @candGenres;
+            push @{$historyMapRef->{$cid}}, {
+                url     => ($nt->{url} || ''),
+                artist  => Plugins::OmniFlow::Plugin::_normalizeArtistKey($nt->{artist} || ''),
+                album   => Plugins::OmniFlow::Plugin::_normalizeAlbumKey($nt->{album} || $cand->{title} || ''),
+                genre   => Plugins::OmniFlow::Plugin::_normalizeGenreKey($nt->{genre} || ($candGenres[0] || '')),
+                genres  => \@candNorms,
+                songKey => Plugins::OmniFlow::Plugin::_buildSongVersionKey($nt->{artist} || '', $nt->{title} || ''),
+            };
+        }
+        if (@{$historyMapRef->{$cid}} > 100) {
+            splice @{$historyMapRef->{$cid}}, 0, @{$historyMapRef->{$cid}} - 100;
+        }
+    }
+
+    $log->info(sprintf(
+        'Replaced live DSTM album #%d ("%s" -> "%s", %d -> %d tracks) on player %s',
+        $albIdx + 1,
+        ($oldAlbum->{title} || $oldAlbKey || 'Album'),
+        ($cand->{title} || $newAlbKey || 'Album'),
+        scalar(@oldUrls),
+        $newCount,
+        ($targetClient->name || $cid)
+    ));
+
+    my $feed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($cid);
+    $feed->{replaced} = 1;
+    $feed->{replacedAlbum} = 1;
+    return $feed;
 }
 
 1;

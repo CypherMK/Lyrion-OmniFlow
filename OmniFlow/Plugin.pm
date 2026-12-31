@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.6.2';
+our $VERSION = '1.6.3';
 
 use Encode ();
 use Scalar::Util qw(blessed refaddr weaken);
@@ -134,7 +134,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1}]',
     });
 
     if (main::WEBUI) {
@@ -157,6 +157,7 @@ sub initPlugin {
             $registerPage->(qr{^plugins/OmniFlow/live\.html$},             \&_handleWebLivePage);
             $registerPage->(qr{^plugins/OmniFlow/live/feed\.json$},      \&_handleWebLiveFeed);
             $registerPage->(qr{^plugins/OmniFlow/live/replace\.json$},   \&_handleWebLiveReplace);
+            $registerPage->(qr{^plugins/OmniFlow/live/replace-album\.json$}, \&_handleWebLiveReplaceAlbum);
             $registerPage->(qr{^plugins/OmniFlow/live/mixfromhere\.json$}, \&_handleWebLiveMixFromHere);
             $registerPage->(qr{^plugins/OmniFlow/profile/exclude\.json$}, \&_handleWebProfileExclude);
             $registerPage->(qr{^plugins/OmniFlow/profile/switch\.json$},  \&_handleWebProfileSwitch);
@@ -173,6 +174,7 @@ sub initPlugin {
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/test/play.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/live/feed.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/live/replace.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/live/replace-album.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/live/mixfromhere.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/profile/exclude.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/profile/switch.json");
@@ -432,6 +434,7 @@ sub _buildLegacyProfile {
         albumLibraryViewMode => 'all',
         albumRepeatMaxPct    => 0,
         albumFallbackMode    => 'auto_then_genre',
+        albumsToAdd          => 1,
         albumHighlightsCount => 4,
         albumHighlightsOrder => 'album_order',
     };
@@ -484,10 +487,11 @@ sub _sanitizeProfile {
         albumMaxTracks       => [0, 200],
         albumMaxSeedTracks   => [1, 30],
         albumRepeatMaxPct    => [0, 100],
+        albumsToAdd          => [1, 5],
         albumHighlightsCount => [1, 12],
         artistTopLimit       => [1, 100],
     );
-    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown genreCooldown driftStrength seedJumpInterval genreJourneySteps maxRetries tasteWeight ratingBiasTarget ratingBiasPct lastPlayedBiasStrength playCountBiasStrength addedBiasStrength addedWindowValue albumMinTracks albumMaxTracks albumMaxSeedTracks albumRepeatMaxPct albumHighlightsCount artistTopLimit)) {
+    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown genreCooldown driftStrength seedJumpInterval genreJourneySteps maxRetries tasteWeight ratingBiasTarget ratingBiasPct lastPlayedBiasStrength playCountBiasStrength addedBiasStrength addedWindowValue albumMinTracks albumMaxTracks albumMaxSeedTracks albumRepeatMaxPct albumsToAdd albumHighlightsCount artistTopLimit)) {
         my $v = $merged{$numKey};
         my $hadNumeric = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? 1 : 0;
         my $rawInt = $hadNumeric ? int($v) : ($base->{$numKey} || 0);
@@ -912,6 +916,7 @@ sub setPlayerProfile {
             enabled           => 0,
             activeProfileId   => '',
             activeProfileName => '',
+            message           => $msg,
         };
     }
 
@@ -1055,13 +1060,14 @@ sub _registerQuickControlMenus {
             Slim::Control::Request::addDispatch(['omniflow', 'menu', '_index', '_quantity'],                  [0, 1, 1, \&_cliMenu]);
             Slim::Control::Request::addDispatch(['omniflow', 'trackmenu', '_token', '_index', '_quantity'],    [0, 1, 1, \&_cliTrackMenu]);
             Slim::Control::Request::addDispatch(['omniflow', 'profiles', '_index', '_quantity'],              [0, 1, 1, \&_cliProfiles]);
-            Slim::Control::Request::addDispatch(['omniflow', 'setprofile', '_profileId'],                     [0, 0, 1, \&_cliSetProfile]);
+            Slim::Control::Request::addDispatch(['omniflow', 'setprofile', '_profileId', '_index', '_quantity'],  [0, 0, 1, \&_cliSetProfile]);
             Slim::Control::Request::addDispatch(['omniflow', 'mixfromhere', '_index', '_quantity'],           [0, 0, 1, \&_cliMixFromHere]);
             Slim::Control::Request::addDispatch(['omniflow', 'live', '_index', '_quantity'],                  [0, 1, 1, \&_cliLive]);
             Slim::Control::Request::addDispatch(['omniflow', 'liveround', '_token', '_index', '_quantity'],    [0, 1, 1, \&_cliLiveRound]);
             Slim::Control::Request::addDispatch(['omniflow', 'trackactions', '_token', '_index', '_quantity'], [0, 1, 1, \&_cliTrackActions]);
             Slim::Control::Request::addDispatch(['omniflow', 'top5', '_token', '_index', '_quantity'],         [0, 1, 1, \&_cliTop5]);
             Slim::Control::Request::addDispatch(['omniflow', 'replace', '_token', '_index', '_quantity'],      [0, 0, 1, \&_cliReplace]);
+            Slim::Control::Request::addDispatch(['omniflow', 'replacealbum', '_token', '_index', '_quantity'], [0, 0, 1, \&_cliReplaceAlbum]);
             Slim::Control::Request::addDispatch(['omniflow', 'exclude', '_token', '_index', '_quantity'],      [0, 0, 1, \&_cliExclude]);
         }
     };
@@ -1279,8 +1285,22 @@ sub _appendTrackActionItems {
         };
     }
 
+    my $albCands = ($round->{albumMode} && ref $round->{topAlbumCandidates} eq 'ARRAY') ? $round->{topAlbumCandidates} : [];
     my $cands = $round->{topCandidates} || [];
-    if (@$cands) {
+    if (@$albCands) {
+        my $albAltsLbl = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_TOP5_ALBUMS') } || 'Top 5 alternative albums';
+        my $albIdx = Plugins::OmniFlow::Albums::_findAlbumBlockIndexForTrack($round, $tr->{url} || '');
+        push @$itemsRef, {
+            text    => $albAltsLbl . ' (' . scalar(@$albCands) . ')',
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'top5', "$round->{seq}_$albIdx"],
+                },
+            },
+        };
+    }
+    elsif (@$cands) {
         push @$itemsRef, {
             text    => $altsLbl . ' (' . scalar(@$cands) . ')',
             actions => {
@@ -1451,12 +1471,13 @@ sub _cliProfiles {
     $request->addResult('dstmProvider', $state->{provider});
 
     my @items;
+    my $offActive = $state->{enabled} ? 0 : 1;
     my $offLabel = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_PROFILE_OFF') } || 'Off (disable OmniFlow)';
     push @items, {
-        text    => $offLabel,
-        radio   => $state->{enabled} ? 0 : 1,
+        text    => ($offActive ? "\x{2713} " : '') . $offLabel,
+        radio   => $offActive,
         actions => {
-            do => {
+            go => {
                 player => 0,
                 cmd    => ['omniflow', 'setprofile', 'off'],
             },
@@ -1465,11 +1486,12 @@ sub _cliProfiles {
 
     for my $p (@$profiles) {
         my $isActive = ($state->{enabled} && $state->{activeProfileId} eq $p->{id}) ? 1 : 0;
+        my $pName = $p->{name} || $p->{id};
         push @items, {
-            text    => $p->{name} || $p->{id},
+            text    => ($isActive ? "\x{2713} " : '') . $pName,
             radio   => $isActive,
             actions => {
-                do => {
+                go => {
                     player => 0,
                     cmd    => ['omniflow', 'setprofile', $p->{id}],
                 },
@@ -1488,18 +1510,29 @@ sub _cliSetProfile {
         return;
     }
     my $pid = $request->getParam('_profileId');
+    $pid = $request->getParam('profile_id') if !defined $pid || !length $pid;
     my $res = setPlayerProfile({ client => $client, profileId => $pid });
     if (!$res || ($res->{status} || '') ne 'ok') {
+        my $errCode = ($res && $res->{error}) ? $res->{error} : 'invalid_profile';
+        my $errMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_TEST_ERROR') } || "Error: $errCode";
         $request->addResult('status', 'error');
-        $request->addResult('error', ($res && $res->{error}) ? $res->{error} : 'invalid_profile');
+        $request->addResult('error', $errCode);
+        $request->addResult('message', $errMsg);
+        _emitPagedItemLoop($request, [{ text => $errMsg, type => 'textarea' }]);
         $request->setStatusBadParams();
         return;
     }
+    my $okMsg = ($res && length($res->{message} || ''))
+        ? $res->{message}
+        : ($res->{enabled}
+            ? ((eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_PROFILE_SWITCHED') } || 'Active profile switched to') . ' ' . ($res->{activeProfileName} || $res->{activeProfileId} || ''))
+            : (eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_PROFILE_DISABLED_OK') } || 'OmniFlow disabled.'));
     $request->addResult('status', 'ok');
     $request->addResult('profileId', $res->{activeProfileId});
     $request->addResult('profileName', $res->{activeProfileName});
     $request->addResult('provider', $res->{provider});
-    $request->setStatusDone();
+    $request->addResult('message', $okMsg);
+    _emitPagedItemLoop($request, [{ text => $okMsg, type => 'textarea' }]);
 }
 
 sub _cliMixFromHere {
@@ -1655,8 +1688,21 @@ sub _cliLiveRound {
             },
         };
     }
+    my $albCands = ($round->{albumMode} && ref $round->{topAlbumCandidates} eq 'ARRAY') ? $round->{topAlbumCandidates} : [];
     my $cands = $round->{topCandidates} || [];
-    if (@$cands && @$sel) {
+    if (@$albCands && $round->{selectedAlbums} && @{$round->{selectedAlbums}}) {
+        my $top5AlbTitle = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_TOP5_ALBUMS_TITLE') } || 'Top 5 alternative albums';
+        push @items, {
+            text    => $top5AlbTitle . ' (' . scalar(@$albCands) . ')',
+            actions => {
+                go => {
+                    player => 0,
+                    cmd    => ['omniflow', 'top5', "$round->{seq}"],
+                },
+            },
+        };
+    }
+    elsif (@$cands && @$sel) {
         my $top5Title = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_TOP5_TITLE') } || 'Top 5 alternative candidates';
         push @items, {
             text    => $top5Title . ' (' . scalar(@$cands) . ')',
@@ -1740,8 +1786,18 @@ sub _cliTop5 {
     }
 
     my $sel = $round->{selected} || [];
+    my $albCands = ($round->{albumMode} && ref $round->{topAlbumCandidates} eq 'ARRAY') ? $round->{topAlbumCandidates} : [];
+    my $selAlbums = ($round->{albumMode} && ref $round->{selectedAlbums} eq 'ARRAY') ? $round->{selectedAlbums} : [];
     my $cands = $round->{topCandidates} || [];
     my $noAltsLbl = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_MENU_NO_ALTS') } || 'No alternative candidates recorded.';
+
+    if (@$albCands && @$selAlbums) {
+        my $items = Plugins::OmniFlow::Albums::_buildAlbumTop5Items($client, $round, $rawIdx);
+        $items = [{ text => $noAltsLbl, type => 'textarea' }] unless $items && @$items;
+        _emitPagedItemLoop($request, $items);
+        return;
+    }
+
     if (!@$cands || !@$sel) {
         _emitPagedItemLoop($request, [{ text => $noAltsLbl, type => 'textarea' }]);
         return;
@@ -1878,6 +1934,86 @@ sub _cliReplace {
     _emitPagedItemLoop($request, [{ text => $okMsg, type => 'textarea' }]);
 }
 
+sub _cliReplaceAlbum {
+    my $request = shift;
+    my $client = $request->client();
+    if (!$client) {
+        _emitNoPlayerResponse($request);
+        return;
+    }
+    my $token = $request->can('getParam') ? ($request->getParam('_token') || '') : '';
+    my ($reqSeq, $reqAlbIdx, $reqAlbKey, $reqUrl) = ('', '0', '', '');
+    my $wantTok = '';
+    my $round;
+    if (defined $token && "$token" =~ /^(\d+)_(\d+)_([0-9a-fA-F]{8})$/) {
+        ($reqSeq, $reqAlbIdx) = ($1, $2);
+        $wantTok = lc($3);
+        $round = _findRoundBySeq($client, $reqSeq);
+        if ($round && ref $round->{topAlbumCandidates} eq 'ARRAY') {
+            for my $cand (@{$round->{topAlbumCandidates}}) {
+                if (_shortUrlToken($cand->{url} || $cand->{albumKey} || '') eq $wantTok) {
+                    $reqAlbKey = $cand->{albumKey} || '';
+                    $reqUrl    = $cand->{url} || '';
+                    last;
+                }
+            }
+        }
+        if (!length($reqAlbKey) && !length($reqUrl) && $round && ref $round->{selectedAlbums} eq 'ARRAY') {
+            for my $selAlb (@{$round->{selectedAlbums}}) {
+                next unless ref $selAlb eq 'HASH';
+                my $firstUrl = ($selAlb->{tracks} && $selAlb->{tracks}[0]) ? ($selAlb->{tracks}[0]{url} || '') : '';
+                if (_shortUrlToken($firstUrl || $selAlb->{albumKey} || '') eq $wantTok) {
+                    my $okMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_ALBUM_REPLACED_OK') } || 'Replaced album in active playlist.';
+                    _showBrieflySafe($client, 'OmniFlow', $okMsg);
+                    $request->addResult('status', 'ok');
+                    $request->addResult('replaced', 1);
+                    $request->addResult('replacedAlbum', 1);
+                    $request->addResult('alreadyReplaced', 1);
+                    _emitPagedItemLoop($request, [{ text => $okMsg, type => 'textarea' }]);
+                    return;
+                }
+            }
+        }
+    }
+    else {
+        $reqSeq    = defined $request->getParam('seq')                 ? $request->getParam('seq')                 : '';
+        $reqAlbIdx = defined $request->getParam('album_index')         ? $request->getParam('album_index')         : '0';
+        $reqAlbKey = defined $request->getParam('candidate_album_key') ? $request->getParam('candidate_album_key') : '';
+        $reqUrl    = defined $request->getParam('candidate_url')       ? $request->getParam('candidate_url')       : '';
+    }
+    my $res = replaceLiveDstmAlbum({
+        player            => $client->id,
+        seq               => $reqSeq,
+        albumIndex        => $reqAlbIdx,
+        candidateAlbumKey => $reqAlbKey,
+        candidateUrl      => $reqUrl,
+    });
+    if (!$res || ($res->{status} || '') ne 'ok') {
+        my $err = ($res && $res->{error}) ? $res->{error} : 'replace_failed';
+        my $msgKey = $err eq 'shuffle_enabled'
+            ? 'PLUGIN_OMNIFLOW_LIVE_SHUFFLE_ENABLED'
+            : ($err eq 'not_in_playlist' ? 'PLUGIN_OMNIFLOW_LIVE_ALBUM_NOT_IN_PLAYLIST' : 'PLUGIN_OMNIFLOW_TEST_ERROR');
+        my $msg = eval { Slim::Utils::Strings::cstring($client, $msgKey) } || $err;
+        _showBrieflySafe($client, 'OmniFlow', $msg);
+        $request->addResult('status', 'error');
+        $request->addResult('error', $err);
+        $request->addResult('message', $msg);
+        if ($err eq 'shuffle_enabled' || $err eq 'not_in_playlist' || $err eq 'no_player' || $err eq 'candidate_not_found' || $err eq 'not_found') {
+            _emitPagedItemLoop($request, [{ text => $msg, type => 'textarea' }]);
+        }
+        else {
+            $request->setStatusBadParams();
+        }
+        return;
+    }
+    my $okMsg = eval { Slim::Utils::Strings::cstring($client, 'PLUGIN_OMNIFLOW_LIVE_ALBUM_REPLACED_OK') } || 'Replaced album in active playlist.';
+    _showBrieflySafe($client, 'OmniFlow', $okMsg);
+    $request->addResult('status', 'ok');
+    $request->addResult('replaced', 1);
+    $request->addResult('replacedAlbum', 1);
+    _emitPagedItemLoop($request, [{ text => $okMsg, type => 'textarea' }]);
+}
+
 sub _cliExclude {
     my $request = shift;
     my $client = $request->client();
@@ -2001,8 +2137,52 @@ sub _trackInfoLiveMenu {
                             },
                         };
                     }
+                    my $albCands = ($mRound->{albumMode} && ref $mRound->{topAlbumCandidates} eq 'ARRAY') ? $mRound->{topAlbumCandidates} : [];
                     my $cands = $mRound->{topCandidates} || [];
-                    if (@$cands) {
+                    if (@$albCands) {
+                        my $albAltsLbl = eval { Slim::Utils::Strings::cstring($c, 'PLUGIN_OMNIFLOW_MENU_TOP5_ALBUMS') } || 'Top 5 alternative albums';
+                        my $trWord = eval { Slim::Utils::Strings::cstring($c, 'PLUGIN_OMNIFLOW_LIVE_ALBUM_TRACKS_LABEL') } || 'tracks';
+                        my $mAlbIdx = Plugins::OmniFlow::Albums::_findAlbumBlockIndexForTrack($mRound, $trackUrl);
+                        my @altItems;
+                        for my $ci (0 .. $#$albCands) {
+                            my $cand = $albCands->[$ci];
+                            my $cCnt = $cand->{trackCount} || scalar(@{$cand->{tracks} || []});
+                            my $cName = ($cand->{artist} ? $cand->{artist} . ' - ' : '') . ($cand->{title} || 'Album') . " ($cCnt $trWord)";
+                            push @altItems, {
+                                type => 'link',
+                                name => ($ci + 1) . '. ' . $cName . _formatNativeScoreSuffix($cand->{scoreInfo}, $c),
+                                url  => sub {
+                                    my ($ic, $icb) = @_;
+                                    my $res = replaceLiveDstmAlbum({ player => ($ic || $c)->id, seq => $mRound->{seq}, albumIndex => $mAlbIdx, candidateAlbumKey => ($cand->{albumKey} || ''), candidateUrl => ($cand->{url} || '') });
+                                    my $msg;
+                                    if ($res && ($res->{status} || '') eq 'ok') {
+                                        $msg = eval { Slim::Utils::Strings::cstring($ic || $c, 'PLUGIN_OMNIFLOW_LIVE_ALBUM_REPLACED_OK') } || 'Replaced album.';
+                                    }
+                                    else {
+                                        my $err = ($res && $res->{error}) ? $res->{error} : 'replace_failed';
+                                        my $mKey = $err eq 'shuffle_enabled'
+                                            ? 'PLUGIN_OMNIFLOW_LIVE_SHUFFLE_ENABLED'
+                                            : ($err eq 'not_in_playlist' ? 'PLUGIN_OMNIFLOW_LIVE_ALBUM_NOT_IN_PLAYLIST' : 'PLUGIN_OMNIFLOW_TEST_ERROR');
+                                        $msg = eval { Slim::Utils::Strings::cstring($ic || $c, $mKey) } || 'Error.';
+                                    }
+                                    my $out = { type => 'opml', title => $msg, items => [{ type => 'text', name => $msg }] };
+                                    $icb->($out) if $icb && ref $icb eq 'CODE';
+                                    return $out;
+                                },
+                            };
+                        }
+                        push @items, {
+                            type => 'link',
+                            name => $albAltsLbl . ' (' . scalar(@$albCands) . ')',
+                            url  => sub {
+                                my ($ic, $icb) = @_;
+                                my $out = { type => 'opml', title => $albAltsLbl, items => \@altItems };
+                                $icb->($out) if $icb && ref $icb eq 'CODE';
+                                return $out;
+                            },
+                        };
+                    }
+                    elsif (@$cands) {
                         my $altsLbl = eval { Slim::Utils::Strings::cstring($c, 'PLUGIN_OMNIFLOW_MENU_TOP5_ALTS') } || 'Top 5 alternatives';
                         my @altItems;
                         for my $ci (0 .. $#$cands) {
@@ -4679,24 +4859,29 @@ sub _recordFinalizedRound {
                 scoreInfo => ($cand->{scoreInfo} ? { %{$cand->{scoreInfo}} } : { acoustic => 0, taste => 0, tasteBasis => 'off', pop => 0, total => 0, route => 'rated' }),
             };
         }
+        my ($roundPm, $roundIsAlbumMode, $liveSelAlbsRef, $topAlbCandsRef) = Plugins::OmniFlow::Albums::_buildLiveAlbumRoundData($state, $profile, \@liveSelected);
         my $primarySeed = $state->{seeds} && $state->{seeds}[0];
         $clientLiveFeed{$cid} ||= [];
         $clientLiveFeedLastAccess{$cid} = ++$liveFeedAccessSeq;
         $profileTestSeq++;
         my %skCopy = map { $_ => ($st->{$_} || 0) } keys %$st;
         push @{$clientLiveFeed{$cid}}, {
-            seq             => $profileTestSeq,
-            timestamp       => time(),
-            profileId       => ($profile->{id}   || 'default'),
-            profileName     => ($profile->{name} || $profile->{id} || 'default'),
-            source          => $mixSource,
-            seedTitle       => ($primarySeed && $primarySeed->can('title'))      ? ($primarySeed->title || '')      : '',
-            seedArtist      => ($primarySeed && $primarySeed->can('artistName')) ? ($primarySeed->artistName || '') : '',
-            explorationNote => ($state->{explorationNote} || ''),
-            selected        => \@liveSelected,
-            topCandidates   => \@topCandidates,
-            rejectedSamples => [ @{$state->{rejectedSamples} || []} ],
-            skipSummary     => \%skCopy,
+            seq                => $profileTestSeq,
+            timestamp          => time(),
+            profileId          => ($profile->{id}   || 'default'),
+            profileName        => ($profile->{name} || $profile->{id} || 'default'),
+            source             => $mixSource,
+            playbackMode       => $roundPm,
+            albumMode          => $roundIsAlbumMode,
+            seedTitle          => ($primarySeed && $primarySeed->can('title'))      ? ($primarySeed->title || '')      : '',
+            seedArtist         => ($primarySeed && $primarySeed->can('artistName')) ? ($primarySeed->artistName || '') : '',
+            explorationNote    => ($state->{explorationNote} || ''),
+            selected           => \@liveSelected,
+            selectedAlbums     => $liveSelAlbsRef,
+            topCandidates      => \@topCandidates,
+            topAlbumCandidates => $topAlbCandsRef,
+            rejectedSamples    => [ @{$state->{rejectedSamples} || []} ],
+            skipSummary        => \%skCopy,
         };
         splice @{$clientLiveFeed{$cid}}, 0, @{$clientLiveFeed{$cid}} - 10 if @{$clientLiveFeed{$cid}} > 10;
         if (scalar(keys %clientLiveFeed) > $MAX_LIVE_FEED_CLIENTS) {
@@ -5696,6 +5881,11 @@ sub replaceLiveDstmTrack {
     return $feed;
 }
 
+sub replaceLiveDstmAlbum {
+    my ($opts) = @_;
+    return Plugins::OmniFlow::Albums::_replaceLiveDstmAlbumImpl($opts, \%clientLiveFeed, \%clientHistory);
+}
+
 sub _appendExclusionToken {
     my ($existing, $value) = @_;
     $existing = defined $existing ? "$existing" : '';
@@ -6176,6 +6366,35 @@ sub _handleWebLiveReplace {
     my $httpCode;
     if (!$payload) {
         $log->error('Error replacing live DSTM track: ' . ($@ || 'unknown'));
+        $payload = { status => 'error', error => 'internal_error' };
+        $httpCode = 500;
+    }
+    elsif ($payload->{status} && $payload->{status} eq 'error') {
+        $httpCode = 400;
+    }
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
+}
+
+sub _handleWebLiveReplaceAlbum {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    if (_isNonPostHttpRequest($httpClient, $response)) {
+        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
+    }
+    my $pid = defined $params->{player} && length($params->{player})
+        ? $params->{player}
+        : (($client && $client->can('id')) ? $client->id : '');
+    my $payload = eval {
+        replaceLiveDstmAlbum({
+            player            => $pid,
+            seq               => defined $params->{seq}               ? $params->{seq}               : '',
+            albumIndex        => defined $params->{albumIndex}        ? $params->{albumIndex}        : '0',
+            candidateAlbumKey => defined $params->{candidateAlbumKey} ? $params->{candidateAlbumKey} : '',
+            candidateUrl      => defined $params->{candidateUrl}      ? $params->{candidateUrl}      : '',
+        });
+    };
+    my $httpCode;
+    if (!$payload) {
+        $log->error('Error replacing live DSTM album: ' . ($@ || 'unknown'));
         $payload = { status => 'error', error => 'internal_error' };
         $httpCode = 500;
     }

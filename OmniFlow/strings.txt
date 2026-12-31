@@ -1494,6 +1494,22 @@ PLUGIN_OMNIFLOW_PLAYBACK_MODE_ARTIST_HIGHLIGHTS
 	ES	Destacados del artista (Top-N)
 	IT	Highlight artista (Top-N)
 
+PLUGIN_OMNIFLOW_ALBUMS_TO_ADD
+	EN	Albums / artist blocks per round
+	NL	Albums / artiestblokken per ronde
+	DE	Alben / Künstlerblöcke pro Runde
+	FR	Albums / blocs d'artiste par tour
+	ES	Álbumes / bloques por ronda
+	IT	Album / blocchi per turno
+
+PLUGIN_OMNIFLOW_ALBUMS_TO_ADD_DESC
+	EN	Queue 1-5 distinct albums (or artist blocks) per DSTM round so you can easily remove an upcoming release in Material Skin (default 1). Not used in Tracks mode.
+	NL	Zet 1-5 verschillende albums (of artiestblokken) per DSTM-ronde klaar zodat je een aankomende release eenvoudig kunt verwijderen in Material Skin (standaard 1). Niet gebruikt in Nummers-modus.
+	DE	Reiht 1-5 verschiedene Alben (oder Künstlerblöcke) pro DSTM-Runde ein, damit du ein kommendes Release einfach entfernen kannst (Standard 1). Nicht im Track-Modus genutzt.
+	FR	Ajoute 1 à 5 albums distincts (ou blocs d'artiste) par tour DSTM afin de pouvoir retirer facilement une sortie à venir dans Material Skin (défaut 1). Inutilisé en mode Titres.
+	ES	Añade de 1 a 5 álbumes distintos (o bloques de artista) por ronda DSTM para poder quitar fácilmente un lanzamiento próximo en Material Skin (pred. 1). No se usa en modo Pistas.
+	IT	Accoda 1-5 album distinti (o blocchi artista) per turno DSTM così puoi rimuovere facilmente una prossima uscita in Material Skin (pred. 1). Non usato in modalità Brani.
+
 PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT
 	EN	Highlights per album
 	NL	Highlights per album
@@ -2782,6 +2798,54 @@ PLUGIN_OMNIFLOW_LIVE_REPLACED_OK
 	ES	Pista reemplazada en la lista activa.
 	IT	Brano sostituito nella playlist attiva.
 
+PLUGIN_OMNIFLOW_LIVE_TOP5_ALBUMS_TITLE
+	EN	Top 5 alternative albums
+	NL	Top 5 alternatieve albums
+	DE	Top 5 alternative Alben
+	FR	Top 5 des albums alternatifs
+	ES	Top 5 de álbumes alternativos
+	IT	Top 5 album alternativi
+
+PLUGIN_OMNIFLOW_LIVE_REPLACE_ALBUM_TARGET
+	EN	Replace album in playlist
+	NL	Vervang album in afspeellijst
+	DE	Album in Wiedergabeliste ersetzen
+	FR	Remplacer l'album dans la liste
+	ES	Reemplazar álbum en la lista
+	IT	Sostituisci album in playlist
+
+PLUGIN_OMNIFLOW_LIVE_ALBUM_BTN_USE
+	EN	Replace album
+	NL	Vervang album
+	DE	Album ersetzen
+	FR	Remplacer l'album
+	ES	Reemplazar álbum
+	IT	Sostituisci album
+
+PLUGIN_OMNIFLOW_LIVE_ALBUM_REPLACED_OK
+	EN	Replaced album in active playlist.
+	NL	Album in actieve afspeellijst vervangen.
+	DE	Album in aktiver Wiedergabeliste ersetzt.
+	FR	Album remplacé dans la liste active.
+	ES	Álbum reemplazado en la lista activa.
+	IT	Album sostituito nella playlist attiva.
+
+PLUGIN_OMNIFLOW_LIVE_ALBUM_NOT_IN_PLAYLIST
+	EN	Album is no longer in the player playlist.
+	NL	Album staat niet meer in de afspeellijst.
+	DE	Album ist nicht mehr in der Wiedergabeliste.
+	FR	Cet album n'est plus dans la liste.
+	ES	El álbum ya no está en la lista.
+	IT	L'album non è più nella playlist.
+
+PLUGIN_OMNIFLOW_LIVE_ALBUM_TRACKS_LABEL
+	EN	tracks
+	NL	nummers
+	DE	Titel
+	FR	pistes
+	ES	pistas
+	IT	brani
+
 PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST
 	EN	Track is no longer in the player playlist.
 	NL	Nummer staat niet meer in de afspeellijst.
@@ -3253,6 +3317,14 @@ PLUGIN_OMNIFLOW_MENU_TOP5_ALTS
 	FR	Top 5 alternatives
 	ES	Top 5 alternativas
 	IT	Top 5 alternative
+
+PLUGIN_OMNIFLOW_MENU_TOP5_ALBUMS
+	EN	Top 5 alternative albums
+	NL	Top 5 alternatieve albums
+	DE	Top 5 alternative Alben
+	FR	Top 5 albums alternatifs
+	ES	Top 5 álbumes alternativos
+	IT	Top 5 album alternativi
 
 PLUGIN_OMNIFLOW_MENU_NO_ALTS
 	EN	No alternative candidates recorded.

@@ -728,10 +728,16 @@
     data-live-rounds="[% "PLUGIN_OMNIFLOW_LIVE_ROUNDS" | string | html %]"
     data-live-seed="[% "PLUGIN_OMNIFLOW_LIVE_SEED" | string | html %]"
     data-live-top5-title="[% "PLUGIN_OMNIFLOW_LIVE_TOP5_TITLE" | string | html %]"
+    data-live-top5-albums-title="[% "PLUGIN_OMNIFLOW_LIVE_TOP5_ALBUMS_TITLE" | string | html %]"
     data-live-replace-target="[% "PLUGIN_OMNIFLOW_LIVE_REPLACE_TARGET" | string | html %]"
+    data-live-replace-album-target="[% "PLUGIN_OMNIFLOW_LIVE_REPLACE_ALBUM_TARGET" | string | html %]"
     data-live-btn-use="[% "PLUGIN_OMNIFLOW_LIVE_BTN_USE" | string | html %]"
+    data-live-album-btn-use="[% "PLUGIN_OMNIFLOW_LIVE_ALBUM_BTN_USE" | string | html %]"
     data-live-replaced-ok="[% "PLUGIN_OMNIFLOW_LIVE_REPLACED_OK" | string | html %]"
+    data-live-album-replaced-ok="[% "PLUGIN_OMNIFLOW_LIVE_ALBUM_REPLACED_OK" | string | html %]"
     data-live-not-in-playlist="[% "PLUGIN_OMNIFLOW_LIVE_NOT_IN_PLAYLIST" | string | html %]"
+    data-live-album-not-in-playlist="[% "PLUGIN_OMNIFLOW_LIVE_ALBUM_NOT_IN_PLAYLIST" | string | html %]"
+    data-live-album-tracks-label="[% "PLUGIN_OMNIFLOW_LIVE_ALBUM_TRACKS_LABEL" | string | html %]"
     data-live-shuffle-enabled="[% "PLUGIN_OMNIFLOW_LIVE_SHUFFLE_ENABLED" | string | html %]"
     data-reason-library-view="[% "PLUGIN_OMNIFLOW_REASON_LIBRARY_VIEW" | string | html %]"
     data-reason-genre="[% "PLUGIN_OMNIFLOW_REASON_GENRE" | string | html %]"
@@ -1155,6 +1161,10 @@
       </span>
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUMS_TO_ADD" desc="PLUGIN_OMNIFLOW_ALBUMS_TO_ADD_DESC" %]
+      <input type="text" class="stdedit" id="pf_albumsToAdd" size="4">
+    [% END %]
+
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT" desc="PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT_DESC" %]
       <input type="text" class="stdedit" id="pf_albumHighlightsCount" size="4">
     [% END %]
@@ -1449,10 +1459,16 @@
       liveRounds: (i18nEl && i18nEl.getAttribute('data-live-rounds')) || 'Recent rounds',
       liveSeed: (i18nEl && i18nEl.getAttribute('data-live-seed')) || 'Seed',
       liveTop5Title: (i18nEl && i18nEl.getAttribute('data-live-top5-title')) || 'Top 5 alternative candidates',
+      liveTop5AlbumsTitle: (i18nEl && i18nEl.getAttribute('data-live-top5-albums-title')) || 'Top 5 alternative albums',
       liveReplaceTarget: (i18nEl && i18nEl.getAttribute('data-live-replace-target')) || 'Replace in playlist',
+      liveReplaceAlbumTarget: (i18nEl && i18nEl.getAttribute('data-live-replace-album-target')) || 'Replace album in playlist',
       liveBtnUse: (i18nEl && i18nEl.getAttribute('data-live-btn-use')) || 'Use in playlist',
+      liveAlbumBtnUse: (i18nEl && i18nEl.getAttribute('data-live-album-btn-use')) || 'Replace album',
       liveReplacedOk: (i18nEl && i18nEl.getAttribute('data-live-replaced-ok')) || 'Replaced track in active playlist.',
+      liveAlbumReplacedOk: (i18nEl && i18nEl.getAttribute('data-live-album-replaced-ok')) || 'Replaced album in active playlist.',
       liveNotInPlaylist: (i18nEl && i18nEl.getAttribute('data-live-not-in-playlist')) || 'Track is no longer in the player playlist.',
+      liveAlbumNotInPlaylist: (i18nEl && i18nEl.getAttribute('data-live-album-not-in-playlist')) || 'Album is no longer in the player playlist.',
+      liveAlbumTracksLabel: (i18nEl && i18nEl.getAttribute('data-live-album-tracks-label')) || 'tracks',
       liveShuffleEnabled: (i18nEl && i18nEl.getAttribute('data-live-shuffle-enabled')) || 'Turn off shuffle on this player before replacing tracks in the playlist.',
       reasonLibraryView: (i18nEl && i18nEl.getAttribute('data-reason-library-view')) || 'Outside Library View',
       reasonGenre: (i18nEl && i18nEl.getAttribute('data-reason-genre')) || 'Different genre',
@@ -1570,6 +1586,7 @@
       albumLibraryViewMode: 'all',
       albumRepeatMaxPct: 0,
       albumFallbackMode: 'auto_then_genre',
+      albumsToAdd: 1,
       albumHighlightsCount: 4,
       albumHighlightsOrder: 'album_order'
     };
@@ -1661,6 +1678,7 @@
       ['albumMaxTracks', 25, 0, 200],
       ['albumMaxSeedTracks', 20, 1, 30],
       ['albumRepeatMaxPct', 0, 0, 100],
+      ['albumsToAdd', 1, 1, 5],
       ['albumHighlightsCount', 4, 1, 12],
       ['artistTopLimit', 5, 1, 100]
     ];
@@ -1883,6 +1901,7 @@
       var highlightsOff = !pmEl || pmEl.value !== 'album_highlights';
       var isArtistHl = !!(pmEl && pmEl.value === 'artist_highlights');
       setRowDisabled(['pf_albumMinTracks', 'pf_albumMaxTracks', 'pf_albumMaxSeedTracks', 'pf_albumLibraryViewMode', 'pf_albumRepeatMaxPct', 'pf_albumFallbackMode'], albumsOff);
+      setRowDisabled(['pf_albumsToAdd'], !(albumsOn || isArtistHl));
       setRowDisabled(['pf_albumHighlightsCount', 'pf_albumHighlightsOrder'], highlightsOff);
 
       var unratedEl = document.getElementById('pf_unratedMode');
@@ -3107,6 +3126,55 @@
         });
     }
 
+    function replaceLiveAlbumCandidate(seqVal, albumIndex, candidateAlbumKey, candidateUrl, playerId) {
+      var liveStatusEl = document.getElementById('ofLiveStatus');
+      var bodyParts = [
+        'player=' + encodeURIComponent(playerId || ''),
+        'seq=' + encodeURIComponent(String(seqVal)),
+        'albumIndex=' + encodeURIComponent(String(albumIndex || 0)),
+        'candidateAlbumKey=' + encodeURIComponent(candidateAlbumKey || ''),
+        'candidateUrl=' + encodeURIComponent(candidateUrl || '')
+      ];
+      var csrfToken = getCsrfToken();
+      if (csrfToken) {
+        bodyParts.push('pageAntiCSRFToken=' + encodeURIComponent(csrfToken));
+      }
+
+      fetch('/plugins/OmniFlow/live/replace-album.json', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: bodyParts.join('&')
+      })
+        .then(parseJsonSafe)
+        .then(function (data) {
+          if (data && data.status === 'ok') {
+            renderLiveFeed(data, true);
+            showLiveActionStatus('');
+            if (liveStatusEl) liveStatusEl.textContent = i18n.liveAlbumReplacedOk;
+            return;
+          }
+          var errMsg = i18n.testError;
+          if (data && data.error === 'shuffle_enabled') {
+            errMsg = i18n.liveShuffleEnabled;
+            showLiveActionStatus(errMsg);
+          } else if (data && data.error === 'not_in_playlist') {
+            errMsg = i18n.liveAlbumNotInPlaylist;
+          } else if (data && data.error === 'no_player') {
+            errMsg = i18n.testNoPlayer;
+          }
+          if (liveStatusEl) {
+            liveStatusEl.textContent = errMsg;
+          }
+        })
+        .catch(function () {
+          if (liveStatusEl) liveStatusEl.textContent = i18n.testError;
+        });
+    }
+
     function buildLiveFeedSignature(data) {
       var playersSig = (data && Array.isArray(data.players))
         ? data.players.map(function (p) { return p.id + ':' + (p.name || ''); }).join(',')
@@ -3115,8 +3183,10 @@
         ? data.rounds.map(function (r) {
           var selS = (r.selected || []).map(function (t) { return t.url || ''; }).join(',');
           var topS = (r.topCandidates || []).map(function (c) { return c.url || ''; }).join(',');
+          var albSelS = (r.selectedAlbums || []).map(function (a) { return (a.albumKey || '') + ':' + (a.trackCount || 0); }).join(',');
+          var albTopS = (r.topAlbumCandidates || []).map(function (a) { return (a.albumKey || '') + ':' + (a.trackCount || 0); }).join(',');
           var rejS = (r.rejectedSamples || []).length;
-          return String(r.seq || 0) + '[' + selS + '][' + topS + '][' + rejS + ']';
+          return String(r.seq || 0) + '[' + selS + '][' + topS + '][' + albSelS + '][' + albTopS + '][' + rejS + ']';
         }).join(';')
         : '';
       return (data && data.playerId ? data.playerId : '') + '|' + playersSig + '|' + roundsSig;
@@ -3264,8 +3334,79 @@
           card.appendChild(row);
         });
 
+        var topAlbCands = (r.albumMode && Array.isArray(r.topAlbumCandidates)) ? r.topAlbumCandidates : [];
+        var selAlbums = (r.albumMode && Array.isArray(r.selectedAlbums)) ? r.selectedAlbums : [];
         var topCands = r.topCandidates || [];
-        if (topCands.length && selTracks.length) {
+        if (topAlbCands.length && selAlbums.length) {
+          var topAlbBox = document.createElement('div');
+          topAlbBox.className = 'of-top5-box';
+          var topAlbDet = document.createElement('details');
+          topAlbDet.open = !!liveOpenTop5[seqKey];
+          topAlbDet.addEventListener('toggle', function () {
+            liveOpenTop5[seqKey] = !!topAlbDet.open;
+          });
+          var topAlbSum = document.createElement('summary');
+          topAlbSum.textContent = i18n.liveTop5AlbumsTitle + ' (' + topAlbCands.length + ')';
+          topAlbDet.appendChild(topAlbSum);
+
+          var albTargetSel = null;
+          if (selAlbums.length > 1) {
+            var albTargetWrap = document.createElement('div');
+            albTargetWrap.className = 'of-top5-target';
+            var albTargetLbl = document.createElement('span');
+            albTargetLbl.textContent = i18n.liveReplaceAlbumTarget + ':';
+            albTargetWrap.appendChild(albTargetLbl);
+            albTargetSel = document.createElement('select');
+            albTargetSel.className = 'stdedit';
+            selAlbums.forEach(function (alb, idx) {
+              var opt = document.createElement('option');
+              opt.value = String(idx);
+              var cnt = alb.trackCount || ((alb.tracks || []).length);
+              opt.textContent = '#' + (idx + 1) + ' - ' + (alb.artist ? alb.artist + ' - ' : '') + (alb.title || 'Album') + ' (' + cnt + ' ' + i18n.liveAlbumTracksLabel + ')';
+              if (idx === 0) opt.selected = true;
+              albTargetSel.appendChild(opt);
+            });
+            albTargetWrap.appendChild(albTargetSel);
+            topAlbDet.appendChild(albTargetWrap);
+          }
+
+          var topAlbList = document.createElement('div');
+          topAlbList.className = 'of-top5-list';
+          topAlbCands.forEach(function (cand, cIdx) {
+            var cRow = document.createElement('div');
+            cRow.className = 'of-top5-item';
+            var cMain = document.createElement('div');
+            cMain.className = 'of-live-track-main';
+            var cTitle = document.createElement('strong');
+            var cCnt = cand.trackCount || ((cand.tracks || []).length);
+            cTitle.textContent = (cIdx + 1) + '. ' + (cand.artist ? cand.artist + ' - ' : '') + (cand.title || 'Album') + ' (' + cCnt + ' ' + i18n.liveAlbumTracksLabel + ')';
+            cMain.appendChild(cTitle);
+            cMain.appendChild(createScoreBadgeNode(cand.scoreInfo));
+            cRow.appendChild(cMain);
+
+            var cActs = document.createElement('div');
+            cActs.className = 'of-mini-actions';
+            var bUse = document.createElement('button');
+            bUse.type = 'button';
+            bUse.className = 'of-mini-btn';
+            bUse.textContent = i18n.liveAlbumBtnUse;
+            if (shuffleOn) {
+              bUse.disabled = true;
+              bUse.title = i18n.liveShuffleEnabled;
+            }
+            bUse.onclick = function () {
+              var aIdx = albTargetSel ? parseInt(albTargetSel.value, 10) || 0 : 0;
+              replaceLiveAlbumCandidate(r.seq, aIdx, cand.albumKey || '', cand.url || '', activePlayerVal);
+            };
+            cActs.appendChild(bUse);
+            cRow.appendChild(cActs);
+            topAlbList.appendChild(cRow);
+          });
+          topAlbDet.appendChild(topAlbList);
+          topAlbBox.appendChild(topAlbDet);
+          card.appendChild(topAlbBox);
+        }
+        else if (topCands.length && selTracks.length) {
           var topBox = document.createElement('div');
           topBox.className = 'of-top5-box';
           var topDetails = document.createElement('details');

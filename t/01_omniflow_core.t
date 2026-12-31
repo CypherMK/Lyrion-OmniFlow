@@ -1465,7 +1465,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -2806,7 +2806,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     ok(scalar(grep { $_ =~ m{profile/switch\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on profile/switch.json');
     ok(scalar(grep { $_ =~ m{live/mixfromhere\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/mixfromhere.json');
     ok(scalar(grep { $_ eq 'omniflow' } @main::PROTECTED_COMMANDS) == 1, 'initPlugin registers CSRF protectCommand for omniflow CLI commands');
-    is(scalar(@main::DISPATCH_RULES), 11, 'initPlugin registers 11 CLI/JSON-RPC quick-control commands');
+    is(scalar(@main::DISPATCH_RULES), 12, 'initPlugin registers 12 CLI/JSON-RPC quick-control commands');
     my $badDispatch = 0;
     for my $rule (@main::DISPATCH_RULES) {
         my $spec = $rule->{spec};
@@ -5671,6 +5671,248 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     my $r2New = Plugins::OmniFlow::ExternalData::_getArtistTrackRank($cc2, $ccProfile, 1, \%round2Cache);
     is($consCalls, 2, 'review-fix fresh per-round cache recomputes consensus in next round');
     ok($r2New->{inTopN}, 'review-fix fresh per-round cache picks up newly cached track rank');
+}
+
+# 5) Material Skin profile switcher menu: active checkmark, go action, _index/_quantity support, confirmation textarea
+{
+    my $mc = MockClient->new('prof_switch_mat');
+    my $dp = Slim::Utils::Prefs::preferences('plugin.dontstopthemusic')->client($mc);
+    $dp->set('provider', 'PLUGIN_OMNIFLOW_PROFILE_DEFAULT');
+    {
+        package MockCliReqMat;
+        sub client            { $_[0]->{client} }
+        sub getParam          { $_[0]->{params}{$_[1]} }
+        sub addResult         { $_[0]->{results}{$_[1]} = $_[2]; }
+        sub setResultLoopHash { $_[0]->{loops}{$_[1]}[$_[2]] = $_[3]; }
+        sub setStatusDone     { $_[0]->{status} = 'done'; }
+        sub setStatusBadParams { $_[0]->{status} = 'bad_params'; }
+    }
+    my $profReq = bless { client => $mc, params => { _index => 0, _quantity => 25 }, results => {}, loops => {} }, 'MockCliReqMat';
+    Plugins::OmniFlow::Plugin::_cliProfiles($profReq);
+    my $pLoop = $profReq->{loops}{item_loop} || [];
+    ok(scalar(@$pLoop) >= 2, 'profile switcher returns profile items');
+    my $activeItem;
+    my $otherItem;
+    for my $it (@$pLoop) {
+        if ($it->{radio}) { $activeItem = $it; }
+        elsif (($it->{actions}{go}{cmd}[2] || '') ne 'off' && !$otherItem) { $otherItem = $it; }
+    }
+    ok($activeItem && index($activeItem->{text}, "\x{2713}") == 0, 'profile switcher prefixes active profile with checkmark');
+    ok($activeItem && ref $activeItem->{actions}{go} eq 'HASH' && ($activeItem->{actions}{go}{cmd}[1] || '') eq 'setprofile', 'profile switcher uses actions.go for Material Skin');
+
+    my $switchReq = bless { client => $mc, params => { _profileId => 'off', _index => 0, _quantity => 100 }, results => {}, loops => {} }, 'MockCliReqMat';
+    Plugins::OmniFlow::Plugin::_cliSetProfile($switchReq);
+    is($switchReq->{results}{status}, 'ok', 'cliSetProfile accepts _profileId with _index/_quantity');
+    ok(defined $switchReq->{results}{message} && length $switchReq->{results}{message}, 'cliSetProfile returns confirmation message');
+    is(scalar(@{$switchReq->{loops}{item_loop} || []}), 1, 'cliSetProfile emits confirmation textarea item_loop for Material Skin');
+    is($dp->get('provider'), 0, 'cliSetProfile off disables DSTM provider');
+
+    # Re-enable default profile via cliSetProfile
+    my $onReq = bless { client => $mc, params => { _profileId => 'default', _index => 0, _quantity => 100 }, results => {}, loops => {} }, 'MockCliReqMat';
+    Plugins::OmniFlow::Plugin::_cliSetProfile($onReq);
+    is($onReq->{results}{status}, 'ok', 'cliSetProfile switches back to default profile');
+    is($dp->get('provider'), 'PLUGIN_OMNIFLOW_PROFILE_DEFAULT', 'cliSetProfile restores default DSTM provider token');
+}
+
+# 6) albumsToAdd queues multiple distinct albums (preferring distinct artists) and multiple artist highlight blocks
+{
+    my $maClient = MockClient->new('multi_alb_c1');
+    my $a1t1 = MockTrack->new(id => 9101, url => 'file:///music/MA/A1/1.flac', title => 'A1 T1', artist => 'Artist Alpha', album_id => 910, album => 'Alpha One', rating => 80, secs => 200);
+    my $a1t2 = MockTrack->new(id => 9102, url => 'file:///music/MA/A1/2.flac', title => 'A1 T2', artist => 'Artist Alpha', album_id => 910, album => 'Alpha One', rating => 80, secs => 200);
+    my $a1b1 = MockTrack->new(id => 9111, url => 'file:///music/MA/A1B/1.flac', title => 'A1B T1', artist => 'Artist Alpha', album_id => 911, album => 'Alpha Two', rating => 80, secs => 200);
+    my $a1b2 = MockTrack->new(id => 9112, url => 'file:///music/MA/A1B/2.flac', title => 'A1B T2', artist => 'Artist Alpha', album_id => 911, album => 'Alpha Two', rating => 80, secs => 200);
+    my $a2t1 = MockTrack->new(id => 9121, url => 'file:///music/MA/A2/1.flac', title => 'A2 T1', artist => 'Artist Beta', album_id => 912, album => 'Beta One', rating => 80, secs => 200);
+    my $a2t2 = MockTrack->new(id => 9122, url => 'file:///music/MA/A2/2.flac', title => 'A2 T2', artist => 'Artist Beta', album_id => 912, album => 'Beta One', rating => 80, secs => 200);
+    my $mSeed = MockTrack->new(id => 9199, url => 'file:///music/MA/Seed/1.flac', title => 'Seed', artist => 'Seed Band', album_id => 919, album => 'Seed Alb', rating => 80, secs => 200);
+    my %maAlbums = (
+        $a1t1->url => [$a1t1, $a1t2],
+        $a1b1->url => [$a1b1, $a1b2],
+        $a2t1->url => [$a2t1, $a2t2],
+    );
+    my $maState = {
+        client     => $maClient,
+        dryRun     => 1,
+        seeds      => [$mSeed],
+        seedAlbumKey => 'id:919',
+        profile    => {
+            playbackMode => 'albums',
+            albumsToAdd  => 2,
+            albumMinTracks => 2,
+            albumMaxTracks => 25,
+            minRating => 0,
+            unratedMode => 'allow',
+            albumFallbackMode => 'off',
+            popularityMode => 'off',
+            tasteSource => 'off',
+        },
+        skipStats  => {},
+        albumVotes => {
+            'id:910' => { albumKey => 'id:910', title => 'Alpha One', artist => 'Artist Alpha', repTrack => $a1t1, votes => 3, scoreSum => 290, maxScore => 98, seedHits => { 0 => 1 }, voteByUrl => { $a1t1->url => 98, $a1t2->url => 96 } },
+            'id:911' => { albumKey => 'id:911', title => 'Alpha Two', artist => 'Artist Alpha', repTrack => $a1b1, votes => 3, scoreSum => 280, maxScore => 95, seedHits => { 0 => 1 }, voteByUrl => { $a1b1->url => 95, $a1b2->url => 93 } },
+            'id:912' => { albumKey => 'id:912', title => 'Beta One',  artist => 'Artist Beta',  repTrack => $a2t1, votes => 2, scoreSum => 170, maxScore => 88, seedHits => { 0 => 1 }, voteByUrl => { $a2t1->url => 88, $a2t2->url => 82 } },
+        },
+        cb => sub {},
+        finalized => 0,
+        selected => [],
+    };
+    {
+        no warnings 'redefine';
+        local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub {
+            my ($tr) = @_;
+            return $maAlbums{$tr->url} || [];
+        };
+        local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub { return {}; };
+        local *Slim::Player::Playlist::playList = sub { return []; };
+        Plugins::OmniFlow::Albums::_finalizeAlbumSelection($maState);
+    }
+    my %pickedAlbs = map { ($_->albumname => 1) } @{$maState->{selected}};
+    is(scalar(@{$maState->{selected}}), 4, 'albumsToAdd=2 queues 2 complete albums (4 tracks)');
+    ok($pickedAlbs{'Alpha One'} && $pickedAlbs{'Beta One'} && !$pickedAlbs{'Alpha Two'}, 'albumsToAdd=2 prefers distinct artists across the batch');
+}
+
+# 7) Top 5 alternative albums & whole-album live replacement (upcoming, current, multi-album, shuffle guard, CLI/HTTP)
+{
+    local $OmniFlow::TestMocks::MOCK_WEBUI = 1;
+    local @main::PROTECTED_URIS = ();
+    local %main::REGISTERED_PAGES = ();
+    Plugins::OmniFlow::Plugin->initPlugin();
+    ok(scalar(grep { $_ =~ m{live/replace-album\.json$} } @main::PROTECTED_URIS) > 0, 'initPlugin registers CSRF protection on live/replace-album.json');
+
+    my $raClient = MockClient->new('rep_alb_c1');
+    local @main::CLIENTS = ($raClient);
+    my $raSeed = MockTrack->new(id => 9500, url => 'file:///music/RA/Seed/1.flac', title => 'Seed', artist => 'Seed Band', album_id => 950, album => 'Seed Alb', rating => 80, secs => 200);
+    my $raA1 = MockTrack->new(id => 9511, url => 'file:///music/RA/A/1.flac', title => 'A1', artist => 'Alpha', album_id => 951, album => 'Alb A', rating => 80, secs => 200);
+    my $raA2 = MockTrack->new(id => 9512, url => 'file:///music/RA/A/2.flac', title => 'A2', artist => 'Alpha', album_id => 951, album => 'Alb A', rating => 80, secs => 200);
+    my $raB1 = MockTrack->new(id => 9521, url => 'file:///music/RA/B/1.flac', title => 'B1', artist => 'Beta', album_id => 952, album => 'Alb B', rating => 80, secs => 200);
+    my $raB2 = MockTrack->new(id => 9522, url => 'file:///music/RA/B/2.flac', title => 'B2', artist => 'Beta', album_id => 952, album => 'Alb B', rating => 80, secs => 200);
+    my $raC1 = MockTrack->new(id => 9531, url => 'file:///music/RA/C/1.flac', title => 'C1', artist => 'Gamma', album_id => 953, album => 'Alb C', rating => 80, secs => 200);
+    my $raC2 = MockTrack->new(id => 9532, url => 'file:///music/RA/C/2.flac', title => 'C2', artist => 'Gamma', album_id => 953, album => 'Alb C', rating => 80, secs => 200);
+    my $raC3 = MockTrack->new(id => 9533, url => 'file:///music/RA/C/3.flac', title => 'C3', artist => 'Gamma', album_id => 953, album => 'Alb C', rating => 80, secs => 200);
+    my $raTail = MockTrack->new(id => 9599, url => 'file:///music/RA/Tail/1.flac', title => 'Tail', artist => 'Tail Band', album_id => 959, album => 'Tail Alb', rating => 80, secs => 200);
+    for my $t ($raSeed, $raA1, $raA2, $raB1, $raB2, $raC1, $raC2, $raC3, $raTail) {
+        $main::TRACKS_BY_URL{$t->url} = $t;
+    }
+
+    my %raMap = (
+        $raA1->url => [$raA1, $raA2],
+        $raB1->url => [$raB1, $raB2],
+        $raC1->url => [$raC1, $raC2, $raC3],
+    );
+    my $raState = {
+        client     => $raClient,
+        dryRun     => 0,
+        seeds      => [$raSeed],
+        seedAlbumKey => 'id:950',
+        profile    => {
+            id             => 'alb_swap_prof',
+            name           => 'Album Swap',
+            playbackMode   => 'albums',
+            albumsToAdd    => 2,
+            albumMinTracks => 2,
+            albumMaxTracks => 25,
+            minRating      => 0,
+            unratedMode    => 'allow',
+            albumFallbackMode => 'off',
+            popularityMode => 'off',
+            tasteSource    => 'off',
+        },
+        skipStats  => {},
+        albumVotes => {
+            'id:951' => { albumKey => 'id:951', title => 'Alb A', artist => 'Alpha', repTrack => $raA1, votes => 3, scoreSum => 290, maxScore => 98, seedHits => { 0 => 1 }, voteByUrl => { $raA1->url => 98, $raA2->url => 96 } },
+            'id:952' => { albumKey => 'id:952', title => 'Alb B', artist => 'Beta',  repTrack => $raB1, votes => 3, scoreSum => 270, maxScore => 92, seedHits => { 0 => 1 }, voteByUrl => { $raB1->url => 92, $raB2->url => 88 } },
+            'id:953' => { albumKey => 'id:953', title => 'Alb C', artist => 'Gamma', repTrack => $raC1, votes => 2, scoreSum => 170, maxScore => 86, seedHits => { 0 => 1 }, voteByUrl => { $raC1->url => 86, $raC2->url => 82, $raC3->url => 80 } },
+        },
+        cb => sub {},
+        finalized => 0,
+        selected => [],
+    };
+    {
+        no warnings 'redefine';
+        local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub {
+            my ($tr) = @_;
+            return $raMap{$tr->url} || [];
+        };
+        local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub { return {}; };
+        local *Slim::Player::Playlist::playList = sub { return []; };
+        Plugins::OmniFlow::Albums::_finalizeAlbumSelection($raState);
+    }
+    is(scalar(@{$raState->{selectedAlbumBlocks} || []}), 2, 'albumRunnerUps records 2 selectedAlbumBlocks for albumsToAdd=2');
+    is(scalar(@{$raState->{albumRunnerUps} || []}), 1, 'albumRunnerUps stores runner-up album excluding picked albums');
+    is(scalar(@{$raState->{albumRunnerUps}[0]{tracks} || []}), 3, 'albumRunnerUps preserves full 3-track list for Alb C');
+
+    my $raFeed = Plugins::OmniFlow::Plugin::getLiveDstmFeed($raClient->id);
+    my $raRound = $raFeed->{rounds}[0];
+    ok($raRound && $raRound->{albumMode} == 1, 'live round sets albumMode=1 for album mode');
+    is(scalar(@{$raRound->{selectedAlbums} || []}), 2, 'live round exposes 2 selectedAlbums');
+    is(scalar(@{$raRound->{topAlbumCandidates} || []}), 1, 'live round exposes topAlbumCandidates');
+    is(scalar(@{$raRound->{topAlbumCandidates}[0]{tracks} || []}), 3, 'topAlbumCandidates includes full track list');
+
+    # Test Material Skin / CLI Top 5 menu shows alternative albums and target selector for 2 albums
+    my $raReqTop = bless { client => $raClient, params => { _token => "$raRound->{seq}", _index => 0, _quantity => 25 }, results => {}, loops => {} }, 'MockCliReqMat';
+    Plugins::OmniFlow::Plugin::_cliTop5($raReqTop);
+    my $raTopItems = $raReqTop->{loops}{item_loop} || [];
+    is(scalar(@$raTopItems), 2, 'cliTop5 prompts which album to replace when 2 albums are in the round');
+    ok(scalar(($raTopItems->[1]{text} || '') =~ /Alb B/), 'cliTop5 lists album #2 as selectable target');
+
+    # Swap upcoming album #2 (Alb B: 2 tracks) with Alb C (3 tracks), keeping Seed, Alb A, and Tail intact
+    local $main::SYNC_PLAYLIST_ON_EXECUTE = 1;
+    local @main::PLAYLIST_ITEMS = ($raSeed, $raA1, $raA2, $raB1, $raB2, $raTail);
+    local $main::CURRENT_SONG = $raSeed;
+    local $main::MOCK_SHUFFLE_MODE = 0;
+    local @main::EXECUTED_COMMANDS = ();
+    my $swapRes = Plugins::OmniFlow::Plugin::replaceLiveDstmAlbum({
+        player            => $raClient->id,
+        seq               => $raRound->{seq},
+        albumIndex        => 1,
+        candidateAlbumKey => 'id:953',
+    });
+    is($swapRes->{status}, 'ok', 'replaceLiveDstmAlbum returns ok for upcoming album #2');
+    is($swapRes->{replacedAlbum}, 1, 'replaceLiveDstmAlbum sets replacedAlbum=1');
+    is(
+        join(',', map { $_->title } @main::PLAYLIST_ITEMS),
+        'Seed,A1,A2,C1,C2,C3,Tail',
+        'replaceLiveDstmAlbum replaces whole Alb B block with full 3-track Alb C in-place'
+    );
+    is($swapRes->{rounds}[0]{selectedAlbums}[0]{title}, 'Alb A', 'replaceLiveDstmAlbum leaves album #1 untouched');
+    is($swapRes->{rounds}[0]{selectedAlbums}[1]{title}, 'Alb C', 'replaceLiveDstmAlbum updates selectedAlbums[1] to Alb C');
+    is($swapRes->{rounds}[0]{topAlbumCandidates}[0]{title}, 'Alb B', 'replaceLiveDstmAlbum puts old Alb B back into topAlbumCandidates');
+
+    # Shuffle enabled must fail closed
+    {
+        local $main::MOCK_SHUFFLE_MODE = 1;
+        my $shErr = Plugins::OmniFlow::Plugin::replaceLiveDstmAlbum({
+            player            => $raClient->id,
+            seq               => $raRound->{seq},
+            albumIndex        => 1,
+            candidateAlbumKey => 'id:952',
+        });
+        is($shErr->{error}, 'shuffle_enabled', 'replaceLiveDstmAlbum blocks replacement when shuffle is enabled');
+    }
+
+    # Currently playing album: playing C2 inside [Seed, A1, A2, C1, C2, C3, Tail], swap Alb C -> Alb B
+    {
+        local $main::CURRENT_SONG = $raC2;
+        my $swapCur = Plugins::OmniFlow::Plugin::replaceLiveDstmAlbum({
+            player            => $raClient->id,
+            seq               => $raRound->{seq},
+            albumIndex        => 1,
+            candidateAlbumKey => 'id:952',
+        });
+        is($swapCur->{status}, 'ok', 'replaceLiveDstmAlbum succeeds when swapped album is currently playing');
+        is(
+            join(',', map { $_->title } @main::PLAYLIST_ITEMS),
+            'Seed,A1,A2,B1,B2,Tail',
+            'replaceLiveDstmAlbum removes all old tracks (before and after current) and inserts new album'
+        );
+        is($main::CURRENT_SONG ? $main::CURRENT_SONG->title : '', 'B1', 'replaceLiveDstmAlbum switches playback to track 1 of the new album');
+    }
+
+    # CLI replacealbum idempotent double-tap check on already-swapped Alb B
+    my $raTokB = Plugins::OmniFlow::Plugin::_shortUrlToken($raB1->url);
+    my $raReqIdem = bless { client => $raClient, params => { _token => "$raRound->{seq}_1_$raTokB", _index => 0, _quantity => 25 }, results => {}, loops => {} }, 'MockCliReqMat';
+    Plugins::OmniFlow::Plugin::_cliReplaceAlbum($raReqIdem);
+    is($raReqIdem->{results}{status}, 'ok', 'cliReplaceAlbum handles double-tap on already-swapped album cleanly');
+    is($raReqIdem->{results}{alreadyReplaced}, 1, 'cliReplaceAlbum marks alreadyReplaced=1 on double-tap');
 }
 
 print "1..$tests\n";
