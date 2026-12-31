@@ -133,7 +133,7 @@ sub _willUseBlissCli {
 sub _fetchBlissMix {
     my ($state) = @_;
 
-    if (!$state->{albumMode} && scalar @{$state->{selected}} >= $state->{wanted}) {
+    if (!$state->{albumMode} && !$state->{artistHighlightsMode} && scalar @{$state->{selected}} >= $state->{wanted}) {
         Plugins::OmniFlow::Plugin::_finalizeSelection($state);
         return;
     }
@@ -313,7 +313,7 @@ sub _handleBlissHttpResponse {
             $st->{notInDb}++;
             next;
         }
-        if ($state->{albumMode}) {
+        if ($state->{albumMode} || $state->{artistHighlightsMode}) {
             if (($state->{seedUrlSet} && $state->{seedUrlSet}->{$url}) || $inResponse{$url}++) {
                 $st->{dups}++;
                 next;
@@ -447,7 +447,7 @@ sub _fetchBlissViaDstmPlugin {
             my %inResponse;
             for my $u (@$urlsRef) {
                 next unless defined $u && length $u;
-                if ($state->{albumMode}) {
+                if ($state->{albumMode} || $state->{artistHighlightsMode}) {
                     if (($state->{seedUrlSet} && $state->{seedUrlSet}->{$u}) || $inResponse{$u}++) {
                         $st->{dups}++;
                         next;
@@ -574,7 +574,7 @@ sub _fetchBlissMixerCli {
                         $st->{notInDb}++;
                         next;
                     }
-                    if ($state->{albumMode}) {
+                    if ($state->{albumMode} || $state->{artistHighlightsMode}) {
                         if (($state->{seedUrlSet} && $state->{seedUrlSet}->{$u}) || $inResponse{$u}++) {
                             $st->{dups}++;
                             next;

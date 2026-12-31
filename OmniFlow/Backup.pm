@@ -13,6 +13,7 @@ sub exportBackupData {
     my $exportedAt = sprintf('%04d-%02d-%02dT%02d:%02d:%02dZ', $gmt[5] + 1900, $gmt[4] + 1, $gmt[3], $gmt[2], $gmt[1], $gmt[0]);
 
     my $lbUser  = defined Plugins::OmniFlow::Plugin::_prefs()->get('listenbrainzUsername') ? (Plugins::OmniFlow::Plugin::_prefs()->get('listenbrainzUsername') . '') : '';
+    my $lbToken = defined Plugins::OmniFlow::Plugin::_prefs()->get('listenbrainzToken')    ? (Plugins::OmniFlow::Plugin::_prefs()->get('listenbrainzToken') . '')    : '';
     my $lfmUser = defined Plugins::OmniFlow::Plugin::_prefs()->get('lastfmUsername')       ? (Plugins::OmniFlow::Plugin::_prefs()->get('lastfmUsername') . '')       : '';
     my $lfmKey  = defined Plugins::OmniFlow::Plugin::_prefs()->get('lastfmApiKey')         ? (Plugins::OmniFlow::Plugin::_prefs()->get('lastfmApiKey') . '')         : '';
     my $mipHost = defined Plugins::OmniFlow::Plugin::_prefs()->get('musicipHost')          ? (Plugins::OmniFlow::Plugin::_prefs()->get('musicipHost') . '')          : '127.0.0.1';
@@ -36,6 +37,9 @@ sub exportBackupData {
         lastfmUsername       => $lfmUser,
         debugLogging         => Plugins::OmniFlow::Plugin::_prefs()->get('debugLogging') ? 1 : 0,
     );
+    if ($includeSecrets && length($lbToken)) {
+        $general{listenbrainzToken} = $lbToken;
+    }
     if ($includeSecrets && length($lfmKey)) {
         $general{lastfmApiKey} = $lfmKey;
     }
@@ -138,6 +142,10 @@ sub importBackupData {
         Plugins::OmniFlow::Plugin::_prefs()->set('lastfmUsername', $trim->($rawGeneral->{lastfmUsername}, Plugins::OmniFlow::Plugin::_prefs()->get('lastfmUsername') // ''));
         if (exists $rawGeneral->{debugLogging}) {
             Plugins::OmniFlow::Plugin::_prefs()->set('debugLogging', $rawGeneral->{debugLogging} ? 1 : 0);
+        }
+        my $incomingLbToken = $trim->($rawGeneral->{listenbrainzToken}, '');
+        if (length $incomingLbToken) {
+            Plugins::OmniFlow::Plugin::_prefs()->set('listenbrainzToken', $incomingLbToken);
         }
         my $incomingKey = $trim->($rawGeneral->{lastfmApiKey}, '');
         if (length $incomingKey) {

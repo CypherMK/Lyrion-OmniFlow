@@ -33,6 +33,7 @@ sub prefs {
             popularityCacheDays
             yearCacheDays
             listenbrainzUsername
+            listenbrainzToken
             lastfmUsername
             lastfmApiKey
         )

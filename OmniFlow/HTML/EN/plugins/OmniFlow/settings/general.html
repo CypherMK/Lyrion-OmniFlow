@@ -131,6 +131,10 @@
       <input type="text" class="stdedit" name="pref_listenbrainzUsername" id="listenbrainzUsername" value="[% prefs.listenbrainzUsername | html %]" size="30">
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_LB_TOKEN" desc="PLUGIN_OMNIFLOW_LB_TOKEN_DESC" %]
+      <input type="password" class="stdedit" name="pref_listenbrainzToken" id="listenbrainzToken" value="[% prefs.listenbrainzToken | html %]" size="40">
+    [% END %]
+
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_LFM_USERNAME" desc="PLUGIN_OMNIFLOW_LFM_USERNAME_DESC" %]
       <input type="text" class="stdedit" name="pref_lastfmUsername" id="lastfmUsername" value="[% prefs.lastfmUsername | html %]" size="30">
     [% END %]
@@ -425,7 +429,8 @@
       if (Array.isArray(parsed.profiles)) profiles = parsed.profiles;
       if (parsed.general && typeof parsed.general === 'object' && !Array.isArray(parsed.general)) {
         hasGeneral = true;
-        hasKey = typeof parsed.general.lastfmApiKey === 'string' && parsed.general.lastfmApiKey.trim().length > 0;
+        hasKey = (typeof parsed.general.lastfmApiKey === 'string' && parsed.general.lastfmApiKey.trim().length > 0)
+          || (typeof parsed.general.listenbrainzToken === 'string' && parsed.general.listenbrainzToken.trim().length > 0);
       }
     } else {
       return { valid: false };
@@ -463,6 +468,9 @@
     if (dbg) dbg.checked = !!general.debugLogging;
     try {
       var imp = JSON.parse(importedRaw);
+      if (imp && imp.general && typeof imp.general.listenbrainzToken === 'string' && imp.general.listenbrainzToken.trim()) {
+        setVal('listenbrainzToken', imp.general.listenbrainzToken.trim());
+      }
       if (imp && imp.general && typeof imp.general.lastfmApiKey === 'string' && imp.general.lastfmApiKey.trim()) {
         setVal('lastfmApiKey', imp.general.lastfmApiKey.trim());
       }

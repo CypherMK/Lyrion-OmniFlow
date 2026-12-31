@@ -396,8 +396,12 @@ sub _findExplorationSeedTracks {
     }
 
     my @found;
+    my @focusFallback;
     my %seenFound;
     my %seenCandUrl;
+    my $artistFocus = $profile->{artistTrackFocus} || 'off';
+    my $focusActive = ($artistFocus eq 'artist_hits' || $artistFocus eq 'deep_cuts') ? 1 : 0;
+    my %rankConsCache;
 
     for my $batchLimit (25, 75, 150) {
         my @rawUrls;
@@ -534,11 +538,28 @@ sub _findExplorationSeedTracks {
             if ($cdSnap) {
                 next if Plugins::OmniFlow::Plugin::_violatesCooldown($seedClient, $tr, [], $profile, $cdSnap, 0) > 0;
             }
+            if ($focusActive) {
+                my $afInfo = eval { Plugins::OmniFlow::Plugin::_getArtistTrackRank($tr, $profile, 1, \%rankConsCache) };
+                if ($afInfo && ref $afInfo eq 'HASH' && $afInfo->{artistKnown}) {
+                    my $matchesFocus = ($artistFocus eq 'artist_hits') ? ($afInfo->{inTopN} ? 1 : 0) : (!$afInfo->{inTopN} ? 1 : 0);
+                    if (!$matchesFocus) {
+                        $seenFound{$u} = 1;
+                        push @focusFallback, $tr if scalar(@focusFallback) < $limit;
+                        next;
+                    }
+                }
+            }
             $seenFound{$u} = 1;
             push @found, $tr;
             last if scalar(@found) >= $limit;
         }
         last if scalar(@found) >= $limit;
+    }
+    if (scalar(@found) < $limit && @focusFallback) {
+        for my $fbTr (@focusFallback) {
+            last if scalar(@found) >= $limit;
+            push @found, $fbTr;
+        }
     }
     return \@found;
 }

@@ -117,6 +117,7 @@
   data-score-taste="[% "PLUGIN_OMNIFLOW_SCORE_TASTE" | string | html %]"
   data-score-pop="[% "PLUGIN_OMNIFLOW_SCORE_POP" | string | html %]"
   data-score-bias="[% "PLUGIN_OMNIFLOW_SCORE_BIAS" | string | html %]"
+  data-score-artist-rank="[% "PLUGIN_OMNIFLOW_SCORE_ARTIST_RANK" | string | html %]"
   data-taste-basis-track="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK" | string | html %]"
   data-taste-basis-fallback="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_FALLBACK" | string | html %]"
   data-taste-basis-artist="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_ARTIST" | string | html %]"
@@ -124,6 +125,8 @@
   data-route-ratio="[% "PLUGIN_OMNIFLOW_ROUTE_RATIO" | string | html %]"
   data-route-fallback="[% "PLUGIN_OMNIFLOW_ROUTE_FALLBACK" | string | html %]"
   data-route-lv="[% "PLUGIN_OMNIFLOW_ROUTE_LV" | string | html %]"
+  data-route-similar="[% "PLUGIN_OMNIFLOW_ROUTE_SIMILAR" | string | html %]"
+  data-route-focus-fallback="[% "PLUGIN_OMNIFLOW_ROUTE_FOCUS_FALLBACK" | string | html %]"
   data-reason-library-view="[% "PLUGIN_OMNIFLOW_REASON_LIBRARY_VIEW" | string | html %]"
   data-reason-genre="[% "PLUGIN_OMNIFLOW_REASON_GENRE" | string | html %]"
   data-reason-excluded="[% "PLUGIN_OMNIFLOW_REASON_EXCLUDED" | string | html %]"
@@ -133,6 +136,7 @@
   data-reason-song-version="[% "PLUGIN_OMNIFLOW_REASON_SONG_VERSION" | string | html %]"
   data-reason-rating-low="[% "PLUGIN_OMNIFLOW_REASON_RATING_LOW" | string | html %]"
   data-reason-not-popular="[% "PLUGIN_OMNIFLOW_REASON_NOT_POPULAR" | string | html %]"
+  data-reason-artist-focus="[% "PLUGIN_OMNIFLOW_REASON_ARTIST_FOCUS" | string | html %]"
   data-reason-unrated="[% "PLUGIN_OMNIFLOW_REASON_UNRATED" | string | html %]"
   data-reason-cooldown="[% "PLUGIN_OMNIFLOW_REASON_COOLDOWN" | string | html %]"
   data-reason-genre-cooldown="[% "PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN" | string | html %]"
@@ -177,6 +181,7 @@
     scoreTaste: t('data-score-taste'),
     scorePop: t('data-score-pop'),
     scoreBias: t('data-score-bias'),
+    scoreArtistRank: t('data-score-artist-rank'),
     tasteBasisTrack: t('data-taste-basis-track'),
     tasteBasisFallback: t('data-taste-basis-fallback'),
     tasteBasisArtist: t('data-taste-basis-artist'),
@@ -184,6 +189,8 @@
     routeRatio: t('data-route-ratio'),
     routeFallback: t('data-route-fallback'),
     routeLv: t('data-route-lv'),
+    routeSimilar: t('data-route-similar'),
+    routeFocusFallback: t('data-route-focus-fallback'),
     reasons: {
       libraryView: t('data-reason-library-view'),
       genre: t('data-reason-genre'),
@@ -194,6 +201,7 @@
       songVersion: t('data-reason-song-version'),
       ratingLow: t('data-reason-rating-low'),
       notPopular: t('data-reason-not-popular'),
+      artistFocus: t('data-reason-artist-focus'),
       unrated: t('data-reason-unrated'),
       cooldown: t('data-reason-cooldown'),
       genreCooldown: t('data-reason-genre-cooldown'),
@@ -344,6 +352,9 @@
     }
     if (si.popActive && si.pop != null) parts.push(i18n.scorePop + ' ' + si.pop);
     if (si.biasActive && si.bias != null) parts.push(i18n.scoreBias + ' ' + si.bias);
+    if (si.artistRank != null && si.artistRank > 0) {
+      parts.push(i18n.scoreArtistRank + ' #' + si.artistRank + (si.artistFocusSource ? ' (' + si.artistFocusSource + ')' : ''));
+    }
     if (si.total != null) parts.push('= ' + si.total);
     if (parts.length) {
       var line = document.createElement('div');
@@ -354,7 +365,9 @@
       rated: i18n.routeRated,
       unrated_ratio: i18n.routeRatio,
       fallback_unrated: i18n.routeFallback,
-      library_view: i18n.routeLv
+      library_view: i18n.routeLv,
+      similar_artist: i18n.routeSimilar,
+      focus_fallback: i18n.routeFocusFallback
     };
     if (si.route && routeMap[si.route]) {
       var badge = document.createElement('span');

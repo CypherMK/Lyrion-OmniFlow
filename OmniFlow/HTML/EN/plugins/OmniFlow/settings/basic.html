@@ -711,6 +711,7 @@
     data-score-taste="[% "PLUGIN_OMNIFLOW_SCORE_TASTE" | string | html %]"
     data-score-pop="[% "PLUGIN_OMNIFLOW_SCORE_POP" | string | html %]"
     data-score-bias="[% "PLUGIN_OMNIFLOW_SCORE_BIAS" | string | html %]"
+    data-score-artist-rank="[% "PLUGIN_OMNIFLOW_SCORE_ARTIST_RANK" | string | html %]"
     data-taste-basis-track="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_TRACK" | string | html %]"
     data-taste-basis-fallback="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_FALLBACK" | string | html %]"
     data-taste-basis-artist="[% "PLUGIN_OMNIFLOW_TASTE_BASIS_ARTIST" | string | html %]"
@@ -718,6 +719,8 @@
     data-route-ratio="[% "PLUGIN_OMNIFLOW_ROUTE_RATIO" | string | html %]"
     data-route-fallback="[% "PLUGIN_OMNIFLOW_ROUTE_FALLBACK" | string | html %]"
     data-route-lv="[% "PLUGIN_OMNIFLOW_ROUTE_LV" | string | html %]"
+    data-route-similar="[% "PLUGIN_OMNIFLOW_ROUTE_SIMILAR" | string | html %]"
+    data-route-focus-fallback="[% "PLUGIN_OMNIFLOW_ROUTE_FOCUS_FALLBACK" | string | html %]"
     data-live-empty="[% "PLUGIN_OMNIFLOW_LIVE_EMPTY" | string | html %]"
     data-live-excl-saved="[% "PLUGIN_OMNIFLOW_LIVE_EXCL_SAVED" | string | html %]"
     data-live-undo="[% "PLUGIN_OMNIFLOW_LIVE_UNDO" | string | html %]"
@@ -739,6 +742,7 @@
     data-reason-song-version="[% "PLUGIN_OMNIFLOW_REASON_SONG_VERSION" | string | html %]"
     data-reason-rating-low="[% "PLUGIN_OMNIFLOW_REASON_RATING_LOW" | string | html %]"
     data-reason-not-popular="[% "PLUGIN_OMNIFLOW_REASON_NOT_POPULAR" | string | html %]"
+    data-reason-artist-focus="[% "PLUGIN_OMNIFLOW_REASON_ARTIST_FOCUS" | string | html %]"
     data-reason-unrated="[% "PLUGIN_OMNIFLOW_REASON_UNRATED" | string | html %]"
     data-reason-cooldown="[% "PLUGIN_OMNIFLOW_REASON_COOLDOWN" | string | html %]"
     data-reason-genre-cooldown="[% "PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN" | string | html %]"
@@ -1128,7 +1132,27 @@
         <option value="tracks">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_TRACKS" | string %]</option>
         <option value="albums">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_ALBUMS" | string %]</option>
         <option value="album_highlights">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_HIGHLIGHTS" | string %]</option>
+        <option value="artist_highlights">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_ARTIST_HIGHLIGHTS" | string %]</option>
       </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS" desc="PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_DESC" %]
+      <select class="stdedit" id="pf_artistTrackFocus">
+        <option value="off">[% "PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_OFF" | string %]</option>
+        <option value="artist_hits">[% "PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_HITS" | string %]</option>
+        <option value="deep_cuts">[% "PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_DEEP" | string %]</option>
+      </select>
+      <div class="of-hint of-track-only-inline" style="display:none;">[% "PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_ALBUM_NOTE" | string %]</div>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_TOP_LIMIT" desc="PLUGIN_OMNIFLOW_ARTIST_TOP_LIMIT_DESC" %]
+      <input type="text" class="stdedit" id="pf_artistTopLimit" size="4">
+      <span id="ofArtistTopPresets" style="margin-left:6px;">
+        <button type="button" class="of-btn" id="ofTopLimitPreset3" data-top-limit="3">Top 3</button>
+        <button type="button" class="of-btn" id="ofTopLimitPreset5" data-top-limit="5">Top 5</button>
+        <button type="button" class="of-btn" id="ofTopLimitPreset10" data-top-limit="10">Top 10</button>
+        <button type="button" class="of-btn" id="ofTopLimitPreset25" data-top-limit="25">Top 25</button>
+      </span>
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT" desc="PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT_DESC" %]
@@ -1408,6 +1432,7 @@
       scoreTaste: (i18nEl && i18nEl.getAttribute('data-score-taste')) || 'Taste',
       scorePop: (i18nEl && i18nEl.getAttribute('data-score-pop')) || 'Popularity',
       scoreBias: (i18nEl && i18nEl.getAttribute('data-score-bias')) || 'Bias',
+      scoreArtistRank: (i18nEl && i18nEl.getAttribute('data-score-artist-rank')) || 'Rank',
       tasteBasisTrack: (i18nEl && i18nEl.getAttribute('data-taste-basis-track')) || 'track',
       tasteBasisFallback: (i18nEl && i18nEl.getAttribute('data-taste-basis-fallback')) || 'artist fallback',
       tasteBasisArtist: (i18nEl && i18nEl.getAttribute('data-taste-basis-artist')) || 'artist',
@@ -1415,6 +1440,8 @@
       routeRatio: (i18nEl && i18nEl.getAttribute('data-route-ratio')) || 'unrated ratio',
       routeFallback: (i18nEl && i18nEl.getAttribute('data-route-fallback')) || 'unrated fallback',
       routeLv: (i18nEl && i18nEl.getAttribute('data-route-lv')) || 'Library View',
+      routeSimilar: (i18nEl && i18nEl.getAttribute('data-route-similar')) || 'similar artist',
+      routeFocusFallback: (i18nEl && i18nEl.getAttribute('data-route-focus-fallback')) || 'focus fallback',
       liveEmpty: (i18nEl && i18nEl.getAttribute('data-live-empty')) || 'No recent DSTM rounds recorded for this player yet.',
       liveExclSaved: (i18nEl && i18nEl.getAttribute('data-live-excl-saved')) || 'Blocked in profile and saved.',
       liveUndo: (i18nEl && i18nEl.getAttribute('data-live-undo')) || 'Undo',
@@ -1436,6 +1463,7 @@
       reasonSongVersion: (i18nEl && i18nEl.getAttribute('data-reason-song-version')) || 'Same song played recently',
       reasonRatingLow: (i18nEl && i18nEl.getAttribute('data-reason-rating-low')) || 'Rating too low',
       reasonNotPopular: (i18nEl && i18nEl.getAttribute('data-reason-not-popular')) || 'Popularity too low',
+      reasonArtistFocus: (i18nEl && i18nEl.getAttribute('data-reason-artist-focus')) || 'Artist Hits / Deep Cuts filter',
       reasonUnrated: (i18nEl && i18nEl.getAttribute('data-reason-unrated')) || 'Unrated excluded',
       reasonCooldown: (i18nEl && i18nEl.getAttribute('data-reason-cooldown')) || 'Artist/album/track cooldown',
       reasonGenreCooldown: (i18nEl && i18nEl.getAttribute('data-reason-genre-cooldown')) || 'Genre cooldown',
@@ -1521,6 +1549,8 @@
       popularityMode: 'off',
       popularityStrictness: 'normal',
       popularitySource: 'auto',
+      artistTrackFocus: 'off',
+      artistTopLimit: 5,
       libraryViewMode: 'all',
       libraryViewId: '',
       ratingBiasTarget: 80,
@@ -1631,7 +1661,8 @@
       ['albumMaxTracks', 25, 0, 200],
       ['albumMaxSeedTracks', 20, 1, 30],
       ['albumRepeatMaxPct', 0, 0, 100],
-      ['albumHighlightsCount', 4, 1, 12]
+      ['albumHighlightsCount', 4, 1, 12],
+      ['artistTopLimit', 5, 1, 100]
     ];
 
     var stringFields = [
@@ -1653,6 +1684,7 @@
       'popularityMode',
       'popularityStrictness',
       'popularitySource',
+      'artistTrackFocus',
       'unknownYearMode',
       'yearSource',
       'journeyMode',
@@ -1849,13 +1881,14 @@
       var albumsOn = !!(pmEl && (pmEl.value === 'albums' || pmEl.value === 'album_highlights'));
       var albumsOff = !albumsOn;
       var highlightsOff = !pmEl || pmEl.value !== 'album_highlights';
+      var isArtistHl = !!(pmEl && pmEl.value === 'artist_highlights');
       setRowDisabled(['pf_albumMinTracks', 'pf_albumMaxTracks', 'pf_albumMaxSeedTracks', 'pf_albumLibraryViewMode', 'pf_albumRepeatMaxPct', 'pf_albumFallbackMode'], albumsOff);
       setRowDisabled(['pf_albumHighlightsCount', 'pf_albumHighlightsOrder'], highlightsOff);
 
       var unratedEl = document.getElementById('pf_unratedMode');
-      setRowDisabled(['pf_unratedRatioCount', 'pf_unratedRatioInterval'], albumsOn || !unratedEl || unratedEl.value !== 'ratio');
+      setRowDisabled(['pf_unratedRatioCount', 'pf_unratedRatioInterval'], albumsOn || isArtistHl || !unratedEl || unratedEl.value !== 'ratio');
 
-      // Track-Mode-only settings are explicitly disabled when Full Albums is selected.
+      // Track-Mode-only settings are explicitly disabled when Full Albums or Album Highlights is selected.
       setRowDisabled(['pf_minDurationSec', 'pf_maxDurationSec', 'pf_dedupeSongVersions', 'pf_trackCooldown'], albumsOn);
       var trackOnlyNotes = document.querySelectorAll('.of-track-only-note, .of-track-only-inline');
       for (var tni = 0; tni < trackOnlyNotes.length; tni++) {
@@ -1874,9 +1907,13 @@
 
       var popEl = document.getElementById('pf_popularityMode');
       var popModeOff = !popEl || popEl.value === 'off';
+      var focusEl = document.getElementById('pf_artistTrackFocus');
+      var focusOff = !focusEl || focusEl.value === 'off';
       setRowDisabled(['pf_popularityMode'], false);
       setRowDisabled(['pf_popularityStrictness'], popModeOff);
-      setRowDisabled(['pf_popularitySource'], popModeOff && highlightsOff);
+      setRowDisabled(['pf_artistTrackFocus'], albumsOn);
+      setRowDisabled(['pf_artistTopLimit', 'ofTopLimitPreset3', 'ofTopLimitPreset5', 'ofTopLimitPreset10', 'ofTopLimitPreset25'], albumsOn || (!isArtistHl && focusOff));
+      setRowDisabled(['pf_popularitySource'], popModeOff && highlightsOff && !isArtistHl && (albumsOn || focusOff));
 
       function biasWord(val) {
         var step = Math.max(0, Math.min(10, Math.round((Number(val) || 0) / 10)));
@@ -2023,9 +2060,11 @@
       if (!warnEl || !modeEl || !srcEl) return;
       var mode = modeEl.value || 'off';
       var pmEl = document.getElementById('pf_playbackMode');
-      var isHl = !!(pmEl && pmEl.value === 'album_highlights');
+      var isHl = !!(pmEl && (pmEl.value === 'album_highlights' || pmEl.value === 'artist_highlights'));
+      var focusEl = document.getElementById('pf_artistTrackFocus');
+      var focusOn = !!(focusEl && focusEl.value !== 'off' && (!pmEl || pmEl.value === 'tracks' || pmEl.value === 'artist_highlights'));
       var src = srcEl.value || 'auto';
-      if ((mode !== 'off' || isHl) && (src === 'lastfm' || src === 'both') && !i18n.hasLfmKey) {
+      if ((mode !== 'off' || isHl || focusOn) && (src === 'lastfm' || src === 'both') && !i18n.hasLfmKey) {
         warnEl.innerHTML = '';
         warnEl.appendChild(document.createTextNode(i18n.warnLfmKey));
         var link = document.createElement('a');
@@ -2248,6 +2287,8 @@
       if (route === 'unrated_ratio') return i18n.routeRatio;
       if (route === 'fallback_unrated') return i18n.routeFallback;
       if (route === 'library_view') return i18n.routeLv;
+      if (route === 'similar_artist') return i18n.routeSimilar;
+      if (route === 'focus_fallback') return i18n.routeFocusFallback;
       return i18n.routeRated;
     }
 
@@ -2265,6 +2306,9 @@
       }
       if (si.biasActive && si.bias != null) {
         parts.push(i18n.scoreBias + ' ' + si.bias);
+      }
+      if (si.artistRank != null && si.artistRank > 0) {
+        parts.push(i18n.scoreArtistRank + ' #' + si.artistRank + (si.artistFocusSource ? ' (' + si.artistFocusSource + ')' : ''));
       }
       parts.push('= ' + (si.total != null ? si.total : 0));
 
@@ -2291,6 +2335,7 @@
         songVersion: i18n.reasonSongVersion,
         ratingLow: i18n.reasonRatingLow,
         notPopular: i18n.reasonNotPopular,
+        artistFocus: i18n.reasonArtistFocus,
         unrated: i18n.reasonUnrated,
         cooldown: i18n.reasonCooldown,
         genreCooldown: i18n.reasonGenreCooldown,
@@ -2603,7 +2648,7 @@
 
       var sk = data.skipSummary || {};
       var skipParts = [];
-      ['ratingLow', 'notPopular', 'unrated', 'unratedNoSlot', 'repeatDays', 'songVersion', 'cooldown', 'genreCooldown', 'excluded', 'duration', 'year', 'genre', 'libraryView', 'dups', 'notInDb'].forEach(function (k) {
+      ['ratingLow', 'notPopular', 'artistFocus', 'unrated', 'unratedNoSlot', 'repeatDays', 'songVersion', 'cooldown', 'genreCooldown', 'excluded', 'duration', 'year', 'genre', 'libraryView', 'dups', 'notInDb'].forEach(function (k) {
         if (sk[k]) skipParts.push(k + '=' + sk[k]);
       });
 
@@ -3374,9 +3419,9 @@
       } catch (err) {}
       if (tid === 'pf_name') renderTabs();
       if (tid === 'pf_tasteSource') updateTasteWarning();
-      if (tid === 'pf_popularityMode' || tid === 'pf_popularitySource') updatePopularityWarning();
+      if (tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_artistTrackFocus' || tid === 'pf_playbackMode') updatePopularityWarning();
       if (tid === 'pf_mixSource') updateMixSourceControls();
-      if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney' || tid === 'pf_ratingBiasPct' || tid === 'pf_lastPlayedBiasMode' || tid === 'pf_playCountBiasMode' || tid === 'pf_addedBiasMode' || tid === 'pf_lastPlayedBiasStrength' || tid === 'pf_playCountBiasStrength' || tid === 'pf_addedBiasStrength' || tid === 'pf_playbackMode') {
+      if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_artistTrackFocus' || tid === 'pf_artistTopLimit' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney' || tid === 'pf_ratingBiasPct' || tid === 'pf_lastPlayedBiasMode' || tid === 'pf_playCountBiasMode' || tid === 'pf_addedBiasMode' || tid === 'pf_lastPlayedBiasStrength' || tid === 'pf_playCountBiasStrength' || tid === 'pf_addedBiasStrength' || tid === 'pf_playbackMode') {
         updateYearSourceWarning();
         updateDependentRowStates();
       }
@@ -3393,7 +3438,7 @@
     }
 
     // Direct bindings on mode/toggle controls cover skins or browsers that only fire non-bubbling or deferred updates.
-    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_lastPlayedBiasStrength', 'pf_playCountBiasStrength', 'pf_addedBiasStrength', 'pf_playbackMode'].forEach(function (ctrlId) {
+    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_artistTrackFocus', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_lastPlayedBiasStrength', 'pf_playCountBiasStrength', 'pf_addedBiasStrength', 'pf_playbackMode'].forEach(function (ctrlId) {
       var ctrl = document.getElementById(ctrlId);
       if (!ctrl) return;
       var syncCtrl = function () {
@@ -3415,6 +3460,20 @@
       window.addEventListener('pageshow', function () {
         updateMixSourceControls();
         updateDependentRowStates();
+      });
+    }
+
+    var artistTopPresetsWrap = document.getElementById('ofArtistTopPresets');
+    if (artistTopPresetsWrap) {
+      artistTopPresetsWrap.addEventListener('click', function (e) {
+        var btn = e.target;
+        if (!btn || btn.tagName !== 'BUTTON') return;
+        if (btn.getAttribute && btn.getAttribute('aria-disabled') === 'true') return;
+        var lim = parseInt(btn.getAttribute('data-top-limit') || '', 10);
+        var limEl = document.getElementById('pf_artistTopLimit');
+        if (!limEl || !lim) return;
+        limEl.value = String(lim);
+        readFormIntoActive();
       });
     }
 

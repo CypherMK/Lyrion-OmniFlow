@@ -12,7 +12,7 @@ use Slim::Utils::Misc;
 sub _fetchMusicIpMix {
     my ($state) = @_;
 
-    if (!$state->{albumMode} && scalar @{$state->{selected}} >= $state->{wanted}) {
+    if (!$state->{albumMode} && !$state->{artistHighlightsMode} && scalar @{$state->{selected}} >= $state->{wanted}) {
         Plugins::OmniFlow::Plugin::_finalizeSelection($state);
         return;
     }
@@ -41,7 +41,7 @@ sub _fetchMusicIpMix {
         my $baseSize = $profile->{mixSize} || 50;
         $sizeOverride = $baseSize < 200 ? 200 : $baseSize;
     }
-    elsif ($state->{albumMode} && ($state->{albumSeedMode} || 'single') eq 'single' && ($state->{maxRetries} || 1) <= 1) {
+    elsif ($state->{artistHighlightsMode} || ($state->{albumMode} && ($state->{albumSeedMode} || 'single') eq 'single' && ($state->{maxRetries} || 1) <= 1)) {
         my $baseSize = $profile->{mixSize} || 50;
         $sizeOverride = $baseSize < 150 ? 150 : $baseSize;
     }
@@ -218,7 +218,7 @@ sub _handleMusicIpResponse {
             Plugins::OmniFlow::Plugin::_prefs()->get('lmsPathPrefix')
         );
         my $url = Slim::Utils::Misc::fileURLFromPath($lmsPath);
-        if ($state->{albumMode}) {
+        if ($state->{albumMode} || $state->{artistHighlightsMode}) {
             if (($state->{seedUrlSet} && $state->{seedUrlSet}->{$url}) || $inResponse{$url}++) {
                 $st->{dups}++;
                 next;

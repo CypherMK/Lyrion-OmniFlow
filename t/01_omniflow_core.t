@@ -1465,7 +1465,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -5185,6 +5185,492 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         ok(defined $main::LAST_HTTP_GET_URL && $main::LAST_HTTP_GET_URL =~ /&size=150\b/,
             'v1.6.1 single-seed MusicIP albumMode expands mixSize=50 request to size=150');
     }
+
+    # v1.6.2: Artist Hits & Deep Cuts (weighted consensus, homonym local overlap check, small-artist safe fallback, Track-Mode similar artists)
+    {
+        # 1. Weighted consensus keeps Top-N strict and respects weights LB=1.0, DZ=1.0, LFM=0.9
+        my $consRes = Plugins::OmniFlow::ExternalData::_computeConsensusArtistRanks([
+            { label => 'ListenBrainz', weight => 1.0, map => { 'track a' => 1, 'track b' => 2, 'track c' => 3 } },
+            { label => 'Deezer',       weight => 1.0, map => { 'track d' => 1, 'track e' => 2, 'track a' => 3 } },
+            { label => 'Last.fm',      weight => 0.9, map => { 'track a' => 1, 'track d' => 2, 'track f' => 3 } },
+        ]);
+        is($consRes->{ranks}{'track a'}, 1, 'v1.6.2 Weighted consensus rankings place cross-source consensus hit at #1');
+        my $top2Count = scalar grep { $consRes->{ranks}{$_} <= 2 } keys %{$consRes->{ranks}};
+        is($top2Count, 2, 'v1.6.2 Weighted consensus rankings cap Top-2 strictly at 2 tracks');
+
+        # 2. ListenBrainz & Deezer extractors + homonym overlap check
+        my $lbParsed = Plugins::OmniFlow::ExternalData::_extractListenBrainzTopRecordings([
+            { recording_name => 'Low Cut', total_listen_count => 10, total_user_count => 5, release_name => 'B-Sides' },
+            { recording_name => 'Big Hit', total_listen_count => 9000, total_user_count => 1200, release_name => 'Selling England' },
+        ]);
+        is($lbParsed->{ranks}{'big hit'}, 1, 'v1.6.2 ListenBrainz top recordings sorts by listen count (#1 Big Hit)');
+        is($lbParsed->{ranks}{'low cut'}, 2, 'v1.6.2 ListenBrainz top recordings puts lower count at #2');
+
+        my $dzParsed = Plugins::OmniFlow::ExternalData::_extractDeezerArtistTop({
+            data => [
+                { title => 'Secondary', rank => 100000, album => { title => 'Other' } },
+                { title => 'Signature', rank => 950000, album => { title => 'Duke' } },
+            ],
+        });
+        is($dzParsed->{ranks}{'signature'}, 1, 'v1.6.2 Deezer artist top sorts by rank descending');
+
+        my $wrongOverlap = Plugins::OmniFlow::ExternalData::_countLocalOverlap(
+            { 'wrong rap song' => 1 }, { 'wrong mixtape' => 1 },
+            { titles => { 'firth of fifth' => 1 }, albums => { 'selling england' => 1 } }
+        );
+        my $rightOverlap = Plugins::OmniFlow::ExternalData::_countLocalOverlap(
+            $lbParsed->{ranks}, $lbParsed->{albums},
+            { titles => { 'firth of fifth' => 1 }, albums => { 'selling england' => 1 } }
+        );
+        ok($wrongOverlap == 0 && $rightOverlap >= 1, 'v1.6.2 homonym local overlap check rejects unrelated namesake and accepts matching local album/title');
+
+        # 3. Cold cache fail-open, confirmed small/unknown artist Tier 1 safe fallback, and stop_strict guard
+        {
+            no warnings 'redefine';
+            my %mockCache;
+            $mockCache{'lb_topranks_known band'}     = { 'hit one' => 1, 'hit two' => 2, 'deep four' => 4, 'deep six' => 6 };
+            $mockCache{'deezer_topranks_known band'} = { 'hit one' => 1, 'hit two' => 2, 'deep four' => 4, 'deep six' => 6 };
+            $mockCache{'lb_topranks_small band'}     = {}; # Confirmed absent from ListenBrainz
+            $mockCache{'deezer_topranks_small band'} = {}; # Confirmed absent from Deezer
+
+            local *Plugins::OmniFlow::ExternalData::_cacheGet = sub { return $mockCache{$_[0]}; };
+            local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+                return {
+                    'file:///music/AF/1.flac' => { rating => 90, playCount => 5 },
+                    'file:///music/AF/2.flac' => { rating => 90, playCount => 15 },
+                    'file:///music/AF/3.flac' => { rating => 90, playCount => 25 },
+                    'file:///music/AF/4.flac' => { rating => 90, playCount => 12 },
+                };
+            };
+            local *Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists = sub { return []; };
+
+            my $afSeed  = MockTrack->new(id => 1300, url => 'file:///music/AF/seed.flac', title => 'Seed', artist => 'SeedBand', album => 'SeedLP', genre => 'Rock', secs => 220);
+            my $afHit   = MockTrack->new(id => 1301, url => 'file:///music/AF/1.flac', title => 'Hit One', artist => 'Known Band', album => 'KnownLP', genre => 'Rock', secs => 220);
+            my $afDeep  = MockTrack->new(id => 1302, url => 'file:///music/AF/2.flac', title => 'Deep Six', artist => 'Known Band', album => 'KnownLP', genre => 'Rock', secs => 220);
+            my $afSmall = MockTrack->new(id => 1303, url => 'file:///music/AF/3.flac', title => 'Local Gem', artist => 'Small Band', album => 'SmallLP', genre => 'Rock', secs => 220);
+            my $afCold  = MockTrack->new(id => 1304, url => 'file:///music/AF/4.flac', title => 'Cold Track', artist => 'Uncached Band', album => 'ColdLP', genre => 'Rock', secs => 220);
+            local %main::TRACKS_BY_URL = (
+                %main::TRACKS_BY_URL,
+                map { $_->url => $_ } ($afSeed, $afHit, $afDeep, $afSmall, $afCold)
+            );
+
+            local *Plugins::OmniFlow::Plugin::_fetchNextMixBatch = sub {};
+            my $mkCands = sub {
+                return [ map { { lmsPath => $_->url, url => $_->url, track => $_ } } @_ ];
+            };
+
+            # Cold cache defers behind verified Top-N hits, and still falls back safely when no hits exist
+            my $coldState = {
+                client => MockClient->new('af_cold'), cb => sub {}, finalized => 0, dryRun => 1,
+                attempt => 0, maxRetries => 1,
+                profile => { artistTrackFocus => 'artist_hits', artistTopLimit => 2, popularitySource => 'auto', minRating => 60, unratedMode => 'exclude', mixGenre => 0, fallbackBehavior => 'retry_next_seed' },
+                seeds => [$afSeed], seenUrls => { $afSeed->url => 1 }, wanted => 1, selected => [], fallbackUnrated => [],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, artistFocus => 0 },
+            };
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($coldState, $afSeed, $mkCands->($afCold, $afHit), 'MusicIP');
+            is($coldState->{selected}[0]->title, 'Hit One', 'v1.6.2 artist_hits prefers verified Top-N hit over cold uncached track in same batch');
+
+            my $coldFallbackState = {
+                client => MockClient->new('af_cold_fb'), cb => sub {}, finalized => 0, dryRun => 1,
+                attempt => 0, maxRetries => 1,
+                profile => { artistTrackFocus => 'artist_hits', artistTopLimit => 2, popularitySource => 'auto', minRating => 60, unratedMode => 'exclude', mixGenre => 0, fallbackBehavior => 'retry_next_seed' },
+                seeds => [$afSeed], seenUrls => { $afSeed->url => 1 }, wanted => 1, selected => [], fallbackUnrated => [],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, artistFocus => 0 },
+            };
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($coldFallbackState, $afSeed, $mkCands->($afCold), 'MusicIP');
+            is(scalar(@{$coldFallbackState->{selected}}), 0, 'v1.6.2 artist_hits defers cold uncached track before retrying or falling back');
+            Plugins::OmniFlow::Plugin::_applyTrackModeFocusAndSimilarFallback($coldFallbackState);
+            is($coldFallbackState->{selected}[0]->title, 'Cold Track', 'v1.6.2 artist_hits falls back safely to cold uncached track when no verified hits exist');
+
+            # Known Hit beats Deferred Deep Cut & Small Artist; when only Small Artist + Deep Cut exist, Small Artist wins Tier 2 safe fallback ahead of Tier 3 non-hit
+            my $fbHitsState = {
+                client => MockClient->new('af_fb'), cb => sub {}, finalized => 0, dryRun => 1,
+                attempt => 0, maxRetries => 1,
+                profile => { artistTrackFocus => 'artist_hits', artistTopLimit => 2, popularitySource => 'auto', minRating => 60, unratedMode => 'exclude', mixGenre => 0, fallbackBehavior => 'retry_next_seed' },
+                seeds => [$afSeed], seenUrls => { $afSeed->url => 1 }, wanted => 2, selected => [], fallbackUnrated => [],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, artistFocus => 0 },
+            };
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($fbHitsState, $afSeed, $mkCands->($afDeep, $afSmall), 'MusicIP');
+            is(scalar(@{$fbHitsState->{selected}}), 0, 'v1.6.2 artist_hits defers Deep Cut & Small Artist before fallback');
+            Plugins::OmniFlow::Plugin::_applyTrackModeFocusAndSimilarFallback($fbHitsState);
+            is($fbHitsState->{selected}[0]->title, 'Local Gem', 'v1.6.2 artist_hits Tier 2 safe fallback picks small/unknown artist before non-hit deep cut');
+            is($fbHitsState->{selected}[1]->title, 'Deep Six', 'v1.6.2 artist_hits Tier 3 safe fallback fills remaining slot with closest rank');
+
+            # stop_strict blocks safe fallback
+            my $strictFocusState = {
+                client => MockClient->new('af_strict'), cb => sub {}, finalized => 0, dryRun => 1,
+                attempt => 0, maxRetries => 1,
+                profile => { artistTrackFocus => 'deep_cuts', artistTopLimit => 2, popularitySource => 'auto', minRating => 60, unratedMode => 'exclude', mixGenre => 0, fallbackBehavior => 'stop_strict' },
+                seeds => [$afSeed], seenUrls => { $afSeed->url => 1 }, wanted => 1, selected => [], fallbackUnrated => [],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, artistFocus => 0 },
+            };
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($strictFocusState, $afSeed, $mkCands->($afHit), 'MusicIP');
+            Plugins::OmniFlow::Plugin::_applyTrackModeFocusAndSimilarFallback($strictFocusState);
+            is(scalar(@{$strictFocusState->{selected}}), 0, 'v1.6.2 stop_strict prevents deferred Artist Focus fallback');
+
+            # Deep Cuts: similar-artist fallback strictly honors focus mode and deferred Top-N ranks least-famous hit (#2) before #1
+            my $afSimHit  = MockTrack->new(id => 1305, url => 'file:///music/AF/sim1.flac', title => 'Sim Hit', artist => 'Sim Band', album => 'SimLP', genre => 'Rock', secs => 220);
+            my $afSimDeep = MockTrack->new(id => 1306, url => 'file:///music/AF/sim2.flac', title => 'Sim Deep', artist => 'Sim Band', album => 'SimLP', genre => 'Rock', secs => 220);
+            my $afHitTwo  = MockTrack->new(id => 1307, url => 'file:///music/AF/hit2.flac', title => 'Hit Two', artist => 'Known Band', album => 'KnownLP', genre => 'Rock', secs => 220);
+            $mockCache{'lb_topranks_sim band'}     = { 'sim hit' => 1, 'sim hit two' => 2, 'sim mid' => 3, 'sim deep' => 8 };
+            $mockCache{'deezer_topranks_sim band'} = { 'sim hit' => 1, 'sim hit two' => 2, 'sim mid' => 3, 'sim deep' => 8 };
+            local %main::TRACKS_BY_URL = (
+                %main::TRACKS_BY_URL,
+                $afSimHit->url  => $afSimHit,
+                $afSimDeep->url => $afSimDeep,
+                $afHitTwo->url  => $afHitTwo,
+            );
+            local $main::USE_MOCK_DBH = 0;
+            local *Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists = sub { return ['Sim Band']; };
+            no warnings 'once';
+            local *Slim::Schema::search = sub {
+                my @pool = ($afSimHit, $afSimDeep);
+                my $idx = 0;
+                return bless { nextCb => sub { return $pool[$idx++]; } }, 'MockSearchIter';
+            };
+            {
+                package MockSearchIter;
+                sub next { return $_[0]{nextCb}->(); }
+            }
+            local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+                return {
+                    'file:///music/AF/1.flac'    => { rating => 90, playCount => 5 },
+                    'file:///music/AF/hit2.flac' => { rating => 90, playCount => 5 },
+                    'file:///music/AF/sim1.flac' => { rating => 90, playCount => 5 },
+                    'file:///music/AF/sim2.flac' => { rating => 90, playCount => 5 },
+                };
+            };
+            my $deepSimState = {
+                client => MockClient->new('af_sim'), cb => sub {}, finalized => 0, dryRun => 1,
+                attempt => 0, maxRetries => 1,
+                profile => { artistTrackFocus => 'deep_cuts', artistTopLimit => 2, popularitySource => 'auto', minRating => 60, unratedMode => 'exclude', mixGenre => 0, fallbackBehavior => 'retry_next_seed' },
+                seeds => [$afSeed], seenUrls => { $afSeed->url => 1 }, wanted => 2, selected => [], fallbackUnrated => [],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, artistFocus => 0 },
+            };
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($deepSimState, $afSeed, $mkCands->($afHit, $afHitTwo), 'MusicIP');
+            Plugins::OmniFlow::Plugin::_applyTrackModeFocusAndSimilarFallback($deepSimState);
+            is($deepSimState->{selected}[0]->title, 'Sim Deep', 'v1.6.2 Deep Cuts prioritizes similar-artist deep cut over deferred Top-N hits');
+            is($deepSimState->{selected}[1]->title, 'Hit Two', 'v1.6.2 Deep Cuts safe fallback ranks #2 hit ahead of #1 hit');
+        }
+
+        # 4. Deezer Sonia-style homonym rejection & ListenBrainz 401 token/cooldown handling
+        {
+            my $dzCands = Plugins::OmniFlow::ExternalData::_extractDeezerArtistCandidates({
+                data => [
+                    { id => 15273901, name => 'SONIA LIEBING', nb_fan => 23644 },
+                    { id => 16321,    name => 'Sonia',         nb_fan => 4034 },
+                ],
+            }, 'sonia');
+            is($dzCands->[0]{id}, 16321, 'v1.6.2 Deezer candidate extraction prefers exact match (Sonia #16321) over higher-fan prefix match');
+
+            no warnings 'redefine';
+            Plugins::OmniFlow::ExternalData::resetLastFmKeyState();
+            my %lbCache;
+            local *Plugins::OmniFlow::ExternalData::_cacheGet = sub { return $lbCache{$_[0]}; };
+            local *Plugins::OmniFlow::ExternalData::_cacheSet = sub { $lbCache{$_[0]} = $_[1]; };
+            local *Plugins::OmniFlow::ExternalData::_getLocalArtistSampleData = sub {
+                return { mbid => '153c9281-268f-4cf3-8938-f512dad05eff', titles => { 'black hole sun' => 1 }, albums => { 'superunknown' => 1 } };
+            };
+            my @gotAuthHeaders;
+            my $simulate401 = 1;
+            local *Slim::Networking::SimpleAsyncHTTP::new = sub {
+                my ($class, $cb, $ecb, $params) = @_;
+                return bless { cb => $cb, ecb => $ecb }, 'MockLbAuthHttp';
+            };
+            {
+                package MockLb401Resp;
+                sub code { return $_[0]{code}; }
+                package MockLb200Resp;
+                sub content { return $_[0]{content}; }
+                package MockLbAuthHttp;
+                sub get {
+                    my ($self, $url, %hdrs) = @_;
+                    push @gotAuthHeaders, ($hdrs{'Authorization'} || '');
+                    if ($simulate401) {
+                        $self->{ecb}->($self, '401 UNAUTHORIZED', bless({ code => 401 }, 'MockLb401Resp'));
+                    }
+                    else {
+                        $self->{cb}->(bless({ content => '[{"recording_name":"Black Hole Sun","total_listen_count":5000}]' }, 'MockLb200Resp'));
+                    }
+                }
+            }
+            local $main::PREFS{listenbrainzToken} = '';
+            my $queued1 = Plugins::OmniFlow::ExternalData::_queueListenBrainzArtistTopFetch('Soundgarden');
+            is($queued1, 1, 'v1.6.2 ListenBrainz anonymous artist-top attempts initial fetch');
+            ok(ref $lbCache{'lb_topranks_soundgarden'} eq 'HASH' && !%{$lbCache{'lb_topranks_soundgarden'}}, 'v1.6.2 ListenBrainz 401 without token caches empty fallback so pending clears');
+            my $queued2 = Plugins::OmniFlow::ExternalData::_queueListenBrainzArtistTopFetch('Dog Eat Dog');
+            is($queued2, 0, 'v1.6.2 ListenBrainz 401 triggers 30m anonymous cooldown to stop spamming 401/MBID lookups');
+
+            Plugins::OmniFlow::ExternalData::resetLastFmKeyState();
+            $simulate401 = 0;
+            delete $lbCache{'lb_topranks_soundgarden'};
+            local $main::PREFS{listenbrainzToken} = 'lb-user-secret-token';
+            my $queuedWithTok = Plugins::OmniFlow::ExternalData::_queueListenBrainzArtistTopFetch('Soundgarden');
+            is($queuedWithTok, 1, 'v1.6.2 ListenBrainz artist-top queues normally when user token is configured');
+            is($gotAuthHeaders[-1], 'Token lb-user-secret-token', 'v1.6.2 ListenBrainz sends Authorization Token header when listenbrainzToken is set');
+            is($lbCache{'lb_topranks_soundgarden'}{'black hole sun'}, 1, 'v1.6.2 ListenBrainz caches top tracks cleanly with valid user token');
+
+            # Multi-homonym Deezer search rejects unrelated namesake with 0 local overlap
+            my $multiHomonyms = Plugins::OmniFlow::ExternalData::_extractDeezerArtistCandidates({
+                data => [
+                    { id => 16321,    name => 'Sonia', nb_fan => 4034 },
+                    { id => 15273901, name => 'Sonia', nb_fan => 23644 },
+                ],
+            }, 'sonia');
+            is(scalar(@$multiHomonyms), 2, 'v1.6.2 Deezer extracts multiple exact homonyms for probe verification');
+
+            # Ampersand vs 'and' equivalence in artist lookup ("Echo & the Bunnymen" vs "Echo and the Bunnymen")
+            my $ampCands = Plugins::OmniFlow::ExternalData::_extractDeezerArtistCandidates({
+                data => [
+                    { id => 300756711, name => 'Echo',                  nb_fan => 12 },
+                    { id => 166763,    name => 'Echo and the Bunnymen', nb_fan => 213690 },
+                ],
+            }, 'echo & the bunnymen');
+            is(scalar(@$ampCands), 1, 'v1.6.2 Deezer ignores partial prefix Echo when Echo and the Bunnymen matches');
+            is($ampCands->[0]{id}, 166763, 'v1.6.2 Deezer matches & and and equivalently');
+        }
+
+        # 5. v1.6.2 Artist Highlights playbackMode (queues Top-N tracks of one winning artist together)
+        {
+            no warnings 'redefine';
+            my $ahSeed = MockTrack->new(id => 700, url => 'file:///music/AH/seed.flac', title => 'Seed Song', artist => 'Seed Artist', album => 'Seed LP', secs => 210);
+            my $ah1    = MockTrack->new(id => 701, url => 'file:///music/AH/1.flac', title => 'Big Hit One', artist => 'Queen', album => 'Greatest', secs => 210);
+            my $ah2    = MockTrack->new(id => 702, url => 'file:///music/AH/2.flac', title => 'Big Hit Two', artist => 'Queen', album => 'Greatest', secs => 220);
+            my $ah2Lv  = MockTrack->new(id => 703, url => 'file:///music/AH/2live.flac', title => 'Big Hit Two (Live at Wembley)', artist => 'Queen', album => 'Live LP', secs => 240);
+            my $ah3    = MockTrack->new(id => 704, url => 'file:///music/AH/3.flac', title => 'Big Hit Three', artist => 'Queen', album => 'News', secs => 200);
+            my $ahDeep = MockTrack->new(id => 705, url => 'file:///music/AH/deep.flac', title => 'Album Cut', artist => 'Queen', album => 'Sheer', secs => 230);
+            my $ahOther = MockTrack->new(id => 706, url => 'file:///music/AH/other.flac', title => 'Other Song', artist => 'Genesis', album => 'Duke', secs => 240);
+            for my $tr ($ahSeed, $ah1, $ah2, $ah2Lv, $ah3, $ahDeep, $ahOther) {
+                $main::TRACKS_BY_URL{$tr->url} = $tr;
+            }
+
+            local *Plugins::OmniFlow::ExternalData::_getArtistTrackRank = sub {
+                my ($tr, $prof, $dr) = @_;
+                my $artist = $tr->artistName || '';
+                my $title  = $tr->title || '';
+                my $topN   = ($prof && defined $prof->{artistTopLimit}) ? int($prof->{artistTopLimit}) : 5;
+                return { rank => 1, inTopN => (1 <= $topN ? 1 : 0), artistKnown => 1, pending => 0, source => 'Deezer', needLb => 0, needDz => 0, needLfm => 0 } if $artist eq 'Queen' && $title eq 'Big Hit One';
+                return { rank => 2, inTopN => (2 <= $topN ? 1 : 0), artistKnown => 1, pending => 0, source => 'Deezer', needLb => 0, needDz => 0, needLfm => 0 } if $artist eq 'Queen' && $title =~ /^Big Hit Two/;
+                return { rank => 3, inTopN => (3 <= $topN ? 1 : 0), artistKnown => 1, pending => 0, source => 'Deezer', needLb => 0, needDz => 0, needLfm => 0 } if $artist eq 'Queen' && $title eq 'Big Hit Three';
+                return { rank => undef, inTopN => 0, artistKnown => 1, pending => 0, source => 'Deezer', needLb => 0, needDz => 0, needLfm => 0 } if $artist eq 'Queen';
+                return { rank => 1, inTopN => (1 <= $topN ? 1 : 0), artistKnown => 1, pending => 0, source => 'Deezer', needLb => 0, needDz => 0, needLfm => 0 } if $artist eq 'Genesis';
+                return { rank => undef, inTopN => 0, artistKnown => 0, pending => 0, source => '', needLb => 0, needDz => 0, needLfm => 0 };
+            };
+            my %ahMeta = (
+                'file:///music/AH/1.flac'     => { rating => 90, playCount => 5 },
+                'file:///music/AH/2.flac'     => { rating => 85, playCount => 4 },
+                'file:///music/AH/2live.flac' => { rating => 80, playCount => 1 },
+                'file:///music/AH/3.flac'     => { rating => 80, playCount => 3 },
+                'file:///music/AH/deep.flac'  => { rating => 80, playCount => 2 },
+                'file:///music/AH/other.flac' => { rating => 75, playCount => 2 },
+            );
+            local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+                return \%ahMeta;
+            };
+            local *Slim::Schema::dbh = sub { return undef; };
+            local *Slim::Player::Playlist::playList = sub { return []; };
+            local *Slim::Schema::search = sub {
+                my @pool = ($ah1, $ah2, $ah2Lv, $ah3, $ahDeep, $ahOther);
+                my $idx = 0;
+                return bless { nextCb => sub { return $pool[$idx++]; } }, 'MockAhSearchIter';
+            };
+            {
+                package MockAhSearchIter;
+                sub next { return $_[0]{nextCb}->(); }
+            }
+
+            my $ahClient = MockClient->new('artist_hl_c1');
+            my $ahDone = 0;
+            my $ahState = {
+                client => $ahClient,
+                cb => sub { $ahDone++; },
+                finalized => 0,
+                dryRun => 0,
+                artistHighlightsMode => 1,
+                artistVotes => {},
+                seedArtistKeys => { 'seed artist' => 1 },
+                seedArtists => { 'seed artist' => 1 },
+                profile => {
+                    playbackMode => 'artist_highlights',
+                    artistTrackFocus => 'artist_hits',
+                    artistTopLimit => 3,
+                    artistCooldown => 1,
+                    popularitySource => 'auto',
+                    minRating => 60,
+                    unratedMode => 'exclude',
+                    dedupeSongVersions => 1,
+                    mixGenre => 0,
+                },
+                seeds => [$ahSeed],
+                seenUrls => { $ahSeed->url => 1 },
+                selected => [],
+                fallbackUnrated => [],
+                skipStats => { lines => 0, dups => 0, notInDb => 0, artistFocus => 0 },
+            };
+            Plugins::OmniFlow::Albums::_collectArtistHighlightVotes($ahState, [
+                { track => $ah1, score => 92, rankIdx => 0 },
+                { track => $ah3, score => 88, rankIdx => 1 },
+                { track => $ahOther, score => 82, rankIdx => 2 },
+            ]);
+            is(scalar(keys %{$ahState->{artistVotes}}), 2, 'v1.6.2 _collectArtistHighlightVotes aggregates candidate artists excluding seed');
+
+            my ($selHitsTracks) = Plugins::OmniFlow::Albums::_selectArtistHighlights(
+                [$ah1, $ah2, $ah2Lv, $ah3, $ahDeep],
+                \%ahMeta,
+                $ahState->{profile},
+                $ahState->{artistVotes}{'queen'}{voteByUrl},
+                1
+            );
+            is(scalar(@$selHitsTracks), 3, 'v1.6.2 _selectArtistHighlights queues Top 3 tracks and dedupes live version');
+            is(join(',', map { $_->title } @$selHitsTracks), 'Big Hit One,Big Hit Two,Big Hit Three', 'v1.6.2 _selectArtistHighlights orders Top 3 tracks #1..#3');
+
+            my ($selDeepTracks) = Plugins::OmniFlow::Albums::_selectArtistHighlights(
+                [$ah1, $ah2, $ah3, $ahDeep],
+                \%ahMeta,
+                { playbackMode => 'artist_highlights', artistTrackFocus => 'deep_cuts', artistTopLimit => 3 },
+                $ahState->{artistVotes}{'queen'}{voteByUrl},
+                1
+            );
+            is($selDeepTracks->[0]->title, 'Album Cut', 'v1.6.2 _selectArtistHighlights supports deep_cuts focus inside Top-N');
+
+            Plugins::OmniFlow::Albums::_finalizeArtistHighlightsSelection($ahState);
+            is($ahDone, 1, 'v1.6.2 _finalizeArtistHighlightsSelection invokes completion callback once');
+            is(scalar(@{$ahState->{selected}}), 3, 'v1.6.2 _finalizeArtistHighlightsSelection pushes winning artist Top 3 together');
+            is(join(',', map { $_->title } @{$ahState->{selected}}), 'Big Hit One,Big Hit Two,Big Hit Three', 'v1.6.2 _finalizeArtistHighlightsSelection keeps Top 1..3 of Queen together');
+
+            # Round 2 with artistCooldown=2 rotates away from Queen (in clientHistory behind Seed Artist) to Genesis
+            my $ahState2 = {
+                %$ahState,
+                profile => { %{$ahState->{profile}}, artistCooldown => 2 },
+                cb => sub {},
+                finalized => 0,
+                selected => [],
+                fallbackUnrated => [],
+                artistVotes => {},
+            };
+            Plugins::OmniFlow::Albums::_collectArtistHighlightVotes($ahState2, [
+                { track => $ah1, score => 95, rankIdx => 0 },
+                { track => $ahOther, score => 80, rankIdx => 1 },
+            ]);
+            Plugins::OmniFlow::Albums::_finalizeArtistHighlightsSelection($ahState2);
+            is($ahState2->{selected}[0]->artistName, 'Genesis', 'v1.6.2 _finalizeArtistHighlightsSelection respects artistCooldown on subsequent round');
+
+            # Regression checks for v1.6.2 pre-tag review:
+            # 1) _getLocalTracksForArtist must NOT use ORDER BY RANDOM() or low LIMIT 200
+            my @capturedSql;
+            my $bigDbh = bless {}, 'MockArtistSqlDbh';
+            {
+                no warnings 'redefine';
+                local *MockArtistSqlDbh::selectall_arrayref = sub {
+                    my ($self, $sql, $attr, @binds) = @_;
+                    push @capturedSql, { sql => $sql, binds => \@binds };
+                    return [];
+                };
+                local *Slim::Schema::dbh = sub { return $bigDbh; };
+                Plugins::OmniFlow::Albums::_getLocalTracksForArtist('Queen', '', { excludeCompilations => 0 });
+            }
+            is(scalar(@capturedSql), 1, 'review-fix _getLocalTracksForArtist issues 1 SQL query');
+            ok($capturedSql[0]{sql} !~ /ORDER\s+BY\s+RANDOM\(\)/i, 'review-fix _getLocalTracksForArtist omits ORDER BY RANDOM()');
+            my ($lim) = ($capturedSql[0]{sql} =~ /LIMIT\s+(\d+)/i);
+            ok(defined $lim && $lim >= 2000, 'review-fix _getLocalTracksForArtist uses high LIMIT (>= 2000)');
+
+            # 2) _collectTrackModeSimilarArtists queries per artist and does not starve artist #2 when artist #1 has 250 tracks
+            my @simQueries;
+            my %simTracksByArtist;
+            for my $i (1 .. 250) {
+                my $u = "file:///music/BigArtist/$i.flac";
+                my $t = MockTrack->new(id => 7000 + $i, url => $u, title => "Big $i", artist => 'Big Artist');
+                $simTracksByArtist{'big artist'} ||= [];
+                push @{$simTracksByArtist{'big artist'}}, $t;
+            }
+            my $a2t = MockTrack->new(id => 7999, url => 'file:///music/SecondArtist/hit.flac', title => 'Second Hit', artist => 'Second Artist');
+            $simTracksByArtist{'second artist'} = [$a2t];
+            {
+                no warnings 'redefine';
+                local *Slim::Schema::dbh = sub { return $bigDbh; };
+                local *Plugins::OmniFlow::Plugin::_getCachedSimilarArtists = sub {
+                    return ['Big Artist', 'Second Artist'];
+                };
+                local *Plugins::OmniFlow::Albums::_getLocalTracksForArtist = sub {
+                    my ($art) = @_;
+                    push @simQueries, $art;
+                    return $simTracksByArtist{lc($art)} || [];
+                };
+                local *Plugins::OmniFlow::Plugin::_batchFetchPersistentMeta = sub { return {}; };
+                local *Plugins::OmniFlow::Plugin::_getArtistTrackRank = sub {
+                    my ($tr) = @_;
+                    if (($tr->artistName || '') eq 'Second Artist') {
+                        return { artistKnown => 1, inTopN => 1, rank => 1, totalSources => 1, source => 'deezer', needLb => 0, needDz => 0, needLfm => 0 };
+                    }
+                    return { artistKnown => 1, inTopN => 0, rank => undef, totalSources => 1, source => 'deezer', needLb => 0, needDz => 0, needLfm => 0 };
+                };
+                my $simState = {
+                    client => $ahClient,
+                    dryRun => 1,
+                    wanted => 1,
+                    selected => [],
+                    seenUrls => {},
+                    seeds => [ MockTrack->new(id => 6999, url => 'file:///music/Seed/s.flac', title => 'S', artist => 'Seed Artist') ],
+                    profile => {
+                        artistTrackFocus => 'artist_hits',
+                        artistTopLimit => 5,
+                        unratedMode => 'allow',
+                        minRating => 0,
+                        trackRepeatDays => 0,
+                    },
+                    skipStats => {},
+                };
+                my $addedSim = Plugins::OmniFlow::Plugin::_collectTrackModeSimilarArtists($simState);
+                is(scalar(@simQueries), 2, 'review-fix _collectTrackModeSimilarArtists queries each similar artist separately');
+                is($addedSim, 1, 'review-fix _collectTrackModeSimilarArtists picks hit from artist #2 despite artist #1 having 250 tracks');
+                is($simState->{selected}[0] ? $simState->{selected}[0]->artistName : '', 'Second Artist', 'review-fix _collectTrackModeSimilarArtists does not starve artist #2');
+            }
+
+            # 3) ExternalData recursive probe closures must pass $self explicitly (no circular self-capture leak)
+            my $extPath = dirname(__FILE__) . '/../OmniFlow/ExternalData.pm';
+            my $extCode = '';
+            if (open my $efh, '<', $extPath) {
+                local $/;
+                $extCode = <$efh>;
+                close $efh;
+            }
+            ok(length($extCode) > 0, 'review-fix ExternalData.pm loaded for closure leak check');
+            ok(scalar($extCode =~ /my\s+\$probeTopCandidate\s*=\s*sub\s*\{\s*my\s*\(\$self,\s*\$cands/), 'review-fix probeTopCandidate uses explicit $self without forward self-capture');
+            ok(scalar($extCode =~ /my\s+\$probeLbMbids\s*=\s*sub\s*\{\s*my\s*\(\$self,\s*\$mbids/), 'review-fix probeLbMbids uses explicit $self without forward self-capture');
+            ok(scalar($extCode !~ /\$probeTopCandidate->\(\$cands/), 'review-fix probeTopCandidate has no self-capturing recursive call');
+            ok(scalar($extCode !~ /\$probeLbMbids->\(\$mbids/), 'review-fix probeLbMbids has no self-capturing recursive call');
+
+        }
+    }
+}
+
+# 4) Per-round consensus cache avoids recomputing artist consensus for every track of the same artist
+{
+    my $consCalls = 0;
+    my $origCompute = \&Plugins::OmniFlow::ExternalData::_computeConsensusArtistRanks;
+    my $ccProfile = { popularitySource => 'deezer', artistTopLimit => 5 };
+    my $cc1 = MockTrack->new(id => 8101, url => 'file:///music/CacheArt/1.flac', title => 'Hit One', artist => 'Cache Artist');
+    my $cc2 = MockTrack->new(id => 8102, url => 'file:///music/CacheArt/2.flac', title => 'Deep Two', artist => 'Cache Artist');
+    my $cc3 = MockTrack->new(id => 8103, url => 'file:///music/CacheArt/3.flac', title => 'Hit Three', artist => 'Cache Artist');
+    no warnings 'redefine';
+    local *Plugins::OmniFlow::ExternalData::_computeConsensusArtistRanks = sub {
+        $consCalls++;
+        return $origCompute->(@_);
+    };
+    Plugins::OmniFlow::Plugin::_cacheSet('deezer_topranks_cache artist', { 'hit one' => 1, 'hit three' => 3, 'deep two' => 12 }, 3600);
+    my %round1Cache;
+    my $r1 = Plugins::OmniFlow::ExternalData::_getArtistTrackRank($cc1, $ccProfile, 1, \%round1Cache);
+    my $r2 = Plugins::OmniFlow::ExternalData::_getArtistTrackRank($cc2, $ccProfile, 1, \%round1Cache);
+    my $r3 = Plugins::OmniFlow::ExternalData::_getArtistTrackRank($cc3, $ccProfile, 1, \%round1Cache);
+    is($consCalls, 1, 'review-fix _getArtistTrackRank computes consensus only once per artist per round');
+    ok($r1->{inTopN} && !$r2->{inTopN} && $r3->{inTopN}, 'review-fix cached consensus still resolves per-track ranks accurately');
+
+    # Fresh round cache picks up newly cached data immediately
+    Plugins::OmniFlow::Plugin::_cacheSet('deezer_topranks_cache artist', { 'hit one' => 1, 'deep two' => 2, 'hit three' => 3 }, 3600);
+    my %round2Cache;
+    my $r2New = Plugins::OmniFlow::ExternalData::_getArtistTrackRank($cc2, $ccProfile, 1, \%round2Cache);
+    is($consCalls, 2, 'review-fix fresh per-round cache recomputes consensus in next round');
+    ok($r2New->{inTopN}, 'review-fix fresh per-round cache picks up newly cached track rank');
 }
 
 print "1..$tests\n";

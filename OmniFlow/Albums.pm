@@ -1496,4 +1496,679 @@ sub _collectAlbumVotes {
     }
 }
 
+sub _collectArtistHighlightVotes {
+    my ($state, $resolvedTracksRef) = @_;
+    $state->{artistVotes} ||= {};
+    my $votes = $state->{artistVotes};
+    my %seedArtists;
+    for my $st (@{ $state->{seeds} || [] }) {
+        next unless $st && $st->can('artistName');
+        my $sk = Plugins::OmniFlow::Plugin::_normalizeArtistKey($st->artistName || '');
+        $seedArtists{$sk} = 1 if length $sk;
+    }
+    my $attemptIdx = defined $state->{attempt} ? int($state->{attempt}) : 0;
+    my $totalCand  = ($resolvedTracksRef && @$resolvedTracksRef) ? scalar(@$resolvedTracksRef) : 1;
+    my $idx        = 0;
+    for my $cand (@{ $resolvedTracksRef || [] }) {
+        my $tr = $cand && $cand->{track};
+        if (!$tr) { $idx++; next; }
+        my $rawArtist = eval { $tr->can('artistName') ? ($tr->artistName || '') : '' };
+        my $ak = Plugins::OmniFlow::Plugin::_normalizeArtistKey($rawArtist);
+        if (!length($ak) || $ak =~ /^(?:various(?:\s+artists)?|va|verzamel|diverse\s+artiesten|soundtrack|unknown)$/ || $seedArtists{$ak}) {
+            $idx++;
+            next;
+        }
+        my $rankScore = 100 - int(($idx * 60) / $totalCand);
+        $rankScore = 20 if $rankScore < 20;
+        my $entry = $votes->{$ak} ||= {
+            artistKey   => $ak,
+            artistName  => "$rawArtist",
+            repTrack    => $tr,
+            votes       => 0,
+            bestScore   => 0,
+            voteSum     => 0,
+            voteByUrl   => {},
+            attempts    => {},
+        };
+        $entry->{votes}++;
+        $entry->{voteSum} += $rankScore;
+        $entry->{attempts}{$attemptIdx} = 1;
+        if ($rankScore > ($entry->{bestScore} || 0)) {
+            $entry->{bestScore} = $rankScore;
+            $entry->{repTrack}  = $tr;
+            $entry->{artistName} = "$rawArtist" if length $rawArtist;
+        }
+        my $u = eval { $tr->can('url') ? ($tr->url || '') : '' };
+        if (length $u && $rankScore > ($entry->{voteByUrl}{$u} || 0)) {
+            $entry->{voteByUrl}{$u} = $rankScore;
+        }
+        $idx++;
+    }
+    return scalar(keys %$votes);
+}
+
+sub _getLocalTracksForArtist {
+    my ($artistName, $libraryId, $profile) = @_;
+    $profile ||= {};
+    my $normArtist = Plugins::OmniFlow::Plugin::_normalizeArtistKey($artistName || '');
+    return [] unless length $normArtist;
+    my $dbh = eval { Slim::Schema->dbh };
+    if ($dbh) {
+        my (@artistNames, @searchNames, %seenN, %seenS);
+        for my $st (_artistSearchTokens($artistName)) {
+            next if $seenS{$st}++;
+            push @searchNames, $st;
+        }
+        for my $v ($normArtist, "the $normArtist") {
+            next if $seenN{$v}++;
+            push @artistNames, $v;
+        }
+        my $rawLc = lc($artistName || '');
+        $rawLc =~ s/^\s+|\s+$//g;
+        push @artistNames, $rawLc if length($rawLc) && !$seenN{$rawLc}++;
+
+        my (@artConds, @artBinds);
+        if (@searchNames) {
+            splice @searchNames, 30 if @searchNames > 30;
+            push @artConds, 'c.namesearch IN (' . join(',', ('?') x @searchNames) . ')';
+            push @artBinds, @searchNames;
+        }
+        if (@artistNames) {
+            splice @artistNames, 30 if @artistNames > 30;
+            push @artConds, 'LOWER(c.name) IN (' . join(',', ('?') x @artistNames) . ')';
+            push @artBinds, @artistNames;
+        }
+        return [] unless @artConds;
+
+        my $libJoin   = length($libraryId || '') ? ' JOIN library_track lt ON lt.track = t.id' : '';
+        my $libWhere  = length($libraryId || '') ? ' AND lt.library = ?' : '';
+        my $compJoin  = $profile->{excludeCompilations} ? ' LEFT JOIN albums a ON a.id = t.album' : '';
+        my $compWhere = $profile->{excludeCompilations} ? ' AND (a.compilation IS NULL OR a.compilation = 0)' : '';
+        my $sql = "SELECT t.url FROM tracks t JOIN contributors c ON c.id = t.primary_artist${compJoin}${libJoin} "
+            . "WHERE t.audio = 1${libWhere}${compWhere} AND (" . join(' OR ', @artConds) . ') '
+            . 'LIMIT 2500';
+        my @binds;
+        push @binds, $libraryId if length($libraryId || '');
+        push @binds, @artBinds;
+        my $rows = eval { $dbh->selectall_arrayref($sql, undef, @binds) } || [];
+        my (@candUrls, %seenU);
+        for my $r (@$rows) {
+            my $u = ($r && defined $r->[0]) ? "$r->[0]" : '';
+            next if !length($u) || $seenU{$u}++ || !Plugins::OmniFlow::Plugin::_isLocalFileUrl($u);
+            push @candUrls, $u;
+        }
+        return [] unless @candUrls;
+        my $byUrl = Plugins::OmniFlow::Plugin::_batchFetchTracksByUrl(\@candUrls);
+        my @tracks;
+        for my $u (@candUrls) {
+            my $tr = $byUrl->{$u};
+            next unless $tr;
+            my $trArt = Plugins::OmniFlow::Plugin::_normalizeArtistKey(eval { $tr->artistName } || '');
+            next unless $trArt eq $normArtist;
+            push @tracks, $tr;
+        }
+        return \@tracks;
+    }
+
+    # Mock fallback when no SQLite $dbh exists
+    my @tracks;
+    my $rs = eval { Slim::Schema->can('search') ? Slim::Schema->search('Track') : undef };
+    if ($rs && $rs->can('next')) {
+        while (my $tr = $rs->next) {
+            next unless $tr && $tr->can('url') && defined $tr->url;
+            next unless Plugins::OmniFlow::Plugin::_isLocalFileUrl($tr->url);
+            my $trArt = Plugins::OmniFlow::Plugin::_normalizeArtistKey(eval { $tr->artistName } || '');
+            next unless $trArt eq $normArtist;
+            push @tracks, $tr;
+            last if scalar(@tracks) >= 2500;
+        }
+    }
+    return \@tracks;
+}
+
+sub _filterArtistHighlightTracks {
+    my ($tracksRef, $metaMap, $profile, $opts) = @_;
+    return ([], {}) unless $tracksRef && ref $tracksRef eq 'ARRAY' && @$tracksRef;
+    $profile ||= {};
+    $metaMap ||= {};
+    $opts    ||= {};
+
+    my $libraryId   = $opts->{libraryId} || '';
+    my $viewSet     = $opts->{viewSet};
+    if (!defined $viewSet && length($libraryId)) {
+        my @tIds = map { $_->can('id') ? $_->id : () } @$tracksRef;
+        $viewSet = Plugins::OmniFlow::Plugin::_batchFetchLibraryViewTrackIds($libraryId, \@tIds) if @tIds;
+    }
+    my $mixGenre    = $profile->{mixGenre};
+    my $seedGenre   = $opts->{seedGenre} || '';
+    my $minDur      = defined $profile->{minDurationSec} ? int($profile->{minDurationSec}) : 0;
+    my $maxDur      = defined $profile->{maxDurationSec} ? int($profile->{maxDurationSec}) : 0;
+    my $rawMinY     = defined $profile->{minYear} ? int($profile->{minYear}) : 0;
+    my $rawMaxY     = defined $profile->{maxYear} ? int($profile->{maxYear}) : 0;
+    my $minY        = ($rawMinY > 0 && $rawMaxY > 0 && $rawMinY > $rawMaxY) ? $rawMaxY : $rawMinY;
+    my $maxY        = ($rawMinY > 0 && $rawMaxY > 0 && $rawMinY > $rawMaxY) ? $rawMinY : $rawMaxY;
+    my $unkYearMode = $profile->{unknownYearMode} || 'allow';
+    my $repeatDays  = defined $profile->{trackRepeatDays} ? int($profile->{trackRepeatDays}) : 0;
+    my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
+    my $recentSongKeys = $opts->{recentSongKeys};
+    my $playlistSongKeys = $opts->{playlistSongKeys} || {};
+    my $minRating   = defined $profile->{minRating} ? int($profile->{minRating}) : 0;
+    my $unratedMode = $profile->{unratedMode} || 'exclude';
+    my $cacheOnly   = $opts->{dryRun} ? 1 : 0;
+    my $now         = $opts->{now} || time();
+    my $seedUrlSet  = $opts->{seedUrlSet} || {};
+
+    my @eligible;
+    my %isUnratedByUrl;
+    for my $tr (@$tracksRef) {
+        next unless $tr && $tr->can('url') && defined $tr->url;
+        my $u = $tr->url;
+        next if $seedUrlSet->{$u};
+        if (length($libraryId)) {
+            my $tid = $tr->can('id') ? $tr->id : undef;
+            my $allowed = (defined $tid && $viewSet) ? $viewSet->{$tid} : Plugins::OmniFlow::Plugin::_isTrackInLibraryView($tr, $libraryId);
+            next unless $allowed;
+        }
+        if ($mixGenre && length $seedGenre) {
+            my $cg = ($tr->can('genre') && $tr->genre) ? ($tr->genre->name || '') : '';
+            next if lc($cg) ne lc($seedGenre);
+        }
+        my $lmsPath = Plugins::OmniFlow::Plugin::_urlToFilePath($u);
+        next if Plugins::OmniFlow::Plugin::_isExcludedTrack($tr, $lmsPath, $profile);
+        my $secs = ($tr->can('secs') && defined $tr->secs) ? int($tr->secs) : 0;
+        next if $minDur > 0 && $secs > 0 && $secs < $minDur;
+        next if $maxDur > 0 && $secs > 0 && $secs > $maxDur;
+        if ($minY > 0 || $maxY > 0) {
+            my $yi = Plugins::OmniFlow::Plugin::_resolveEffectiveTrackYear($tr, $profile, $cacheOnly);
+            my $ty = int(($yi && $yi->{year}) || 0);
+            next if $ty <= 0 && $unkYearMode eq 'exclude' && !($yi && $yi->{pending});
+            next if $ty > 0 && $minY > 0 && $ty < $minY;
+            next if $ty > 0 && $maxY > 0 && $ty > $maxY;
+        }
+        if ($repeatDays > 0) {
+            my $lp = Plugins::OmniFlow::Filters::_getTrackLastPlayed($tr, $metaMap);
+            next if defined $lp && $lp > 0 && ($now - $lp) < ($repeatDays * 86400);
+        }
+        if ($dedupeSongs) {
+            my $sk = Plugins::OmniFlow::Plugin::_buildSongVersionKey(
+                ($tr->can('artistName') ? ($tr->artistName || '') : ''),
+                ($tr->can('title') ? ($tr->title || '') : '')
+            );
+            if ($sk) {
+                next if $playlistSongKeys->{$sk};
+                next if $repeatDays > 0 && $recentSongKeys && defined $recentSongKeys->{$sk} && ($now - $recentSongKeys->{$sk}) < ($repeatDays * 86400);
+            }
+        }
+        my $rating = Plugins::OmniFlow::Filters::_getTrackRating($tr, $metaMap);
+        my $isUnr = (!defined $rating || $rating <= 0) ? 1 : 0;
+        next if !$isUnr && $minRating > 0 && $rating < $minRating;
+        next if $isUnr && $unratedMode eq 'exclude';
+        $isUnratedByUrl{$u} = $isUnr;
+        push @eligible, $tr;
+    }
+    return (\@eligible, \%isUnratedByUrl);
+}
+
+sub _selectArtistHighlights {
+    my ($tracksRef, $metaMap, $profile, $voteByUrlRef, $dryRun) = @_;
+    return ([], {}, { artistKnown => 0, artistPending => 0, verifiedCount => 0, topLimit => 5, focusMode => 'artist_hits', cachedRanks => 0, needLb => 0, needDz => 0, needLfm => 0 })
+        unless $tracksRef && ref $tracksRef eq 'ARRAY' && @$tracksRef;
+    $metaMap      ||= {};
+    $profile      ||= {};
+    $voteByUrlRef ||= {};
+
+    my $topN = defined $profile->{artistTopLimit} ? int($profile->{artistTopLimit}) : 5;
+    $topN = 1   if $topN < 1;
+    $topN = 100 if $topN > 100;
+    my $blockLimit = ($topN > 15) ? 15 : $topN;
+    my $focusMode  = (($profile->{artistTrackFocus} || 'off') eq 'deep_cuts') ? 'deep_cuts' : 'artist_hits';
+    my $tasteSrc   = $profile->{tasteSource} || 'off';
+    my $tasteWt    = defined $profile->{tasteWeight} ? int($profile->{tasteWeight}) : 0;
+    $tasteWt = 0 if $tasteWt < 0;
+    $tasteWt = 100 if $tasteWt > 100;
+    my $tasteActive = ($tasteSrc ne 'off' && $tasteWt > 0) ? 1 : 0;
+    my $tasteNormW  = $tasteActive ? (0.25 * ($tasteWt / 100)) : 0;
+
+    my %bestBySong;
+    my @songKeysOrder;
+    my ($artistKnown, $artistPending, $verifiedCount, $cachedRanks) = (0, 0, 0, 0);
+    my ($needLb, $needDz, $needLfm) = (0, 0, 0);
+    my %rankConsCache;
+
+    for my $idx (0 .. $#$tracksRef) {
+        my $tr = $tracksRef->[$idx];
+        my $u  = eval { $tr->url } || '';
+        my $rating = Plugins::OmniFlow::Filters::_getTrackRating($tr, $metaMap);
+        my $hasRating = (defined $rating && $rating > 0) ? 1 : 0;
+        my $ratingVal = $hasRating ? int($rating) : 0;
+        my $af = Plugins::OmniFlow::ExternalData::_getArtistTrackRank($tr, $profile, $dryRun ? 1 : 0, \%rankConsCache) || {};
+        $artistKnown   = 1 if $af->{artistKnown};
+        $artistPending = 1 if $af->{pending};
+        $needLb        = 1 if $af->{needLb};
+        $needDz        = 1 if $af->{needDz};
+        $needLfm       = 1 if $af->{needLfm};
+        $cachedRanks++ if defined $af->{rank} && $af->{rank} > 0;
+
+        my $rank = (defined $af->{rank} && $af->{rank} > 0) ? int($af->{rank}) : undef;
+        my $inTopN = ($af->{inTopN} ? 1 : 0);
+        my $popInfo = eval { Plugins::OmniFlow::ExternalData::_getTrackPopularityScore($tr, { %$profile, popularitySource => ($profile->{popularitySource} || 'auto') }) };
+        my $popScore = ($popInfo && ref $popInfo eq 'HASH' && defined $popInfo->{score}) ? int($popInfo->{score}) : 0;
+        my $voteScore = (length($u) && defined $voteByUrlRef->{$u}) ? int($voteByUrlRef->{$u}) : 0;
+        my $tasteScore = 0;
+        my $tasteBasis = 'off';
+        if ($tasteActive) {
+            my $td = eval { Plugins::OmniFlow::ExternalData::_getTasteScoreDetails($tr, $profile) };
+            if ($td && ref $td eq 'HASH') {
+                $tasteScore = defined $td->{score} ? int($td->{score}) : 0;
+                $tasteBasis = $td->{basis} || 'artist';
+            }
+        }
+
+        my ($sSum, $wSum) = (0, 0);
+        if ($hasRating)      { $sSum += $ratingVal * 0.45;          $wSum += 0.45; }
+        if ($popScore > 0)   { $sSum += $popScore * 0.30;           $wSum += 0.30; }
+        if ($voteScore > 0)  { $sSum += $voteScore * 0.15;          $wSum += 0.15; }
+        if ($tasteScore > 0) { $sSum += $tasteScore * $tasteNormW;  $wSum += $tasteNormW; }
+        my $score = ($wSum > 0) ? ($sSum / $wSum) : 0;
+        $score += 3 if $hasRating && $popScore > 0;
+        my $secs = eval { $tr->can('secs') ? $tr->secs : 0 } || 0;
+        $score -= 25 if $secs > 0 && $secs < 60;
+
+        my $title = eval { $tr->can('title') ? ($tr->title || '') : '' };
+        my $isLiveOrAlt = ($title =~ /\b(?:live|acoustic|demo|karaoke|instrumental|remix)\b/i) ? 1 : 0;
+
+        my $tier;
+        if ($focusMode eq 'deep_cuts') {
+            if (!$inTopN) {
+                $tier = $artistKnown ? 0 : 1;
+            }
+            else {
+                $tier = 2;
+            }
+        }
+        else {
+            if ($inTopN) {
+                $tier = 0;
+            }
+            elsif ($artistKnown && defined $rank) {
+                $tier = 1;
+            }
+            else {
+                $tier = 2;
+            }
+        }
+
+        my $entry = {
+            track       => $tr,
+            url         => $u,
+            origIdx     => $idx,
+            tier        => $tier,
+            rank        => $rank,
+            inTopN      => $inTopN,
+            source      => ($af->{source} || 'none'),
+            ratingVal   => $ratingVal,
+            hasRating   => $hasRating,
+            isLiveOrAlt => $isLiveOrAlt,
+            popScore    => $popScore,
+            voteScore   => $voteScore,
+            tasteScore  => $tasteScore,
+            tasteBasis  => $tasteBasis,
+            score       => $score,
+        };
+
+        my $sk = Plugins::OmniFlow::Plugin::_buildSongVersionKey(
+            eval { $tr->can('artistName') ? ($tr->artistName || '') : '' },
+            $title
+        ) || $u || "idx:$idx";
+        if (!exists $bestBySong{$sk}) {
+            $bestBySong{$sk} = $entry;
+            push @songKeysOrder, $sk;
+        }
+        else {
+            my $cur = $bestBySong{$sk};
+            my $better = ($entry->{hasRating} <=> $cur->{hasRating})
+                || ($cur->{isLiveOrAlt} <=> $entry->{isLiveOrAlt})
+                || ($entry->{score} <=> $cur->{score});
+            $bestBySong{$sk} = $entry if $better > 0;
+        }
+    }
+
+    my @entries = map { $bestBySong{$_} } @songKeysOrder;
+    for my $e (@entries) {
+        if ($focusMode eq 'deep_cuts') {
+            $verifiedCount++ if !$e->{inTopN} && $artistKnown;
+        }
+        else {
+            $verifiedCount++ if $e->{inTopN};
+        }
+    }
+
+    @entries = sort {
+        ($a->{tier} <=> $b->{tier})
+        || (($focusMode eq 'artist_hits' && $a->{tier} <= 1 && defined($a->{rank}) && defined($b->{rank}))
+            ? ($a->{rank} <=> $b->{rank})
+            : 0)
+        || (($focusMode eq 'deep_cuts' && $a->{tier} == 2 && defined($a->{rank}) && defined($b->{rank}))
+            ? ($b->{rank} <=> $a->{rank})
+            : 0)
+        || ($b->{hasRating} <=> $a->{hasRating})
+        || ($b->{score} <=> $a->{score})
+        || ($a->{isLiveOrAlt} <=> $b->{isLiveOrAlt})
+        || ($a->{origIdx} <=> $b->{origIdx})
+    } @entries;
+
+    my $take = scalar(@entries) < $blockLimit ? scalar(@entries) : $blockLimit;
+    my @picked = $take > 0 ? @entries[0 .. ($take - 1)] : ();
+    my (@outTracks, %infoByUrl);
+    for my $e (@picked) {
+        push @outTracks, $e->{track};
+        $infoByUrl{$e->{url}} = {
+            acoustic   => $e->{voteScore},
+            score      => int($e->{score} + 0.5),
+            pop        => $e->{popScore},
+            vote       => $e->{voteScore},
+            taste      => $e->{tasteScore},
+            tasteBasis => $e->{tasteBasis},
+            rank       => $e->{rank},
+            inTopN     => $e->{inTopN},
+            tier       => $e->{tier},
+            focusSrc   => $e->{source},
+        } if length $e->{url};
+    }
+
+    return (
+        \@outTracks,
+        \%infoByUrl,
+        {
+            artistKnown   => $artistKnown,
+            artistPending => $artistPending,
+            verifiedCount => $verifiedCount,
+            cachedRanks   => $cachedRanks,
+            needLb        => $needLb,
+            needDz        => $needDz,
+            needLfm       => $needLfm,
+            topLimit      => $topN,
+            blockLimit    => $blockLimit,
+            focusMode     => $focusMode,
+            eligibleTotal => scalar(@entries),
+        }
+    );
+}
+
+sub _finalizeArtistHighlightsSelection {
+    my ($state) = @_;
+    my $log       = Plugins::OmniFlow::Plugin::_log();
+    my $client    = $state->{client};
+    my $profile   = $state->{profile} || Plugins::OmniFlow::Plugin::_buildLegacyProfile();
+    my $libraryId = $state->{libraryId} || '';
+    my @seeds     = $state->{seeds} ? @{$state->{seeds}} : ();
+    my $primarySeed = $seeds[0];
+
+    Plugins::OmniFlow::ExternalData::_refreshPopularityCacheIfNeeded($profile) if !$state->{dryRun};
+
+    my ($cdArtists) = _buildAlbumCooldownSets(
+        \@seeds,
+        $state->{dryRun} ? ($state->{dryRunHistory} || []) : undef,
+        $profile,
+        $client
+    );
+    my %seedArtists;
+    my %seedUrlSet = %{ $state->{seedUrlSet} || {} };
+    for my $st (@seeds) {
+        next unless $st;
+        $seedUrlSet{$st->url} = 1 if $st->can('url') && defined $st->url;
+        if ($st->can('artistName')) {
+            my $sk = Plugins::OmniFlow::Plugin::_normalizeArtistKey($st->artistName || '');
+            $seedArtists{$sk} = 1 if length $sk;
+        }
+    }
+
+    my @seedGenres;
+    my %seenG;
+    for my $stTr (@seeds) {
+        for my $gn (Plugins::OmniFlow::Plugin::_getTrackGenreNames($stTr)) {
+            next unless defined $gn && length $gn;
+            my $gk = lc($gn);
+            next if $seenG{$gk}++;
+            push @seedGenres, $gn;
+        }
+    }
+    my $seedGenre = ($profile->{mixGenre} && @seedGenres) ? $seedGenres[0] : '';
+
+    my $repeatDays  = defined $profile->{trackRepeatDays} ? int($profile->{trackRepeatDays}) : 0;
+    my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
+    my $recentSongKeys = ($dedupeSongs && $repeatDays > 0)
+        ? ($state->{recentSongKeys}{$repeatDays} ||= Plugins::OmniFlow::Plugin::_batchFetchRecentSongKeys($repeatDays))
+        : undef;
+    my %playlistSongKeys;
+    if ($dedupeSongs) {
+        for my $stTr (@seeds) {
+            next unless $stTr && $stTr->can('artistName');
+            my $sk = Plugins::OmniFlow::Plugin::_buildSongVersionKey($stTr->artistName || '', $stTr->can('title') ? ($stTr->title || '') : '');
+            $playlistSongKeys{$sk} = 1 if length $sk;
+        }
+    }
+
+    my $filterOpts = {
+        libraryId        => $libraryId,
+        seedGenre        => $seedGenre,
+        recentSongKeys   => $recentSongKeys,
+        playlistSongKeys => \%playlistSongKeys,
+        seedUrlSet       => \%seedUrlSet,
+        now              => time(),
+        dryRun           => $state->{dryRun} ? 1 : 0,
+    };
+
+    my $artistVotes = $state->{artistVotes} || {};
+    my @rankedArtists = sort {
+        (($b->{bestScore} + ($b->{votes} * 4)) <=> ($a->{bestScore} + ($a->{votes} * 4)))
+        || ($b->{votes} <=> $a->{votes})
+        || (lc($a->{artistName} || '') cmp lc($b->{artistName} || ''))
+    } values %$artistVotes;
+
+    my %exclArtistMap = map {
+        my $k = Plugins::OmniFlow::Plugin::_normalizeArtistKey($_);
+        length($k) ? ($k => 1) : ()
+    } split(/[\r\n,;]+/, ($profile->{excludedArtists} || ''));
+
+    my $topN = defined $profile->{artistTopLimit} ? int($profile->{artistTopLimit}) : 5;
+    $topN = 1 if $topN < 1;
+    $topN = 100 if $topN > 100;
+    my $blockLimit = ($topN > 15) ? 15 : $topN;
+    my $focusMode  = (($profile->{artistTrackFocus} || 'off') eq 'deep_cuts') ? 'deep_cuts' : 'artist_hits';
+
+    my ($lbQ, $dzQ, $lfmQ) = (0, 0, 0);
+    my @eligiblePool;
+    my $inspected = 0;
+
+    my $evaluateArtistCandidate = sub {
+        my ($cand, $srcLabel) = @_;
+        my $ak = $cand->{artistKey} || '';
+        return 0 unless length $ak;
+        return 0 if $seedArtists{$ak} || ($cdArtists && $cdArtists->{$ak}) || $exclArtistMap{$ak};
+        my $rawTracks = _getLocalTracksForArtist($cand->{artistName}, $libraryId, $profile);
+        return 0 unless $rawTracks && @$rawTracks;
+        my @urls = map { $_->url } grep { $_ && $_->can('url') && defined $_->url } @$rawTracks;
+        my $metaMap = @urls ? Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(\@urls) : {};
+        my ($eligTracks) = _filterArtistHighlightTracks($rawTracks, $metaMap, $profile, $filterOpts);
+        return 0 unless $eligTracks && @$eligTracks;
+
+        my ($picked, $hlInfoByUrl, $sum) = _selectArtistHighlights($eligTracks, $metaMap, $profile, $cand->{voteByUrl} || {}, $state->{dryRun} ? 1 : 0);
+        return 0 unless $picked && @$picked;
+
+        if ($sum->{artistPending} && !$state->{dryRun}) {
+            my $repTr = $eligTracks->[0];
+            if ($sum->{needLb} && $lbQ < 12) {
+                $lbQ += Plugins::OmniFlow::ExternalData::_queueListenBrainzArtistTopFetch($cand->{artistName}, $repTr);
+            }
+            if ($sum->{needDz} && $dzQ < 12) {
+                $dzQ += Plugins::OmniFlow::ExternalData::_queueDeezerArtistTopFetch($cand->{artistName}, $repTr);
+            }
+            if ($sum->{needLfm} && $lfmQ < 8) {
+                $lfmQ += Plugins::OmniFlow::ExternalData::_queueLastFmArtistPopularityFetch($cand->{artistName});
+            }
+        }
+
+        my $eligCount   = int($sum->{eligibleTotal} || scalar(@$eligTracks));
+        my $fillRatio   = $blockLimit > 0 ? (($eligCount < $blockLimit ? $eligCount : $blockLimit) / $blockLimit) : 1;
+        my $covBonus    = 25 * $fillRatio;
+        my $readyBonus  = ($sum->{verifiedCount} > 0) ? 15 : ($sum->{artistKnown} ? 6 : 0);
+        my $rSum = 0;
+        my $rCnt = 0;
+        my ($tSum, $tCnt) = (0, 0);
+        for my $pTr (@$picked) {
+            my $u = $pTr->url;
+            my $r = Plugins::OmniFlow::Filters::_getTrackRating($pTr, $metaMap);
+            if (defined $r && $r > 0) { $rSum += $r; $rCnt++; }
+            my $inf = $hlInfoByUrl->{$u};
+            if ($inf && ($inf->{taste} || 0) > 0) { $tSum += $inf->{taste}; $tCnt++; }
+        }
+        my $avgRat   = $rCnt > 0 ? ($rSum / $rCnt) : 0;
+        my $avgTaste = $tCnt > 0 ? ($tSum / $tCnt) : 0;
+        my $tasteWt  = defined $profile->{tasteWeight} ? int($profile->{tasteWeight}) : 0;
+        my $voteB    = ($cand->{votes} || 1);
+        $voteB = 5 if $voteB > 5;
+        my $matchScore = (($cand->{bestScore} || 50) * 0.55)
+            + ($voteB * 4)
+            + $covBonus
+            + $readyBonus
+            + ($avgRat * 0.20)
+            + ($avgTaste * 0.20 * ($tasteWt / 100));
+
+        push @eligiblePool, {
+            cand        => $cand,
+            picked      => $picked,
+            hlInfoByUrl => $hlInfoByUrl,
+            summary     => $sum,
+            avgRating   => $rCnt > 0 ? int($avgRat + 0.5) : undef,
+            avgTaste    => int($avgTaste + 0.5),
+            matchScore  => $matchScore,
+            source      => $srcLabel,
+        };
+        return 1;
+    };
+
+    for my $cand (@rankedArtists) {
+        last if $inspected >= 25 || scalar(@eligiblePool) >= 12;
+        $inspected++;
+        $evaluateArtistCandidate->($cand, 'mix_engine');
+    }
+
+    # Local fallback via cached similar artists if MusicIP/Bliss yielded no eligible artist
+    if (!@eligiblePool && ($profile->{fallbackBehavior} || 'retry_next_seed') ne 'stop_strict') {
+        my $repName = ($primarySeed && $primarySeed->can('artistName')) ? ($primarySeed->artistName || '') : '';
+        if (length $repName) {
+            my $simList = Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists('auto', $repName, $state->{dryRun} ? 1 : 0);
+            for my $simArt (@{ $simList || [] }) {
+                last if scalar(@eligiblePool) >= 5;
+                my $sk = Plugins::OmniFlow::Plugin::_normalizeArtistKey($simArt || '');
+                next unless length($sk);
+                $evaluateArtistCandidate->({
+                    artistKey  => $sk,
+                    artistName => $simArt,
+                    votes      => 1,
+                    bestScore  => 55,
+                    voteByUrl  => {},
+                }, 'similar_artist');
+            }
+        }
+    }
+
+    my $popQueued = $lbQ + $dzQ + $lfmQ;
+    if (@eligiblePool) {
+        @eligiblePool = sort {
+            ($b->{matchScore} <=> $a->{matchScore})
+            || (scalar(@{$b->{picked}}) <=> scalar(@{$a->{picked}}))
+            || (lc($a->{cand}{artistName} || '') cmp lc($b->{cand}{artistName} || ''))
+        } @eligiblePool;
+
+        my $win = $eligiblePool[0];
+        my $pickedTracks = $win->{picked};
+        my $hlInfoByUrl  = $win->{hlInfoByUrl};
+        my $sum          = $win->{summary};
+        $state->{selected} = $pickedTracks;
+        $state->{scoreByUrl} ||= {};
+
+        for my $pTr (@$pickedTracks) {
+            my $u = $pTr->url;
+            my $inf = $hlInfoByUrl->{$u} || {};
+            $state->{scoreByUrl}{$u} = {
+                acoustic   => int(($win->{cand}{bestScore} || 0) + 0.5),
+                taste      => int(($inf->{taste} || 0) + 0.5),
+                tasteBasis => $inf->{tasteBasis} || 'off',
+                pop        => int(($inf->{pop} || 0) + 0.5),
+                total      => int(($inf->{score} || $win->{matchScore} || 0) + 0.5),
+                route      => "artist_highlights:$focusMode:$win->{source}",
+            };
+            my $rkTxt = defined($inf->{rank}) ? "#$inf->{rank}" : ($sum->{artistPending} ? 'warming' : 'unranked');
+            $log->info(sprintf(
+                'Accepted Artist Highlight track "%s" by %s (focus=%s, rank=%s/%s, score=%d)',
+                ($pTr->can('title') ? ($pTr->title || $u) : $u),
+                $win->{cand}{artistName},
+                $focusMode,
+                $rkTxt,
+                ($inf->{focusSrc} || 'local'),
+                int(($inf->{score} || 0) + 0.5)
+            ));
+        }
+
+        $state->{roundRunnerUps} ||= [];
+        for my $ruIdx (1 .. $#eligiblePool) {
+            last if scalar(@{$state->{roundRunnerUps}}) >= 5;
+            my $ru   = $eligiblePool[$ruIdx];
+            my $ruTr = $ru->{picked} && $ru->{picked}[0];
+            next unless $ruTr && $ruTr->can('url');
+            my $si = {
+                acoustic   => int(($ru->{cand}{bestScore} || 0) + 0.5),
+                taste      => int(($ru->{avgTaste} || 0) + 0.5),
+                tasteBasis => 'artist',
+                pop        => 0,
+                total      => int(($ru->{matchScore} || 0) + 0.5),
+                route      => 'artist_highlights:runner_up',
+            };
+            push @{$state->{roundRunnerUps}}, Plugins::OmniFlow::Plugin::_buildCandidateEntry($ruTr, $si, $ru->{avgRating});
+        }
+
+        $state->{explorationNote} = sprintf(
+            'Artist Highlights "%s" (%d/%d tracks, %s topN=%d, cachedRanks=%d, source=%s)',
+            $win->{cand}{artistName},
+            scalar(@$pickedTracks),
+            ($sum->{eligibleTotal} || scalar(@$pickedTracks)),
+            $focusMode,
+            $topN,
+            ($sum->{cachedRanks} || 0),
+            $win->{source}
+        ) if !length($state->{explorationNote} || '');
+
+        $log->info(sprintf(
+            'Artist highlights selected: "%s" (%d/%d tracks, focus=%s, topN=%d, match=%.1f, votes=%d, cachedRanks=%d, popQueued=%d, source=%s)',
+            $win->{cand}{artistName},
+            scalar(@$pickedTracks),
+            ($sum->{eligibleTotal} || scalar(@$pickedTracks)),
+            $focusMode,
+            $topN,
+            $win->{matchScore},
+            ($win->{cand}{votes} || 0),
+            ($sum->{cachedRanks} || 0),
+            $popQueued,
+            $win->{source}
+        ));
+    }
+    else {
+        $state->{selected} = [];
+        $log->info(sprintf(
+            'No eligible artist found for Artist Highlights (voted=%d, popQueued=%d); returning empty selection safely',
+            scalar(@rankedArtists),
+            $popQueued
+        ));
+    }
+
+    if ($state->{dryRun}) {
+        Plugins::OmniFlow::Plugin::_finalizeDryRunRound($state);
+        return;
+    }
+    my $outUrls = Plugins::OmniFlow::Plugin::_recordFinalizedRound($state);
+    $state->{cb}->($client, $outUrls) if $state->{cb};
+}
+
 1;

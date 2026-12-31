@@ -847,12 +847,28 @@ PLUGIN_OMNIFLOW_LB_USERNAME
 	IT	Username ListenBrainz
 
 PLUGIN_OMNIFLOW_LB_USERNAME_DESC
-	EN	Public ListenBrainz username (no API key required).
-	NL	Publieke ListenBrainz-gebruikersnaam (geen API-key nodig).
-	DE	Öffentlicher ListenBrainz-Benutzername (kein API-Key nötig).
-	FR	Nom d'utilisateur ListenBrainz public (aucune clé API requise).
-	ES	Usuario público de ListenBrainz (no requiere clave API).
-	IT	Username ListenBrainz pubblico (nessuna chiave API richiesta).
+	EN	Public ListenBrainz username (no API key required for taste profiles).
+	NL	Publieke ListenBrainz-gebruikersnaam (geen API-key nodig voor smaakprofielen).
+	DE	Öffentlicher ListenBrainz-Benutzername (kein API-Key für Geschmacksprofile nötig).
+	FR	Nom d'utilisateur ListenBrainz public (aucune clé API requise pour les goûts).
+	ES	Usuario público de ListenBrainz (no requiere clave API para perfiles).
+	IT	Username ListenBrainz pubblico (nessuna chiave API richiesta per i gusti).
+
+PLUGIN_OMNIFLOW_LB_TOKEN
+	EN	ListenBrainz User Token (optional)
+	NL	ListenBrainz User Token (optioneel)
+	DE	ListenBrainz User-Token (optional)
+	FR	Jeton ListenBrainz (optionnel)
+	ES	Token ListenBrainz (opcional)
+	IT	Token ListenBrainz (opzionale)
+
+PLUGIN_OMNIFLOW_LB_TOKEN_DESC
+	EN	Optional user token from listenbrainz.org/settings for artist popularity on cache misses; without it, OmniFlow uses Deezer & Last.fm automatically.
+	NL	Optionele user token van listenbrainz.org/settings voor artiest-populariteit bij cache-misses; zonder token gebruikt OmniFlow automatisch Deezer & Last.fm.
+	DE	Optionaler User-Token von listenbrainz.org/settings für Künstler-Popularität bei Cache-Misses; ohne Token nutzt OmniFlow automatisch Deezer & Last.fm.
+	FR	Jeton optionnel (listenbrainz.org/settings) pour la popularité par artiste hors cache ; sans jeton, Deezer et Last.fm prennent le relais.
+	ES	Token opcional de listenbrainz.org/settings para popularidad de artista sin caché; sin token, usa Deezer y Last.fm automáticamente.
+	IT	Token opzionale da listenbrainz.org/settings per la popolarità artista fuori cache; senza token, usa Deezer e Last.fm.
 
 PLUGIN_OMNIFLOW_LFM_USERNAME
 	EN	Last.fm username
@@ -1423,12 +1439,12 @@ PLUGIN_OMNIFLOW_ADDED_UNIT_YEARS
 	IT	Anni
 
 PLUGIN_OMNIFLOW_SEC_ALBUM_MODE
-	EN	Album Mode
-	NL	Albummodus
-	DE	Album-Modus
-	FR	Mode album
-	ES	Modo álbum
-	IT	Modalità album
+	EN	Playback Mode
+	NL	Afspeelmodus
+	DE	Wiedergabemodus
+	FR	Mode de lecture
+	ES	Modo de reproducción
+	IT	Modalità riproduzione
 
 PLUGIN_OMNIFLOW_PLAYBACK_MODE
 	EN	Playback mode
@@ -1439,12 +1455,12 @@ PLUGIN_OMNIFLOW_PLAYBACK_MODE
 	IT	Modalità riproduzione
 
 PLUGIN_OMNIFLOW_PLAYBACK_MODE_DESC
-	EN	Play individual matching tracks (default) or complete albums based on the track or full album you just played.
-	NL	Speel losse passende nummers (standaard) of hele albums op basis van het laatst gespeelde nummer of album.
-	DE	Spielt einzelne passende Titel (Standard) oder ganze Alben basierend auf dem zuletzt gespielten Titel oder Album.
-	FR	Joue des titres individuels (par défaut) ou des albums complets selon le titre ou l'album écouté.
-	ES	Reproduce pistas individuales (predeterminado) o álbumes completos según la pista o el álbum escuchado.
-	IT	Riproduce brani singoli (predefinito) o album completi in base al brano o album ascoltato.
+	EN	Choose individual tracks, full albums, top album highlights, or a Top-N block of one artist per round.
+	NL	Kies losse nummers, hele albums, album-highlights of per ronde een Top-N blok van één artiest.
+	DE	Wähle einzelne Titel, ganze Alben, Album-Highlights oder pro Runde einen Top-N-Block eines Künstlers.
+	FR	Choisissez des titres individuels, des albums complets, les temps forts d'un album ou un bloc Top-N d'un artiste par tour.
+	ES	Elige pistas individuales, álbumes completos, destacados del álbum o un bloque Top-N de un artista por ronda.
+	IT	Scegli brani singoli, album completi, highlight dell'album o un blocco Top-N di un artista per turno.
 
 PLUGIN_OMNIFLOW_PLAYBACK_MODE_TRACKS
 	EN	Tracks (default)
@@ -1469,6 +1485,14 @@ PLUGIN_OMNIFLOW_PLAYBACK_MODE_HIGHLIGHTS
 	FR	Temps forts d'album
 	ES	Destacados del álbum
 	IT	Highlight dell'album
+
+PLUGIN_OMNIFLOW_PLAYBACK_MODE_ARTIST_HIGHLIGHTS
+	EN	Artist highlights (Top-N per artist)
+	NL	Artiest-highlights (Top-N per artiest)
+	DE	Künstler-Highlights (Top-N pro Künstler)
+	FR	Temps forts d'artiste (Top-N)
+	ES	Destacados del artista (Top-N)
+	IT	Highlight artista (Top-N)
 
 PLUGIN_OMNIFLOW_ALBUM_HIGHLIGHTS_COUNT
 	EN	Highlights per album
@@ -1709,6 +1733,70 @@ PLUGIN_OMNIFLOW_ALBUM_POP_NOTE
 	FR	En modes album : Préférer les hits favorise les albums avec hits; Hits uniquement vérifie le meilleur hit (sans bloquer pendant la mise en cache). Album Highlights récupère les scores manquants en arrière-plan.
 	ES	En modos de álbum: Preferir éxitos prioriza álbumes con éxitos; Solo éxitos comprueba el mayor éxito (sin bloquear durante la caché). Destacados consulta los datos faltantes en segundo plano.
 	IT	Nelle modalità album: Preferisci hit favorisce album con hit; Solo hit controlla la hit più forte (senza bloccare durante la cache). Album Highlights recupera i dati mancanti in background.
+
+PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS
+	EN	Artist focus (Hits / Deep Cuts)
+	NL	Artiest-focus (Hits / Deep Cuts)
+	DE	Künstler-Fokus (Hits / Deep Cuts)
+	FR	Focus artiste (Hits / Deep Cuts)
+	ES	Enfoque de artista (Hits / Deep Cuts)
+	IT	Focus artista (Hits / Deep Cuts)
+
+PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_DESC
+	EN	In Tracks mode: prefers matching tracks across all artists (falls back safely unless Stop strict is set). In Artist highlights mode: chooses whether each artist block queues Top-N hits or Deep Cuts into the playlist.
+	NL	In Nummers-modus: geeft voorkeur aan passende nummers over alle artiesten (met veilige terugval tenzij Stop streng is gekozen). In Artiest-highlights: kiest of het blok per artiest de Top-N hits of juist Deep Cuts in de playlist zet.
+	DE	Im Track-Modus: bevorzugt passende Titel über alle Künstler (mit sicherem Fallback außer bei Stop streng). Bei Künstler-Highlights: wählt, ob pro Künstler Top-N-Hits oder Deep Cuts eingereiht werden.
+	FR	En mode Titres : privilégie les titres correspondants (avec repli sûr sauf si Arrêt strict). En Temps forts d'artiste : choisit si chaque bloc d'artiste ajoute les Top-N hits ou Deep Cuts.
+	ES	En modo Pistas: prioriza las pistas coincidentes (con respaldo seguro salvo Parada estricta). En Destacados del artista: elige si cada bloque añade Top-N éxitos o Deep Cuts.
+	IT	In modalità Brani: privilegia i brani corrispondenti (con fallback sicuro salvo Stop rigido). In Highlight artista: sceglie se ogni blocco accoda le Top-N hit o Deep Cuts.
+
+PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_OFF
+	EN	Off (all tracks)
+	NL	Uit (alle nummers)
+	DE	Aus (alle Titel)
+	FR	Désactivé (tous les titres)
+	ES	Desactivado (todas las pistas)
+	IT	Disattivato (tutti i brani)
+
+PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_HITS
+	EN	Prefer artist hits (Top-N per artist)
+	NL	Voorkeur voor artiest-hits (Top-N per artiest)
+	DE	Künstler-Hits bevorzugen (Top-N pro Künstler)
+	FR	Privilégier les hits d'artiste (Top-N)
+	ES	Preferir éxitos del artista (Top-N)
+	IT	Preferisci hit dell'artista (Top-N)
+
+PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_DEEP
+	EN	Prefer Deep Cuts (exclude Top-N hits)
+	NL	Voorkeur voor Deep Cuts (buiten Top-N)
+	DE	Deep Cuts bevorzugen (ohne Top-N-Hits)
+	FR	Privilégier les Deep Cuts (hors Top-N)
+	ES	Preferir Deep Cuts (excluir Top-N)
+	IT	Preferisci Deep Cuts (escludi Top-N)
+
+PLUGIN_OMNIFLOW_ARTIST_TOP_LIMIT
+	EN	Tracks / hits per artist (Top-N)
+	NL	Aantal nummers per artiest (Top-N)
+	DE	Titel / Hits pro Künstler (Top-N)
+	FR	Titres / hits par artiste (Top-N)
+	ES	Pistas / éxitos por artista (Top-N)
+	IT	Brani / hit per artista (Top-N)
+
+PLUGIN_OMNIFLOW_ARTIST_TOP_LIMIT_DESC
+	EN	Number of top tracks per artist counted as hits (1-100, default 5). Also sets how many tracks (up to 15) are queued per artist in Artist highlights mode.
+	NL	Aantal topnummers per artiest dat als hits telt (1-100, standaard 5). Bepaalt in Artiest-highlights ook hoeveel nummers (max 15) van de artiest in de playlist komen.
+	DE	Anzahl der Top-Titel pro Künstler (1-100, Standard 5). Bestimmt bei Künstler-Highlights auch die Titelanzahl pro Künstler (max. 15).
+	FR	Nombre de titres classés comme hits par artiste (1-100, défaut 5). Définit aussi le nombre de titres (max 15) en mode Temps forts d'artiste.
+	ES	Cantidad de canciones principales por artista (1-100, pred. 5). También define cuántas pistas (máx. 15) se añaden en Destacados del artista.
+	IT	Numero di brani migliori per artista (1-100, pred. 5). Definisce anche quanti brani (max 15) accodare in Highlight artista.
+
+PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_ALBUM_NOTE
+	EN	Tracks / Artist highlights mode only - disabled in album modes.
+	NL	Alleen bij Nummers of Artiest-highlights - uitgeschakeld in albummodi.
+	DE	Nur im Track- oder Künstler-Highlights-Modus - in Alben-Modi deaktiviert.
+	FR	Mode titres ou Temps forts d'artiste uniquement - désactivé en modes album.
+	ES	Solo en modo pistas o Destacados del artista - desactivado en modos álbum.
+	IT	Solo in modalità brani o Highlight artista - disattivato nelle modalità album.
 
 PLUGIN_OMNIFLOW_SEC_YEAR
 	EN	Year & Decade Filter
@@ -2782,6 +2870,14 @@ PLUGIN_OMNIFLOW_REASON_NOT_POPULAR
 	ES	Popularidad muy baja
 	IT	Popolarità troppo bassa
 
+PLUGIN_OMNIFLOW_REASON_ARTIST_FOCUS
+	EN	Artist Hits / Deep Cuts filter
+	NL	Artiest-hits / Deep Cuts-filter
+	DE	Künstler-Hits / Deep Cuts-Filter
+	FR	Filtre Hits d'artiste / Deep Cuts
+	ES	Filtro Hits / Deep Cuts de artista
+	IT	Filtro Hit artista / Deep Cuts
+
 PLUGIN_OMNIFLOW_REASON_UNRATED
 	EN	Unrated excluded
 	NL	Onbeoordeeld uitgesloten
@@ -2805,6 +2901,30 @@ PLUGIN_OMNIFLOW_REASON_DUPS
 	FR	Piste en double
 	ES	Pista duplicada
 	IT	Brano duplicato
+
+PLUGIN_OMNIFLOW_SCORE_ARTIST_RANK
+	EN	Rank
+	NL	Rang
+	DE	Rang
+	FR	Rang
+	ES	Puesto
+	IT	Pos.
+
+PLUGIN_OMNIFLOW_ROUTE_SIMILAR
+	EN	similar artist
+	NL	vergelijkbare artiest
+	DE	ähnlicher Interpret
+	FR	artiste similaire
+	ES	artista similar
+	IT	artista simile
+
+PLUGIN_OMNIFLOW_ROUTE_FOCUS_FALLBACK
+	EN	focus fallback
+	NL	focus-terugval
+	DE	Fokus-Fallback
+	FR	repli focus
+	ES	respaldo enfoque
+	IT	ripiego focus
 
 PLUGIN_OMNIFLOW_SEC_BACKUP
 	EN	Backup & restore

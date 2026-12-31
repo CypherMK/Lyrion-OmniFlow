@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.6.1';
+our $VERSION = '1.6.2';
 
 use Encode ();
 use Scalar::Util qw(blessed refaddr weaken);
@@ -128,12 +128,13 @@ sub initPlugin {
         tasteRange           => 'year',
         tasteLevel           => 'artist',
         listenbrainzUsername => '',
+        listenbrainzToken    => '',
         lastfmUsername       => '',
         lastfmApiKey         => '',
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order"}]',
     });
 
     if (main::WEBUI) {
@@ -410,6 +411,8 @@ sub _buildLegacyProfile {
         popularityMode       => 'off',
         popularityStrictness => 'normal',
         popularitySource     => 'auto',
+        artistTrackFocus     => 'off',
+        artistTopLimit       => 5,
         libraryViewMode      => $prefs->get('libraryViewMode') || 'all',
         libraryViewId        => $prefs->get('libraryViewId') || '',
         ratingBiasTarget     => 80,
@@ -482,8 +485,9 @@ sub _sanitizeProfile {
         albumMaxSeedTracks   => [1, 30],
         albumRepeatMaxPct    => [0, 100],
         albumHighlightsCount => [1, 12],
+        artistTopLimit       => [1, 100],
     );
-    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown genreCooldown driftStrength seedJumpInterval genreJourneySteps maxRetries tasteWeight ratingBiasTarget ratingBiasPct lastPlayedBiasStrength playCountBiasStrength addedBiasStrength addedWindowValue albumMinTracks albumMaxTracks albumMaxSeedTracks albumRepeatMaxPct albumHighlightsCount)) {
+    for my $numKey (qw(minRating unratedRatioCount unratedRatioInterval trackRepeatDays minDurationSec maxDurationSec minYear maxYear mixSize tracksToAdd style variety rejectSize artistCooldown albumCooldown trackCooldown genreCooldown driftStrength seedJumpInterval genreJourneySteps maxRetries tasteWeight ratingBiasTarget ratingBiasPct lastPlayedBiasStrength playCountBiasStrength addedBiasStrength addedWindowValue albumMinTracks albumMaxTracks albumMaxSeedTracks albumRepeatMaxPct albumHighlightsCount artistTopLimit)) {
         my $v = $merged{$numKey};
         my $hadNumeric = (defined $v && $v =~ /^-?\d+(?:\.\d+)?$/) ? 1 : 0;
         my $rawInt = $hadNumeric ? int($v) : ($base->{$numKey} || 0);
@@ -517,7 +521,7 @@ sub _sanitizeProfile {
     for my $boolKey (qw(dedupeSongVersions excludeCompilations mixGenre genreFamilies)) {
         $merged{$boolKey} = $merged{$boolKey} ? 1 : 0;
     }
-    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords excludedTracks fallbackBehavior tasteSource tasteRange tasteLevel popularityMode popularityStrictness popularitySource unknownYearMode yearSource libraryViewMode libraryViewId unratedMode journeyMode genreJourney lastPlayedBiasMode playCountBiasMode addedBiasMode addedWindowUnit playbackMode albumLibraryViewMode albumFallbackMode albumHighlightsOrder)) {
+    for my $strKey (qw(excludedGenres excludedArtists excludedPathPatterns excludedTitleKeywords excludedTracks fallbackBehavior tasteSource tasteRange tasteLevel popularityMode popularityStrictness popularitySource artistTrackFocus unknownYearMode yearSource libraryViewMode libraryViewId unratedMode journeyMode genreJourney lastPlayedBiasMode playCountBiasMode addedBiasMode addedWindowUnit playbackMode albumLibraryViewMode albumFallbackMode albumHighlightsOrder)) {
         $merged{$strKey} = defined $merged{$strKey} ? "$merged{$strKey}" : ($base->{$strKey} || '');
     }
     $merged{genreJourney} = substr($merged{genreJourney}, 0, 500) if length($merged{genreJourney}) > 500;
@@ -525,6 +529,7 @@ sub _sanitizeProfile {
     $merged{popularityMode} = 'off' unless $merged{popularityMode} =~ /^(?:off|prefer|only)$/;
     $merged{popularityStrictness} = 'normal' unless $merged{popularityStrictness} =~ /^(?:relaxed|normal|strict)$/;
     $merged{popularitySource} = 'auto' unless $merged{popularitySource} =~ /^(?:auto|deezer|lastfm|listenbrainz|both)$/;
+    $merged{artistTrackFocus} = 'off' unless $merged{artistTrackFocus} =~ /^(?:off|artist_hits|deep_cuts)$/;
     $merged{unknownYearMode} = 'allow' unless $merged{unknownYearMode} =~ /^(?:allow|exclude)$/;
     $merged{yearSource} = 'tag_then_musicbrainz' unless $merged{yearSource} =~ /^(?:tag|tag_then_musicbrainz|musicbrainz_first)$/;
     $merged{journeyMode} = 'off' unless $merged{journeyMode} =~ /^(?:off|drift|seed_jump|genre_journey)$/;
@@ -532,7 +537,7 @@ sub _sanitizeProfile {
     $merged{playCountBiasMode} = 'off' unless $merged{playCountBiasMode} =~ /^(?:off|lower|higher)$/;
     $merged{addedBiasMode} = 'off' unless $merged{addedBiasMode} =~ /^(?:off|newer|older)$/;
     $merged{addedWindowUnit} = 'years' unless $merged{addedWindowUnit} =~ /^(?:months|years)$/;
-    $merged{playbackMode} = 'tracks' unless $merged{playbackMode} =~ /^(?:tracks|albums|album_highlights)$/;
+    $merged{playbackMode} = 'tracks' unless $merged{playbackMode} =~ /^(?:tracks|albums|album_highlights|artist_highlights)$/;
     $merged{albumLibraryViewMode} = 'all' unless $merged{albumLibraryViewMode} =~ /^(?:all|any)$/;
     $merged{albumFallbackMode} = 'auto_then_genre' unless $merged{albumFallbackMode} =~ /^(?:off|genre|lastfm_then_genre|listenbrainz_then_genre|auto_then_genre)$/;
     $merged{albumHighlightsOrder} = 'album_order' unless $merged{albumHighlightsOrder} =~ /^(?:album_order|score)$/;
@@ -2190,7 +2195,7 @@ sub dontStopTheMusic {
 
         # Trigger background taste and popularity cache refresh without blocking DSTM
         _refreshTasteCacheIfNeeded($profile);
-        if (($profile->{popularityMode} || 'off') ne 'off' || ($profile->{playbackMode} || 'tracks') eq 'album_highlights') {
+        if (($profile->{popularityMode} || 'off') ne 'off' || ($profile->{playbackMode} || 'tracks') eq 'album_highlights' || ($profile->{playbackMode} || 'tracks') eq 'artist_highlights') {
             _refreshPopularityCacheIfNeeded($profile);
         }
 
@@ -2330,6 +2335,7 @@ sub dontStopTheMusic {
 
         my ($isAlbumMode, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries) =
             Plugins::OmniFlow::Albums::_prepareAlbumContext($seedTracks, $profile);
+        my $isArtistHighlightsMode = (($profile->{playbackMode} || 'tracks') eq 'artist_highlights') ? 1 : 0;
         if ($isAlbumMode && $effSeeds && @$effSeeds) {
             $seedTracks = $effSeeds;
             %seedUrlSet = map { $_->url => 1 } @$seedTracks;
@@ -2353,12 +2359,16 @@ sub dontStopTheMusic {
             explorationNote => $explorationNote,
             isSeedOverride  => $overrideUsed,
             albumMode       => $isAlbumMode,
+            artistHighlightsMode => $isArtistHighlightsMode,
             albumSeedMode   => $albumSeedMode,
             seedAlbumKey    => $seedAlbumKey,
             albumVotes      => {},
-            selected             => [],
-            fallbackJourneyRated => [],
-            fallbackUnrated      => [],
+            artistVotes     => {},
+            selected                   => [],
+            fallbackJourneyRated       => [],
+            deferredArtistFocusRated   => [],
+            deferredArtistFocusUnrated => [],
+            fallbackUnrated            => [],
             seenUrls        => {},
             triedSeeds      => {},
             latin1Retried   => {},
@@ -2381,6 +2391,7 @@ sub dontStopTheMusic {
                 unratedNoSlot => 0,
                 ratingLow     => 0,
                 notPopular    => 0,
+                artistFocus   => 0,
                 cooldown      => 0,
                 genreCooldown => 0,
             },
@@ -2390,7 +2401,7 @@ sub dontStopTheMusic {
             'Starting DSTM mix (profile="%s", source=%s, mode=%s, libraryView="%s"%s%s%s) for client %s',
             ($profile->{name} || $profile->{id} || 'default'),
             ($profile->{mixSource} || 'musicip'),
-            ($isAlbumMode ? "albums:$albumSeedMode" : 'tracks'),
+            ($isAlbumMode ? "albums:$albumSeedMode" : ($isArtistHighlightsMode ? 'artist_highlights' : 'tracks')),
             ($activeLibraryId || 'all'),
             (length $activeLibraryId ? ", libraryViewSize=$viewSize" : ''),
             ($isAlbumMode ? sprintf(', seedTracks=%d', scalar(@$seedTracks)) : ''),
@@ -2487,7 +2498,7 @@ sub _collectSeedTracks {
 sub _fetchNextMixBatch {
     my ($state) = @_;
 
-    if (!$state->{albumMode} && scalar @{$state->{selected}} >= $state->{wanted}) {
+    if (!$state->{albumMode} && !$state->{artistHighlightsMode} && scalar @{$state->{selected}} >= $state->{wanted}) {
         _finalizeSelection($state);
         return;
     }
@@ -2602,6 +2613,18 @@ sub _evaluateCandidateTracks {
         _refreshPopularityCacheIfNeeded($profile);
     }
 
+    my $artistFocus    = $profile->{artistTrackFocus} || 'off';
+    my $artistFocusOn  = ($artistFocus eq 'artist_hits' || $artistFocus eq 'deep_cuts') ? 1 : 0;
+    my $artistTopLimit = defined $profile->{artistTopLimit} ? int($profile->{artistTopLimit}) : 5;
+    $artistTopLimit = 1   if $artistTopLimit < 1;
+    $artistTopLimit = 100 if $artistTopLimit > 100;
+    my ($focusLbQueued, $focusDzQueued, $focusLfmQueued) = (0, 0, 0);
+    my ($focusChecked, $focusHits, $focusOutside, $focusUnknown, $focusPending, $focusQueued) = (0, 0, 0, 0, 0, 0);
+    my %focusQueuedArtist;
+    my %rankConsCache;
+    my %evalArtistRankByUrl;
+    my (@deferredFocusRated, @deferredFocusUnrated);
+
     $state->{rejectedSamples} ||= [];
     $state->{_rejectedSeen}   ||= {};
     $state->{scoreByUrl}      ||= {};
@@ -2631,6 +2654,17 @@ sub _evaluateCandidateTracks {
         Plugins::OmniFlow::Albums::_collectAlbumVotes($state, \@resolvedTracks);
         $state->{elapsedMs} += int(tv_interval($t0) * 1000);
         _fetchNextMixBatch($state);
+        return;
+    }
+    if ($state->{artistHighlightsMode}) {
+        my $votedArtists = Plugins::OmniFlow::Albums::_collectArtistHighlightVotes($state, \@resolvedTracks);
+        $state->{elapsedMs} += int(tv_interval($t0) * 1000);
+        if ($votedArtists >= 5 || $state->{attempt} >= $state->{maxRetries}) {
+            _finalizeSelection($state);
+        }
+        else {
+            _fetchNextMixBatch($state);
+        }
         return;
     }
 
@@ -2811,17 +2845,127 @@ sub _evaluateCandidateTracks {
             }
         }
 
+        if ($isUnratedTrack && $unratedMode eq 'exclude') {
+            $st->{unrated}++;
+            _pushRejectedSample($state, $track, 'unrated', '');
+            $log->debug('Skip (unrated): ' . $track->title);
+            next;
+        }
+
+        my $deferFocus = 0;
+        my $deferTier  = 0;
+        if ($artistFocusOn) {
+            $focusChecked++;
+            my $rankInfo = _getArtistTrackRank($track, $profile, $state->{dryRun}, \%rankConsCache);
+            $evalArtistRankByUrl{$url} = $rankInfo if defined $url && length $url;
+            if (!$state->{dryRun} && $rankInfo->{pending}) {
+                my $artName = $track->can('artistName') ? ($track->artistName || '') : '';
+                my $artKey  = _normalizeArtistKey($artName);
+                if (length($artKey) && !$focusQueuedArtist{$artKey}) {
+                    $focusQueuedArtist{$artKey} = 1;
+                    my $qCount = 0;
+                    if ($rankInfo->{needLb} && $focusLbQueued < 14) {
+                        my $q = _queueListenBrainzArtistTopFetch($artName);
+                        $focusLbQueued += $q;
+                        $qCount += $q;
+                    }
+                    if ($rankInfo->{needDz} && $focusDzQueued < 14) {
+                        my $q = _queueDeezerArtistTopFetch($artName);
+                        $focusDzQueued += $q;
+                        $qCount += $q;
+                    }
+                    if ($rankInfo->{needLfm} && $focusLfmQueued < 10) {
+                        my $q = _queueLastFmArtistPopularityFetch($artName);
+                        $focusLfmQueued += $q;
+                        $qCount += $q;
+                    }
+                    $focusQueued += $qCount;
+                }
+            }
+            if ($artistFocus eq 'artist_hits') {
+                if ($rankInfo->{artistKnown} && $rankInfo->{inTopN}) {
+                    $focusHits++;
+                }
+                elsif (!$rankInfo->{artistKnown} && $rankInfo->{pending}) {
+                    # Defer cold-cache / warming artists behind verified Top-N hits & similar artists
+                    $focusPending++;
+                    $deferFocus = 1;
+                    $deferTier  = 1;
+                    $st->{artistFocus} = ($st->{artistFocus} || 0) + 1;
+                    _pushRejectedSample($state, $track, 'artistFocus', 'cache warming');
+                }
+                elsif (!$rankInfo->{artistKnown}) {
+                    # Small / unknown artist absent from cached sources -> Tier 2 safe fallback
+                    $focusUnknown++;
+                    $deferFocus = 1;
+                    $deferTier  = 2;
+                    $st->{artistFocus} = ($st->{artistFocus} || 0) + 1;
+                    _pushRejectedSample($state, $track, 'artistFocus', 'artist unknown');
+                }
+                else {
+                    # Known artist, track outside Top-N -> Tier 3 safe fallback (closest rank first)
+                    $focusOutside++;
+                    $deferFocus = 1;
+                    $deferTier  = 3;
+                    $st->{artistFocus} = ($st->{artistFocus} || 0) + 1;
+                    my $rDetail = defined($rankInfo->{rank}) ? ('#' . int($rankInfo->{rank}) . ' > #' . $artistTopLimit) : ('> #' . $artistTopLimit);
+                    _pushRejectedSample($state, $track, 'artistFocus', $rDetail);
+                }
+            }
+            elsif ($artistFocus eq 'deep_cuts') {
+                if ($rankInfo->{artistKnown} && $rankInfo->{inTopN}) {
+                    $focusHits++;
+                    $deferFocus = 1;
+                    $deferTier  = 2;
+                    $st->{artistFocus} = ($st->{artistFocus} || 0) + 1;
+                    _pushRejectedSample($state, $track, 'artistFocus', '#' . int($rankInfo->{rank}) . ' <= #' . $artistTopLimit);
+                }
+                elsif (!$rankInfo->{artistKnown} && $rankInfo->{pending}) {
+                    # Defer cold-cache / warming artists behind confirmed deep cuts / small artists
+                    $focusPending++;
+                    $deferFocus = 1;
+                    $deferTier  = 1;
+                    $st->{artistFocus} = ($st->{artistFocus} || 0) + 1;
+                    _pushRejectedSample($state, $track, 'artistFocus', 'cache warming');
+                }
+                elsif ($rankInfo->{artistKnown}) {
+                    $focusOutside++;
+                }
+                else {
+                    $focusUnknown++;
+                }
+            }
+        }
+
+        if ($deferFocus) {
+            my $pcVal = _getTrackPlayCount($track, $metaMap);
+            my $rInfo = (defined($url) && length($url)) ? $evalArtistRankByUrl{$url} : undef;
+            my $entry = {
+                track             => $track,
+                url               => ($url || ''),
+                isUnrated         => $isUnratedTrack,
+                rating            => $rating,
+                deferTier         => $deferTier,
+                artistRank        => ($rInfo && defined $rInfo->{rank}) ? int($rInfo->{rank}) : undef,
+                artistFocus       => $artistFocus,
+                artistFocusSource => ($rInfo ? ($rInfo->{source} || '') : ''),
+                playCount         => defined($pcVal) ? int($pcVal) : 0,
+            };
+            if ($isUnratedTrack && $unratedMode eq 'ratio') {
+                push @deferredFocusUnrated, $entry;
+            }
+            else {
+                push @deferredFocusRated, $entry;
+            }
+            next;
+        }
+
         if ($isUnratedTrack) {
             if ($unratedMode eq 'ratio') {
                 push @eligibleUnrated, $track;
             }
-            elsif ($unratedMode eq 'allow') {
-                push @eligibleRated, $track;
-            }
             else {
-                $st->{unrated}++;
-                _pushRejectedSample($state, $track, 'unrated', '');
-                $log->debug('Skip (unrated): ' . $track->title);
+                push @eligibleRated, $track;
             }
             next;
         }
@@ -2847,6 +2991,21 @@ sub _evaluateCandidateTracks {
         else {
             $log->debug($popSummaryMsg);
         }
+    }
+
+    if ($artistFocusOn) {
+        $log->info(sprintf(
+            'Artist Focus summary: mode=%s, topN=%d, source=%s, checked=%d, hits=%d, outside=%d, unknown=%d, pending=%d, queued=%d',
+            $artistFocus,
+            $artistTopLimit,
+            ($profile->{popularitySource} || 'auto'),
+            $focusChecked,
+            $focusHits,
+            $focusOutside,
+            $focusUnknown,
+            $focusPending,
+            $focusQueued
+        ));
     }
 
     # Optional hybrid re-ranking blending source acoustic rank with cached taste profile
@@ -2952,19 +3111,23 @@ sub _evaluateCandidateTracks {
                 }
             }
             if (length $u) {
+                my $rInfo = $evalArtistRankByUrl{$u};
                 $evalScoreByUrl{$u} = {
-                    acoustic    => int($acoustic),
-                    taste       => int($tasteVal),
-                    tasteBasis  => $tasteBasis,
-                    tasteActive => $tasteActiveFlag,
-                    pop         => int($popVal),
-                    popActive   => $popActiveFlag,
-                    bias        => int($biasVal),
-                    biasActive  => $biasActiveFlag,
-                    biasLp      => $biasLp,
-                    biasPc      => $biasPc,
-                    biasAdd     => $biasAdd,
-                    total       => int($hybrid + 0.5),
+                    acoustic          => int($acoustic),
+                    taste             => int($tasteVal),
+                    tasteBasis        => $tasteBasis,
+                    tasteActive       => $tasteActiveFlag,
+                    pop               => int($popVal),
+                    popActive         => $popActiveFlag,
+                    bias              => int($biasVal),
+                    biasActive        => $biasActiveFlag,
+                    biasLp            => $biasLp,
+                    biasPc            => $biasPc,
+                    biasAdd           => $biasAdd,
+                    artistRank        => ($rInfo && defined $rInfo->{rank}) ? int($rInfo->{rank}) : undef,
+                    artistFocus       => ($artistFocusOn ? $artistFocus : 'off'),
+                    artistFocusSource => ($rInfo ? ($rInfo->{source} || '') : ''),
+                    total             => int($hybrid + 0.5),
                 };
             }
             push @scored, [ $hybrid, $t ];
@@ -3097,7 +3260,7 @@ sub _evaluateCandidateTracks {
     my @unratedPool = ($deferJourneyRest && $hasMoreAttempts) ? @journeyMatchUnrated : @eligibleUnrated;
     for my $track (@unratedPool) {
         last if scalar @{$state->{selected}} >= $state->{wanted};
-        last if $state->{unratedSlots} <= 0;
+        last if ($state->{unratedSlots} || 0) <= 0;
         if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $cooldownSnap, 0)) {
             my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
             $st->{$cdReason} = ($st->{$cdReason} || 0) + 1;
@@ -3116,12 +3279,19 @@ sub _evaluateCandidateTracks {
             push @sub, 'add=' . int($uSi->{biasAdd}) if defined $uSi->{biasAdd};
             $uBiasLog = sprintf(', bias=%d%s', int($uSi->{bias} || 0), (@sub ? ' [' . join('/', @sub) . ']' : ''));
         }
+        my $uFocusLog = '';
+        if ($artistFocusOn) {
+            my $uRankLog = defined($uSi->{artistRank}) ? ('#' . int($uSi->{artistRank})) : 'unranked';
+            my $uSrcLog  = length($uSi->{artistFocusSource} || '') ? ('/' . $uSi->{artistFocusSource}) : '';
+            $uFocusLog = sprintf(', focus=%s:%s%s', $artistFocus, $uRankLog, $uSrcLog);
+        }
         $log->info(sprintf(
-            'Accepted unrated ratio track "%s" by %s (genre=%s%s)',
+            'Accepted unrated ratio track "%s" by %s (genre=%s%s%s)',
             ($track->title || $track->url),
             ($track->artistName || 'Unknown'),
             (length $uGenre ? $uGenre : 'none'),
-            $uBiasLog
+            $uBiasLog,
+            $uFocusLog
         ));
         my $si = $evalScoreByUrl{$u} ? { %{$evalScoreByUrl{$u}} } : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, total => 50 };
         $si->{route} = 'unrated_ratio';
@@ -3208,13 +3378,20 @@ sub _evaluateCandidateTracks {
             push @sub, 'add=' . int($si->{biasAdd}) if defined $si->{biasAdd};
             $rBiasLog = sprintf(', bias=%d%s', int($si->{bias} || 0), (@sub ? ' [' . join('/', @sub) . ']' : ''));
         }
+        my $rFocusLog = '';
+        if ($artistFocusOn) {
+            my $rRankLog = defined($si->{artistRank}) ? ('#' . int($si->{artistRank})) : 'unranked';
+            my $rSrcLog  = length($si->{artistFocusSource} || '') ? ('/' . $si->{artistFocusSource}) : '';
+            $rFocusLog = sprintf(', focus=%s:%s%s', $artistFocus, $rRankLog, $rSrcLog);
+        }
         $log->info(sprintf(
-            'Accepted track "%s" by %s (rating=%s, genre=%s%s)',
+            'Accepted track "%s" by %s (rating=%s, genre=%s%s%s)',
             ($track->title || $track->url),
             ($track->artistName || 'Unknown'),
             (defined $rating ? $rating : 'unrated'),
             (length $rGenre ? $rGenre : 'none'),
-            $rBiasLog
+            $rBiasLog,
+            $rFocusLog
         ));
         $si->{route} = 'rated';
         $state->{scoreByUrl}{$u} = $si;
@@ -3227,7 +3404,7 @@ sub _evaluateCandidateTracks {
         }
         _appendCooldownSnapshot($cooldownSnap, $track);
         $pickedNowUrls{$u} = 1;
-        if ($state->{unratedSlots} > 0) {
+        if (($state->{unratedSlots} || 0) > 0) {
             $state->{unratedSlots}--;
         }
     }
@@ -3248,7 +3425,7 @@ sub _evaluateCandidateTracks {
             push @{$state->{selected}}, $track;
             _appendCooldownSnapshot($cooldownSnap, $track);
             $pickedNowUrls{$u} = 1;
-            $state->{unratedSlots}-- if $state->{unratedSlots} > 0;
+            $state->{unratedSlots}-- if ($state->{unratedSlots} || 0) > 0;
         }
     }
 
@@ -3276,6 +3453,60 @@ sub _evaluateCandidateTracks {
         if (scalar(@{$state->{roundRunnerUps}}) < 5 && $unratedMode eq 'ratio') {
             $collectRunnerUps->(\@eligibleUnrated, 'unrated_ratio');
         }
+    }
+
+    if ($artistFocusOn && (@deferredFocusRated || @deferredFocusUnrated)) {
+        my $attachDeferred = sub {
+            my ($srcListRef, $targetKey) = @_;
+            return unless $srcListRef && @$srcListRef;
+            $state->{$targetKey} ||= [];
+            my %seenDef = map {
+                ($_ && $_->{url}) ? ($_->{url} => 1) : ()
+            } @{$state->{$targetKey}};
+            my $n = scalar @$srcListRef;
+            for my $i (0 .. ($n - 1)) {
+                my $entry = $srcListRef->[$i];
+                my $tr = $entry->{track};
+                next unless $tr && $tr->can('url');
+                my $u = $tr->url;
+                next if !$u || $seenDef{$u};
+                $seenDef{$u} = 1;
+                my $acoustic = $n > 1 ? (100 - int(($i / $n) * 60)) : 80;
+                my $tVal = 0;
+                my $tBasis = 'off';
+                my $tAct = 0;
+                my $base = $acoustic;
+                if ($tasteSource ne 'off' && $tasteWeight > 0) {
+                    $tAct = 1;
+                    my $td = _getTasteScoreDetails($tr, $profile);
+                    $tVal = $td->{score} || 0;
+                    $tBasis = $td->{basis} || 'artist';
+                    $base = ((1 - $w) * $acoustic) + ($w * $tVal);
+                }
+                my $pVal = ($popActive || $popMode eq 'prefer') ? (_getTrackPopularityScore($tr, $profile)->{score} || 0) : 0;
+                my $pAct = ($popMode eq 'prefer') ? 1 : 0;
+                my $hyb = ($popMode eq 'prefer') ? ((0.7 * $base) + (0.3 * $pVal)) : $base;
+                my $rRank = $entry->{artistRank};
+                $entry->{acoustic} = int($acoustic);
+                $entry->{total}    = int($hyb + 0.5);
+                $entry->{scoreInfo} = {
+                    acoustic          => int($acoustic),
+                    taste             => int($tVal),
+                    tasteBasis        => $tBasis,
+                    tasteActive       => $tAct,
+                    pop               => int($pVal),
+                    popActive         => $pAct,
+                    artistRank        => (defined $rRank ? int($rRank) : undef),
+                    artistFocus       => $artistFocus,
+                    artistFocusSource => ($entry->{artistFocusSource} || ''),
+                    total             => int($hyb + 0.5),
+                    route             => 'focus_fallback',
+                };
+                push @{$state->{$targetKey}}, $entry;
+            }
+        };
+        $attachDeferred->(\@deferredFocusRated,   'deferredArtistFocusRated');
+        $attachDeferred->(\@deferredFocusUnrated, 'deferredArtistFocusUnrated');
     }
 
     $state->{elapsedMs} += int(tv_interval($t0) * 1000);
@@ -3360,6 +3591,11 @@ sub _finishDeezerPopRequest { return Plugins::OmniFlow::ExternalData::_finishDee
 sub _queueDeezerTrackPopularityFetch { return Plugins::OmniFlow::ExternalData::_queueDeezerTrackPopularityFetch(@_); }
 sub _processDeezerPopQueue { return Plugins::OmniFlow::ExternalData::_processDeezerPopQueue(@_); }
 sub _getTrackPopularityScore { return Plugins::OmniFlow::ExternalData::_getTrackPopularityScore(@_); }
+sub _queueDeezerArtistTopFetch { return Plugins::OmniFlow::ExternalData::_queueDeezerArtistTopFetch(@_); }
+sub _queueListenBrainzArtistTopFetch { return Plugins::OmniFlow::ExternalData::_queueListenBrainzArtistTopFetch(@_); }
+sub _computeConsensusArtistRanks { return Plugins::OmniFlow::ExternalData::_computeConsensusArtistRanks(@_); }
+sub _getArtistTrackRank { return Plugins::OmniFlow::ExternalData::_getArtistTrackRank(@_); }
+sub _getCachedSimilarArtists { return Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists(@_); }
 sub _getYearCacheTtlSec { return Plugins::OmniFlow::ExternalData::_getYearCacheTtlSec(@_); }
 sub _isSecondaryReleaseGroup { return Plugins::OmniFlow::ExternalData::_isSecondaryReleaseGroup(@_); }
 sub _extractEarliestYearFromMusicBrainz { return Plugins::OmniFlow::ExternalData::_extractEarliestYearFromMusicBrainz(@_); }
@@ -3403,11 +3639,386 @@ sub _finalizeSelection {
     }
 }
 
+sub _collectTrackModeSimilarArtists {
+    my ($state) = @_;
+    return 0 unless $state && $state->{selected};
+    my $wanted = $state->{wanted} || 1;
+    return 0 if scalar(@{$state->{selected}}) >= $wanted;
+
+    my $profile     = $state->{profile} || _buildLegacyProfile();
+    my $artistFocus = $profile->{artistTrackFocus} || 'off';
+    return 0 unless $artistFocus eq 'artist_hits' || $artistFocus eq 'deep_cuts';
+
+    my $client      = $state->{client};
+    my $libraryId   = $state->{libraryId} || '';
+    my $st          = $state->{skipStats} ||= {};
+    my $minRating   = defined $profile->{minRating} ? $profile->{minRating} : 0;
+    my $unratedMode = $profile->{unratedMode} || 'exclude';
+    my $repeatDays  = $profile->{trackRepeatDays} || 0;
+    my $dedupeSongs = $profile->{dedupeSongVersions} ? 1 : 0;
+    my $popMode     = $profile->{popularityMode} || 'off';
+    my $popThresh   = _getPopularityThreshold($profile->{popularityStrictness} || 'normal');
+    my $minDur      = $profile->{minDurationSec} || 0;
+    my $maxDur      = $profile->{maxDurationSec} || 0;
+    my $rawMinYear  = int($profile->{minYear} || 0);
+    my $rawMaxYear  = int($profile->{maxYear} || 0);
+    my $unkYearMode = $profile->{unknownYearMode} || 'allow';
+    my $seedTrack   = $state->{seeds} && $state->{seeds}[0];
+    my $mixGenre    = $profile->{mixGenre};
+    my $seedGenre   = ($mixGenre && $seedTrack && $seedTrack->can('genre') && $seedTrack->genre) ? ($seedTrack->genre->name || '') : '';
+    my $cacheOnly   = $state->{dryRun} ? 1 : 0;
+
+    my (%simRank, @simNames, %seenSimArt);
+    for my $seed (@{$state->{seeds} || []}) {
+        next unless $seed && $seed->can('artistName');
+        my $sArt = $seed->artistName || '';
+        next unless length $sArt;
+        my $list = _getCachedSimilarArtists('auto_then_genre', $sArt, $cacheOnly) || [];
+        for my $nm (@$list) {
+            my $ak = _normalizeArtistKey($nm);
+            next unless length $ak;
+            next if $seenSimArt{$ak}++;
+            $simRank{$ak} = scalar(@simNames);
+            push @simNames, $nm;
+        }
+        last if scalar(@simNames) >= 25;
+    }
+    return 0 unless @simNames;
+
+    my %alreadyUrls = map { ($_ && $_->can('url')) ? ($_->url => 1) : () } @{$state->{selected}};
+    if ($state->{seenUrls} && ref $state->{seenUrls} eq 'HASH') {
+        for my $su (keys %{$state->{seenUrls}}) {
+            $alreadyUrls{$su} = 1;
+        }
+    }
+    for my $seed (@{$state->{seeds} || []}) {
+        $alreadyUrls{$seed->url} = 1 if $seed && $seed->can('url') && defined $seed->url;
+    }
+
+    my @poolTracks;
+    my $dbh = eval { Slim::Schema->dbh };
+    if ($dbh) {
+        my %seenPoolUrls;
+        my $artistsWithTracks = 0;
+        for my $rawArt (@simNames) {
+            my $artTracks = Plugins::OmniFlow::Albums::_getLocalTracksForArtist($rawArt, $libraryId, $profile) || [];
+            my $addedForArtist = 0;
+            for my $tr (@$artTracks) {
+                next unless $tr && $tr->can('url') && defined $tr->url;
+                my $u = $tr->url;
+                next if !length($u) || $alreadyUrls{$u} || $seenPoolUrls{$u}++ || !_isLocalFileUrl($u);
+                push @poolTracks, $tr;
+                $addedForArtist++;
+            }
+            $artistsWithTracks++ if $addedForArtist > 0;
+            last if $artistsWithTracks >= 8 || ($artistsWithTracks >= 3 && scalar(@poolTracks) >= 1500);
+        }
+    }
+    else {
+        my $rs = eval { Slim::Schema->can('search') ? Slim::Schema->search('Track') : undef };
+        if ($rs && $rs->can('next')) {
+            while (my $tr = $rs->next) {
+                next unless $tr && $tr->can('url') && defined $tr->url;
+                next if $alreadyUrls{$tr->url} || !_isLocalFileUrl($tr->url);
+                my $ak = _normalizeArtistKey($tr->can('artistName') ? ($tr->artistName || '') : '');
+                next unless length($ak) && exists $simRank{$ak};
+                push @poolTracks, $tr;
+                last if scalar(@poolTracks) >= 150;
+            }
+        }
+    }
+    return 0 unless @poolTracks;
+
+    my @urls = map { $_->url } @poolTracks;
+    my $metaMap = _batchFetchPersistentMeta(\@urls);
+    my $viewSet = (length $libraryId) ? _batchFetchLibraryViewTrackIds($libraryId, [ map { $_->can('id') ? $_->id : () } @poolTracks ]) : undef;
+    my $recentSongKeys = ($dedupeSongs && $repeatDays > 0)
+        ? ($state->{recentSongKeys}{$repeatDays} ||= _batchFetchRecentSongKeys($repeatDays))
+        : undef;
+
+    my ($qLb, $qDz, $qLfm, %queuedSimArt) = (0, 0, 0);
+    my (@eligRated, @eligUnrated);
+    my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
+    my $jTarget = (($profile->{journeyMode} || 'off') eq 'genre_journey') ? ($state->{journeyTarget} || '') : '';
+    my %rankConsCache;
+
+    for my $tr (@poolTracks) {
+        my $u = $tr->url;
+        next if $alreadyUrls{$u};
+        my $lmsPath = _urlToFilePath($u);
+        if (length $libraryId) {
+            my $tid = $tr->can('id') ? $tr->id : undef;
+            my $allowed = (defined $tid && $viewSet) ? $viewSet->{$tid} : _isTrackInLibraryView($tr, $libraryId);
+            next unless $allowed;
+        }
+        if ($mixGenre && $seedGenre) {
+            my $cg = $tr->genre ? $tr->genre->name : '';
+            next if lc($cg) ne lc($seedGenre);
+        }
+        next if _isExcludedTrack($tr, $lmsPath, $profile);
+        my $secs = ($tr->can('secs') && defined $tr->secs) ? $tr->secs : 0;
+        next if $minDur > 0 && $secs > 0 && $secs < $minDur;
+        next if $maxDur > 0 && $secs > 0 && $secs > $maxDur;
+        if ($rawMinYear > 0 || $rawMaxYear > 0) {
+            my $minY = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMaxYear : $rawMinYear;
+            my $maxY = ($rawMinYear > 0 && $rawMaxYear > 0 && $rawMinYear > $rawMaxYear) ? $rawMinYear : $rawMaxYear;
+            my $yi = _resolveEffectiveTrackYear($tr, $profile, $cacheOnly);
+            my $ty = int($yi->{year} || 0);
+            next if $ty <= 0 && $unkYearMode eq 'exclude' && !$yi->{pending};
+            next if $ty > 0 && $minY > 0 && $ty < $minY;
+            next if $ty > 0 && $maxY > 0 && $ty > $maxY;
+        }
+        if ($repeatDays > 0) {
+            my $lp = _getTrackLastPlayed($tr, $metaMap);
+            next if defined $lp && $lp > 0 && (time() - $lp) < ($repeatDays * 86400);
+            if ($dedupeSongs && $recentSongKeys) {
+                my $sk = _buildSongVersionKey($tr->artistName || '', $tr->title || '');
+                next if $sk && defined $recentSongKeys->{$sk} && (time() - $recentSongKeys->{$sk}) < ($repeatDays * 86400);
+            }
+        }
+        my $rating = _getTrackRating($tr, $metaMap);
+        my $isUnrated = (!defined $rating || $rating <= 0) ? 1 : 0;
+        next if !$isUnrated && $rating < $minRating;
+        next if $isUnrated && $unratedMode eq 'exclude';
+
+        if ($popMode ne 'off') {
+            my $pi = _getTrackPopularityScore($tr, $profile);
+            next if $popMode eq 'only' && $pi->{hasAnyData} && !$pi->{pending} && $pi->{score} < $popThresh;
+        }
+
+        my $ri = _getArtistTrackRank($tr, $profile, $cacheOnly, \%rankConsCache);
+        if (!$cacheOnly && $ri->{pending}) {
+            my $ak = _normalizeArtistKey($tr->can('artistName') ? ($tr->artistName || '') : '');
+            if (length($ak) && !$queuedSimArt{$ak}) {
+                $queuedSimArt{$ak} = 1;
+                $qLb  += _queueListenBrainzArtistTopFetch($tr->artistName)  if $ri->{needLb}  && $qLb < 4;
+                $qDz  += _queueDeezerArtistTopFetch($tr->artistName)        if $ri->{needDz}  && $qDz < 4;
+                $qLfm += _queueLastFmArtistPopularityFetch($tr->artistName) if $ri->{needLfm} && $qLfm < 4;
+            }
+        }
+
+        if ($artistFocus eq 'artist_hits') {
+            next unless $ri->{artistKnown} && $ri->{inTopN};
+        }
+        elsif ($artistFocus eq 'deep_cuts') {
+            next if $ri->{artistKnown} && $ri->{inTopN};
+            next if !$ri->{artistKnown} && $ri->{pending};
+        }
+
+        my $ak = _normalizeArtistKey($tr->can('artistName') ? ($tr->artistName || '') : '');
+        my $sPos = exists $simRank{$ak} ? $simRank{$ak} : 999;
+        my $jMatch = (length $jTarget && _trackMatchesGenreToken($tr, $jTarget, $useFamilies)) ? 1 : 0;
+        my $pc = _getTrackPlayCount($tr, $metaMap) || 0;
+        my $item = {
+            track     => $tr,
+            isUnrated => $isUnrated,
+            rating    => $rating,
+            rankInfo  => $ri,
+            sPos      => $sPos,
+            jMatch    => $jMatch,
+            playCount => int($pc),
+        };
+        if ($isUnrated && $unratedMode eq 'ratio') {
+            push @eligUnrated, $item;
+        }
+        else {
+            push @eligRated, $item;
+        }
+    }
+
+    my $sortSim = sub {
+        my ($listRef) = @_;
+        return unless @$listRef > 1;
+        @$listRef = sort {
+            ($b->{jMatch} <=> $a->{jMatch})
+            || ($a->{sPos} <=> $b->{sPos})
+            || (($b->{rating} || 0) <=> ($a->{rating} || 0))
+            || ($b->{playCount} <=> $a->{playCount})
+        } @$listRef;
+    };
+    $sortSim->(\@eligRated);
+    $sortSim->(\@eligUnrated);
+
+    my $cooldownSnap = _buildCooldownSnapshot(
+        $client,
+        $state->{selected},
+        $state->{seeds},
+        $state->{dryRun} ? ($state->{dryRunHistory} || []) : undef
+    );
+    my $added = 0;
+    my $pickSim = sub {
+        my ($item) = @_;
+        my $tr = $item->{track};
+        my $u  = $tr->url;
+        return 0 if $alreadyUrls{$u};
+        if (my $cd = _violatesCooldown($client, $tr, $state->{selected}, $profile, $cooldownSnap, 0)) {
+            my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
+            $st->{$cdReason} = ($st->{$cdReason} || 0) + 1;
+            _pushRejectedSample($state, $tr, $cdReason, '');
+            return 0;
+        }
+        my $ri = $item->{rankInfo} || {};
+        my $si = {
+            acoustic          => 50,
+            taste             => 0,
+            tasteBasis        => 'off',
+            pop               => 0,
+            artistRank        => (defined $ri->{rank} ? int($ri->{rank}) : undef),
+            artistFocus       => $artistFocus,
+            artistFocusSource => ($ri->{source} || ''),
+            total             => 50,
+            route             => 'similar_artist',
+        };
+        $state->{scoreByUrl} ||= {};
+        $state->{scoreByUrl}{$u} = $si;
+        push @{$state->{selected}}, $tr;
+        _appendCooldownSnapshot($cooldownSnap, $tr);
+        $alreadyUrls{$u} = 1;
+        $added++;
+        return 1;
+    };
+
+    for my $item (@eligRated) {
+        last if scalar(@{$state->{selected}}) >= $wanted;
+        if ($pickSim->($item)) {
+            $state->{unratedSlots}-- if ($state->{unratedSlots} || 0) > 0;
+        }
+    }
+    if (scalar(@{$state->{selected}}) < $wanted && $unratedMode eq 'ratio') {
+        for my $item (@eligUnrated) {
+            last if scalar(@{$state->{selected}}) >= $wanted || ($state->{unratedSlots} || 0) <= 0;
+            if ($pickSim->($item)) {
+                $state->{unratedSlots}--;
+            }
+        }
+    }
+    return $added;
+}
+
+sub _applyTrackModeFocusAndSimilarFallback {
+    my ($state) = @_;
+    return unless $state && !$state->{albumMode} && !$state->{artistHighlightsMode};
+    my $wanted = $state->{wanted} || 1;
+    return if scalar(@{$state->{selected} || []}) >= $wanted;
+
+    my $profile     = $state->{profile} || _buildLegacyProfile();
+    my $artistFocus = $profile->{artistTrackFocus} || 'off';
+    return unless $artistFocus eq 'artist_hits' || $artistFocus eq 'deep_cuts';
+
+    my $fallback    = $profile->{fallbackBehavior} || 'retry_next_seed';
+    return if $fallback eq 'stop_strict';
+
+    # 1. Try similar local artists adhering strictly to Artist Hits / Deep Cuts before relaxing focus
+    _collectTrackModeSimilarArtists($state);
+    return if scalar(@{$state->{selected} || []}) >= $wanted;
+
+    # 2. Safe fallback using deferred candidates from the mixer batches
+    my $client      = $state->{client};
+    my $unratedMode = $profile->{unratedMode} || 'exclude';
+    my $st          = $state->{skipStats} ||= {};
+    my $fbCooldownSnap = _buildCooldownSnapshot(
+        $client,
+        $state->{selected},
+        $state->{seeds},
+        $state->{dryRun} ? ($state->{dryRunHistory} || []) : undef
+    );
+    my %alreadySelected = map { ($_ && $_->can('url')) ? ($_->url => 1) : () } @{$state->{selected}};
+    $state->{roundRunnerUps} ||= [];
+    my %seenRunner = map { ($_ && $_->{url}) ? ($_->{url} => 1) : () } @{$state->{roundRunnerUps}};
+    $seenRunner{$_->url} = 1 for grep { $_ && $_->can('url') } @{$state->{selected}};
+
+    my $sortDeferred = sub {
+        my ($listRef) = @_;
+        return () unless $listRef && @$listRef;
+        if ($artistFocus eq 'deep_cuts') {
+            return sort {
+                (($a->{deferTier} || 9) <=> ($b->{deferTier} || 9))
+                || (($b->{artistRank} || 0) <=> ($a->{artistRank} || 0))
+                || (($b->{total} || 0) <=> ($a->{total} || 0))
+            } @$listRef;
+        }
+        return sort {
+            (($a->{deferTier} || 9) <=> ($b->{deferTier} || 9))
+            || (
+                (($a->{deferTier} || 9) == 2 && ($b->{deferTier} || 9) == 2)
+                    ? (($b->{playCount} || 0) <=> ($a->{playCount} || 0))
+                    : ((defined $a->{artistRank} ? $a->{artistRank} : 9999) <=> (defined $b->{artistRank} ? $b->{artistRank} : 9999))
+            )
+            || (($b->{total} || 0) <=> ($a->{total} || 0))
+        } @$listRef;
+    };
+
+    my $consumeList = sub {
+        my ($entriesRef, $isUnratedList) = @_;
+        my @sorted = $sortDeferred->($entriesRef);
+        for my $entry (@sorted) {
+            my $needSelect = scalar(@{$state->{selected}}) < $wanted;
+            last if !$needSelect && scalar(@{$state->{roundRunnerUps}}) >= 5;
+            if ($isUnratedList && $needSelect && $unratedMode eq 'ratio' && ($state->{unratedSlots} || 0) <= 0) {
+                $needSelect = 0;
+            }
+            my $track = $entry->{track};
+            next unless $track && $track->can('url');
+            my $u = $track->url;
+            next if !$u || $alreadySelected{$u};
+            if (my $cd = _violatesCooldown($client, $track, $state->{selected}, $profile, $fbCooldownSnap, 0)) {
+                if ($needSelect) {
+                    my $cdReason = $cd == 3 ? 'genreCooldown' : ($cd == 2 ? 'songVersion' : 'cooldown');
+                    $st->{$cdReason} = ($st->{$cdReason} || 0) + 1;
+                    _pushRejectedSample($state, $track, $cdReason, '');
+                }
+                next;
+            }
+            my $si = $entry->{scoreInfo}
+                ? { %{$entry->{scoreInfo}} }
+                : { acoustic => 50, taste => 0, tasteBasis => 'off', pop => 0, artistFocus => $artistFocus, total => 50 };
+            $si->{route} = 'focus_fallback';
+            if ($needSelect) {
+                my $fbRankLabel = defined($entry->{artistRank})
+                    ? ('#' . int($entry->{artistRank}))
+                    : (($entry->{deferTier} || 0) == 1 ? 'warming' : 'unknown');
+                $log->info(sprintf(
+                    'Accepted Artist Focus safe fallback track "%s" by %s (focus=%s, tier=%d, rank=%s)',
+                    ($track->title || $u),
+                    ($track->artistName || 'Unknown'),
+                    $artistFocus,
+                    int($entry->{deferTier} || 0),
+                    $fbRankLabel
+                ));
+                $state->{scoreByUrl} ||= {};
+                $state->{scoreByUrl}{$u} = $si;
+                push @{$state->{selected}}, $track;
+                _appendCooldownSnapshot($fbCooldownSnap, $track);
+                $alreadySelected{$u} = 1;
+                $seenRunner{$u} = 1;
+                $state->{unratedSlots}-- if ($state->{unratedSlots} || 0) > 0;
+            }
+            elsif (!$seenRunner{$u} && scalar(@{$state->{roundRunnerUps}}) < 5) {
+                $seenRunner{$u} = 1;
+                push @{$state->{roundRunnerUps}}, _buildCandidateEntry($track, $si, $entry->{rating});
+            }
+        }
+    };
+
+    $consumeList->($state->{deferredArtistFocusRated}, 0) if $state->{deferredArtistFocusRated};
+    if (
+        scalar(@{$state->{selected}}) < $wanted
+        && $state->{deferredArtistFocusUnrated}
+        && @{$state->{deferredArtistFocusUnrated}}
+        && ($unratedMode eq 'allow' || ($unratedMode eq 'ratio' && ($state->{unratedSlots} || 0) > 0))
+    ) {
+        $consumeList->($state->{deferredArtistFocusUnrated}, 1);
+    }
+}
+
 sub _finalizeAlbumSelection { return Plugins::OmniFlow::Albums::_finalizeAlbumSelection(@_); }
+sub _finalizeArtistHighlightsSelection { return Plugins::OmniFlow::Albums::_finalizeArtistHighlightsSelection(@_); }
 
 sub _finalizeSelectionImpl {
     my ($state) = @_;
     if ($state->{albumMode}) { _finalizeAlbumSelection($state); return; }
+    if ($state->{artistHighlightsMode}) { _finalizeArtistHighlightsSelection($state); return; }
+    _applyTrackModeFocusAndSimilarFallback($state);
     if ($state->{dryRun})    { _finalizeDryRunRound($state);    return; }
     my $client      = $state->{client};
     my $cid         = $client->id;
@@ -3951,7 +4562,7 @@ sub _finalizeSelectionImpl {
 
     if (!scalar @{$state->{selected}}) {
         $log->warn(sprintf(
-            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, year=%d, repeatDays=%d, songVersion=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, notPopular=%d, cooldown=%d, genreCooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
+            'OmniFlow found 0/%d tracks after %d attempt(s) (profile=%s, libraryView=%s%s, minRating=%d, seeds=%d, lines=%d, dups=%d, notInDb=%d, libraryViewSkipped=%d, genre=%d, excluded=%d, duration=%d, year=%d, repeatDays=%d, songVersion=%d, unrated=%d, unratedNoSlot=%d, ratingLow=%d, notPopular=%d, artistFocus=%d, cooldown=%d, genreCooldown=%d, elapsed=%dms). LMS may fall back to Song Mix (Nummermix).',
             $state->{wanted},
             $state->{attempt},
             ($profile->{name} || $profile->{id} || 'default'),
@@ -3973,6 +4584,7 @@ sub _finalizeSelectionImpl {
             ($st->{unratedNoSlot} || 0),
             ($st->{ratingLow} || 0),
             ($st->{notPopular} || 0),
+            ($st->{artistFocus} || 0),
             ($st->{cooldown} || 0),
             ($st->{genreCooldown} || 0),
             ($state->{elapsedMs} || 0)
@@ -4283,7 +4895,7 @@ sub _finishDryRunJob {
 
     my $sk = $job->{skipSummary} || {};
     $log->info(sprintf(
-        'Test profile finished (profile="%s", source=%s, found=%d/%d, rounds=%d, reason=%s, elapsed=%dms, ratingLow=%d, notPopular=%d, unrated=%d, unratedNoSlot=%d, repeatDays=%d, songVersion=%d, cooldown=%d, excluded=%d, duration=%d, year=%d, genre=%d, libraryView=%d).',
+        'Test profile finished (profile="%s", source=%s, found=%d/%d, rounds=%d, reason=%s, elapsed=%dms, ratingLow=%d, notPopular=%d, artistFocus=%d, unrated=%d, unratedNoSlot=%d, repeatDays=%d, songVersion=%d, cooldown=%d, excluded=%d, duration=%d, year=%d, genre=%d, libraryView=%d).',
         ($job->{profileName} || 'default'),
         ($job->{source} || 'musicip'),
         scalar(@{$job->{tracks}}),
@@ -4293,6 +4905,7 @@ sub _finishDryRunJob {
         $job->{elapsedMs},
         ($sk->{ratingLow} || 0),
         ($sk->{notPopular} || 0),
+        ($sk->{artistFocus} || 0),
         ($sk->{unrated} || 0),
         ($sk->{unratedNoSlot} || 0),
         ($sk->{repeatDays} || 0),
@@ -4479,9 +5092,11 @@ sub _startNextDryRunRound {
         unratedSlots         => $unratedSlots,
         journeyTarget        => $journeyTarget,
         explorationNote      => $explorationNote,
-        selected             => [],
-        fallbackJourneyRated => [],
-        fallbackUnrated      => [],
+        selected                   => [],
+        fallbackJourneyRated       => [],
+        deferredArtistFocusRated   => [],
+        deferredArtistFocusUnrated => [],
+        fallbackUnrated            => [],
         ratingBiasCounters   => ($job->{ratingBiasCounters} ||= { ratedTotal => 0, ratedHigh => 0 }),
         seenUrls             => \%seenUrls,
         triedSeeds           => {},
@@ -4505,6 +5120,7 @@ sub _startNextDryRunRound {
             unratedNoSlot => 0,
             ratingLow     => 0,
             notPopular    => 0,
+            artistFocus   => 0,
             cooldown      => 0,
             genreCooldown => 0,
         },
@@ -4526,7 +5142,7 @@ sub _finalizeDryRunRound {
 
     my $st = $state->{skipStats} || {};
     my $sk = $job->{skipSummary};
-    for my $k (qw(lines dups notInDb libraryView genre excluded duration year repeatDays songVersion unrated unratedNoSlot ratingLow notPopular cooldown genreCooldown)) {
+    for my $k (qw(lines dups notInDb libraryView genre excluded duration year repeatDays songVersion unrated unratedNoSlot ratingLow notPopular artistFocus cooldown genreCooldown)) {
         $sk->{$k} = ($sk->{$k} || 0) + ($st->{$k} || 0);
     }
 
@@ -4697,6 +5313,7 @@ sub startProfileTestRun {
             unratedNoSlot => 0,
             ratingLow     => 0,
             notPopular    => 0,
+            artistFocus   => 0,
             cooldown      => 0,
             genreCooldown => 0,
         },
