@@ -4,7 +4,7 @@
     <title lang="EN">OmniFlow Repository</title>
   </details>
   <plugins>
-    <plugin name="OmniFlow" version="1.6.3" minTarget="8.2.0" maxTarget="*">
+    <plugin name="OmniFlow" version="1.6.4" minTarget="8.2.0" maxTarget="*">
       <title lang="EN">OmniFlow</title>
       <title lang="NL">OmniFlow</title>
       <desc lang="EN">Don't Stop The Music provider using MusicIP or Bliss Mixer mix logic with a configurable minimum track rating filter, exclusions, cooldowns, and duration bounds.</desc>
@@ -12,8 +12,8 @@
       <category>playlists</category>
       <creator>CypherMK</creator>
       <link>https://github.com/CypherMK/Lyrion-OmniFlow</link>
-      <url>https://github.com/CypherMK/Lyrion-OmniFlow/releases/download/v1.6.3/OmniFlow.v1.6.3.zip</url>
-      <sha>3a8ab003083a352acf2b85c9251da5aef1a13332</sha>
+      <url>https://github.com/CypherMK/Lyrion-OmniFlow/releases/download/v1.6.4/OmniFlow.v1.6.4.zip</url>
+      <sha>3d0ca740101756805446ec2ee1e45aaf6f6c819b</sha>
     </plugin>
   </plugins>
 </extensions>
