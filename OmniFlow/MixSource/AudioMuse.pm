@@ -40,11 +40,11 @@ sub _normalizeVocalMode {
 
 sub _normalizeRadialSpread {
     my ($raw) = @_;
-    return 0.5 unless defined $raw;
+    return 0.35 unless defined $raw;
     my $s = "$raw";
     $s =~ s/,/./g;
     $s =~ s/^\s+|\s+$//g;
-    return 0.5 unless $s =~ /^-?\d+(?:\.\d+)?$/;
+    return 0.35 unless $s =~ /^-?\d+(?:\.\d+)?$/;
     my $n = $s + 0;
     $n = 0.05 if $n < 0.05;
     $n = 0.95 if $n > 0.95;
@@ -254,13 +254,14 @@ sub _buildRequestSpec {
     $textQ =~ s/^\s+|\s+$//g;
     my $spec;
 
-    # Optional CLAP text-to-audio prompt mode when query is configured on the profile.
-    if (length($textQ) && ($engine eq 'clap' || $engine eq 'sem_grove')) {
+    # Optional CLAP text-to-audio prompt mode (CLAP engine only; ignored for sem_grove/others).
+    if (length($textQ) && $engine eq 'clap') {
         $spec = {
-            method => 'POST',
-            engine => 'clap_text',
-            url    => $base . '/api/clap/search',
-            body   => { query => $textQ, limit => int($limit) },
+            method        => 'POST',
+            engine        => 'clap_text',
+            singleAttempt => 1,
+            url           => $base . '/api/clap/search',
+            body          => { query => $textQ, limit => int($limit) },
         };
     }
 
@@ -292,10 +293,11 @@ sub _buildRequestSpec {
                 $body->{subtract_distance} = _normalizeAlchemySubtractDist($profile->{audiomuseAlchemySubtractDist});
             }
             $spec = {
-                method => 'POST',
-                engine => 'alchemy',
-                url    => $base . '/api/alchemy',
-                body   => $body,
+                method        => 'POST',
+                engine        => 'alchemy',
+                singleAttempt => 1,
+                url           => $base . '/api/alchemy',
+                body          => $body,
             };
         }
         else {
@@ -530,8 +532,47 @@ sub _titleSearchKey {
     return uc($s);
 }
 
+sub _isValidMixPayload {
+    my ($decoded) = @_;
+    return 0 unless defined $decoded;
+    return 1 if ref $decoded eq 'ARRAY';
+    if (ref $decoded eq 'HASH') {
+        for my $key (qw(results playlist tracks items path)) {
+            return 1 if ref $decoded->{$key} eq 'ARRAY';
+        }
+    }
+    return 0;
+}
+
+sub _batchFetchTracksByIds {
+    my ($rowsRef) = @_;
+    my %byId;
+    return \%byId unless $rowsRef && ref $rowsRef eq 'ARRAY' && @$rowsRef;
+    my @ids;
+    my %seen;
+    for my $row (@$rowsRef) {
+        next unless ref $row eq 'HASH';
+        my $rawId = defined $row->{item_id} ? $row->{item_id} : $row->{id};
+        next unless defined $rawId && length "$rawId";
+        push @ids, "$rawId" unless $seen{"$rawId"}++;
+    }
+    return \%byId unless @ids;
+
+    my $rs = eval { Slim::Schema->rs('Track')->search({ id => { -in => \@ids } }) };
+    if ($rs) {
+        while (my $tr = eval { $rs->next }) {
+            last unless $tr;
+            next unless blessed($tr) && $tr->can('id');
+            my $tid = eval { $tr->id };
+            $byId{"$tid"} = $tr if defined $tid && length "$tid";
+        }
+    }
+    return \%byId;
+}
+
 sub _resolveTrackFromRow {
-    my ($row) = @_;
+    my ($row, $opts) = @_;
+    $opts ||= {};
     return undef unless ref $row eq 'HASH';
     my $rawId  = defined $row->{item_id} ? $row->{item_id} : $row->{id};
     my $title  = defined $row->{title}  ? "$row->{title}"  : '';
@@ -540,7 +581,10 @@ sub _resolveTrackFromRow {
     $artist =~ s/^\s+|\s+$//g;
 
     if (defined $rawId && length "$rawId") {
-        my $tr = eval { Slim::Schema->find('Track', "$rawId") };
+        my $batchMap = $opts->{batchById};
+        my $tr = ($batchMap && ref $batchMap eq 'HASH' && exists $batchMap->{"$rawId"})
+            ? $batchMap->{"$rawId"}
+            : (($batchMap && $opts->{batchLoaded}) ? undef : eval { Slim::Schema->find('Track', "$rawId") });
         if ($tr && blessed($tr)) {
             my $candTitle  = $tr->can('title')      ? ($tr->title || '')      : '';
             my $candArtist = $tr->can('artistName') ? ($tr->artistName || '') : '';
@@ -548,19 +592,33 @@ sub _resolveTrackFromRow {
             my $artistOk   = (!length($artist) || !length($candArtist)) ? 1 : _artistsMatchForVerify($candArtist, $artist);
             return $tr if $titleOk && $artistOk;
 
-            Plugins::OmniFlow::Plugin::_log()->warn(sprintf(
-                'AudioMuse-AI item_id=%s resolved to "%s" (%s), expected "%s" (%s); falling back to title/artist lookup (re-sync AudioMuse-AI after a full LMS rescan).',
-                "$rawId",
-                $candTitle,
-                $candArtist,
-                $title,
-                $artist
-            ));
+            if ($opts->{driftInfo} && ref $opts->{driftInfo} eq 'HASH') {
+                $opts->{driftInfo}{count}++;
+                if (!$opts->{driftInfo}{sample}) {
+                    $opts->{driftInfo}{sample} = sprintf('id=%s got "%s" (%s) vs expected "%s" (%s)', "$rawId", $candTitle, $candArtist, $title, $artist);
+                }
+            }
+            else {
+                Plugins::OmniFlow::Plugin::_log()->warn(sprintf(
+                    'AudioMuse-AI item_id=%s resolved to "%s" (%s), expected "%s" (%s); falling back to title/artist lookup (re-sync AudioMuse-AI after a full LMS rescan).',
+                    "$rawId",
+                    $candTitle,
+                    $candArtist,
+                    $title,
+                    $artist
+                ));
+            }
         }
     }
 
     # Fallback by normalized titlesearch + artist (useful after LMS rescan ID drift or Navidrome/Jellyfin sync).
     return undef unless length $title && length $artist;
+    my $titleCache = $opts->{titleCache};
+    my $cacheKey   = lc($title) . '||' . lc($artist);
+    if ($titleCache && ref $titleCache eq 'HASH' && exists $titleCache->{$cacheKey}) {
+        return $titleCache->{$cacheKey};
+    }
+
     my @keys;
     my %seenKeys;
     my $kPrimary = _titleSearchKey($title);
@@ -582,17 +640,59 @@ sub _resolveTrackFromRow {
             last unless $cand;
             my $ct = $cand->can('title')      ? ($cand->title || '')      : '';
             my $ca = $cand->can('artistName') ? ($cand->artistName || '') : '';
-            return $cand if _titlesMatchForVerify($ct, $title) && _artistsMatchForVerify($ca, $artist);
+            if (_titlesMatchForVerify($ct, $title) && _artistsMatchForVerify($ca, $artist)) {
+                $titleCache->{$cacheKey} = $cand if $titleCache && ref $titleCache eq 'HASH';
+                return $cand;
+            }
         }
     }
+    $titleCache->{$cacheKey} = undef if $titleCache && ref $titleCache eq 'HASH';
     return undef;
 }
 
+sub _recordAudioMuseMixFailure {
+    my ($state, $engineLabel, $singleAttempt, $errMsg) = @_;
+    Plugins::OmniFlow::Plugin::_log()->error($errMsg);
+    $state->{consecutiveMixErrors} = ($state->{consecutiveMixErrors} || 0) + 1;
+    if ($state->{consecutiveMixErrors} >= 3) {
+        Plugins::OmniFlow::Plugin::_log()->warn(sprintf(
+            'Aborting remaining mix attempts after %d consecutive AudioMuse-AI error(s).',
+            $state->{consecutiveMixErrors}
+        ));
+        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
+        return;
+    }
+    if ($singleAttempt) {
+        $state->{amSingleTransientRetries} = ($state->{amSingleTransientRetries} || 0) + 1;
+        if ($state->{amSingleTransientRetries} <= 2) {
+            $state->{attempt}-- if ($state->{attempt} || 0) > 0 && ($state->{attempt} || 0) >= ($state->{maxRetries} || 1);
+        }
+        else {
+            $state->{attempt} = $state->{maxRetries};
+        }
+    }
+    Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
+}
+
 sub _handleAudioMuseResponse {
-    my ($state, $seedTrack, $body, $engineLabel) = @_;
-    $state->{consecutiveMixErrors} = 0;
-    my $st = $state->{skipStats};
+    my ($state, $seedTrack, $body, $engineLabel, $singleAttempt) = @_;
     my $decoded = _decodeJson($body);
+    if (!_isValidMixPayload($decoded)) {
+        _recordAudioMuseMixFailure(
+            $state,
+            $engineLabel,
+            $singleAttempt,
+            sprintf('AudioMuse-AI (%s) returned invalid or unexpected response payload.', ($engineLabel || 'musicnn'))
+        );
+        return;
+    }
+
+    $state->{consecutiveMixErrors} = 0;
+    if ($singleAttempt) {
+        $state->{attempt} = $state->{maxRetries};
+    }
+
+    my $st = $state->{skipStats};
     my @rows = _extractResultRows($decoded);
     $st->{lines} += scalar(@rows);
     Plugins::OmniFlow::Plugin::_log()->info(sprintf(
@@ -600,6 +700,17 @@ sub _handleAudioMuseResponse {
         ($engineLabel || 'musicnn'),
         scalar(@rows)
     ));
+
+    my $batchById = _batchFetchTracksByIds(\@rows);
+    my $batchLoaded = scalar(keys %$batchById) > 0 ? 1 : 0;
+    my %titleCache;
+    my %driftInfo = (count => 0, sample => '');
+    my $resolveOpts = {
+        batchById   => $batchById,
+        batchLoaded => $batchLoaded,
+        titleCache  => \%titleCache,
+        driftInfo   => \%driftInfo,
+    };
 
     my @resolved;
     my %inResponse;
@@ -610,7 +721,7 @@ sub _handleAudioMuseResponse {
             $idx++;
             next;
         }
-        my $track = _resolveTrackFromRow($row);
+        my $track = _resolveTrackFromRow($row, $resolveOpts);
         if (!$track) {
             $st->{notInDb}++;
             $idx++;
@@ -648,6 +759,14 @@ sub _handleAudioMuseResponse {
         $idx++;
     }
 
+    if ($driftInfo{count} > 0) {
+        Plugins::OmniFlow::Plugin::_log()->warn(sprintf(
+            'AudioMuse-AI item_id mismatch on %d track(s) (%s); fell back to title/artist lookup. Re-sync AudioMuse-AI after a full LMS rescan.',
+            $driftInfo{count},
+            $driftInfo{sample}
+        ));
+    }
+
     Plugins::OmniFlow::Plugin::_evaluateCandidateTracks($state, $seedTrack, \@resolved, 'AudioMuse-AI');
 }
 
@@ -674,12 +793,9 @@ sub _fetchAudioMuseMix {
     my $limit        = _computeDesiredLimit($state, $profile, $seedRetry, $hasSmallView);
     my $spec         = _buildRequestSpec($state, $seedTrack, $limit, $profile);
     my $timeout      = _getTimeout($state);
+    my $singleAttempt = $spec->{singleAttempt} ? 1 : 0;
 
     $state->{attempt}++;
-    # Single-call modes (alchemy multi-seed blend or CLAP text query) should not loop needlessly.
-    if ($spec->{engine} eq 'alchemy' || $spec->{engine} eq 'clap_text') {
-        $state->{attempt} = $state->{maxRetries};
-    }
 
     Plugins::OmniFlow::Plugin::_log()->info(sprintf(
         'Attempt %d/%d requesting AudioMuse-AI (%s) for seed "%s" (limit=%d): %s',
@@ -695,7 +811,7 @@ sub _fetchAudioMuseMix {
         sub {
             my $response = shift;
             Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse-AI HTTP response', sub {
-                _handleAudioMuseResponse($state, $seedTrack, $response->content, $spec->{engine});
+                _handleAudioMuseResponse($state, $seedTrack, ($response ? $response->content : ''), $spec->{engine}, $singleAttempt);
             });
         },
         sub {
@@ -707,22 +823,39 @@ sub _fetchAudioMuseMix {
                     Plugins::OmniFlow::Plugin::_finalizeSelection($state);
                     return;
                 }
-                if ($errText =~ /\b404\b/) {
-                    Plugins::OmniFlow::Plugin::_log()->info("AudioMuse-AI seed not analyzed or endpoint unavailable ($spec->{engine}): $errText");
+                if ($errText =~ /\b(400|422)\b/) {
+                    Plugins::OmniFlow::Plugin::_log()->error("AudioMuse-AI rejected request ($spec->{engine}): $errText");
+                    if ($singleAttempt) {
+                        $state->{attempt} = $state->{maxRetries};
+                        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
+                        return;
+                    }
                     Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
                     return;
                 }
-                Plugins::OmniFlow::Plugin::_log()->error("AudioMuse-AI request failed ($spec->{engine}): $errText");
-                $state->{consecutiveMixErrors} = ($state->{consecutiveMixErrors} || 0) + 1;
-                if ($state->{consecutiveMixErrors} >= 3) {
-                    Plugins::OmniFlow::Plugin::_log()->warn(sprintf(
-                        'Aborting remaining mix attempts after %d consecutive AudioMuse-AI error(s).',
-                        $state->{consecutiveMixErrors}
-                    ));
-                    Plugins::OmniFlow::Plugin::_finalizeSelection($state);
+                if ($errText =~ /\b404\b/) {
+                    if ($singleAttempt) {
+                        Plugins::OmniFlow::Plugin::_log()->warn("AudioMuse-AI endpoint unavailable or seed not analyzed ($spec->{engine}): $errText");
+                        $state->{attempt} = $state->{maxRetries};
+                        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
+                        return;
+                    }
+                    $state->{am404Count} = ($state->{am404Count} || 0) + 1;
+                    if ($spec->{engine} ne 'musicnn' && $state->{am404Count} == 1) {
+                        Plugins::OmniFlow::Plugin::_log()->warn("AudioMuse-AI returned 404 ($spec->{engine}): seed not analyzed, or your AudioMuse-AI server version may not support this engine ($errText).");
+                    }
+                    else {
+                        Plugins::OmniFlow::Plugin::_log()->info("AudioMuse-AI seed not analyzed or endpoint unavailable ($spec->{engine}): $errText");
+                    }
+                    Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
                     return;
                 }
-                Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
+                _recordAudioMuseMixFailure(
+                    $state,
+                    $spec->{engine},
+                    $singleAttempt,
+                    "AudioMuse-AI request failed ($spec->{engine}): $errText"
+                );
             });
         },
         {
@@ -740,6 +873,12 @@ sub _fetchAudioMuseMix {
         $http->get($spec->{url}, @headers);
     }
 }
+
+my %AM_SIM_ARTIST_CACHE;
+my $AM_SIM_POS_TTL = 3600;
+my $AM_SIM_NEG_TTL = 300;
+
+sub _clearSimilarArtistsCache { %AM_SIM_ARTIST_CACHE = (); }
 
 sub _fetchAudioMuseSimilarArtists {
     my ($artistName, $limit, $cb, $artistId) = @_;
@@ -761,6 +900,17 @@ sub _fetchAudioMuseSimilarArtists {
     push @params, 'n=' . $limit;
     my $server = _configuredServerId();
     push @params, 'server=' . uri_escape_utf8($server) if length $server;
+
+    my $cacheKey = join('|', lc($artistName || ''), (defined $artistId ? "$artistId" : ''), $limit, $server || '');
+    my $now = time();
+    if (my $cached = $AM_SIM_ARTIST_CACHE{$cacheKey}) {
+        if (($cached->{expiresAt} || 0) > $now && ref $cached->{rows} eq 'ARRAY') {
+            $cb->($cached->{rows});
+            return;
+        }
+        delete $AM_SIM_ARTIST_CACHE{$cacheKey};
+    }
+
     my $url = $base . '/api/similar_artists?' . join('&', @params);
     my $timeout = int(Plugins::OmniFlow::Plugin::_prefs()->get('httpTimeoutSec') || 10);
     my $http = Slim::Networking::SimpleAsyncHTTP->new(
@@ -778,51 +928,25 @@ sub _fetchAudioMuseSimilarArtists {
                     };
                 }
             }
+            if (scalar keys %AM_SIM_ARTIST_CACHE >= 500) {
+                %AM_SIM_ARTIST_CACHE = ();
+            }
+            $AM_SIM_ARTIST_CACHE{$cacheKey} = {
+                rows      => \@out,
+                expiresAt => time() + (@out ? $AM_SIM_POS_TTL : $AM_SIM_NEG_TTL),
+            };
             $cb->(\@out);
         },
         sub {
             my ($h, $err) = @_;
             Plugins::OmniFlow::Plugin::_log()->debug('AudioMuse-AI similar_artists failed: ' . ($err || 'unknown'));
-            $cb->([]);
-        },
-        { timeout => ($timeout > 0 ? $timeout : 10) }
-    );
-    $http->get($url, _buildHeaders(0));
-}
-
-sub _fetchAudioMusePath {
-    my ($startId, $endId, $maxSteps, $pathSpace, $cb) = @_;
-    return $cb->([]) unless $cb;
-    return $cb->([]) unless defined $startId && length "$startId" && defined $endId && length "$endId";
-    $maxSteps  = int($maxSteps || 5);
-    $maxSteps  = 1 if $maxSteps < 1;
-    $maxSteps  = 20 if $maxSteps > 20;
-    $pathSpace = ($pathSpace && $pathSpace eq 'lyrics') ? 'lyrics' : 'audio';
-    my @params = (
-        'start_song_id=' . uri_escape_utf8("$startId"),
-        'end_song_id='   . uri_escape_utf8("$endId"),
-        'max_steps='     . $maxSteps,
-        'path_space='    . $pathSpace,
-    );
-    my $server = _configuredServerId();
-    push @params, 'server=' . uri_escape_utf8($server) if length $server;
-    my $url = _buildBaseUrl() . '/api/find_path?' . join('&', @params);
-    my $timeout = int(Plugins::OmniFlow::Plugin::_prefs()->get('httpTimeoutSec') || 10);
-    my $http = Slim::Networking::SimpleAsyncHTTP->new(
-        sub {
-            my $resp = shift;
-            my $decoded = _decodeJson($resp ? $resp->content : '');
-            my @rows = _extractResultRows($decoded);
-            my @tracks;
-            for my $row (@rows) {
-                my $tr = _resolveTrackFromRow($row);
-                push @tracks, $tr if $tr;
+            if (scalar keys %AM_SIM_ARTIST_CACHE >= 500) {
+                %AM_SIM_ARTIST_CACHE = ();
             }
-            $cb->(\@tracks);
-        },
-        sub {
-            my ($h, $err) = @_;
-            Plugins::OmniFlow::Plugin::_log()->debug('AudioMuse-AI find_path failed: ' . ($err || 'unknown'));
+            $AM_SIM_ARTIST_CACHE{$cacheKey} = {
+                rows      => [],
+                expiresAt => time() + $AM_SIM_NEG_TTL,
+            };
             $cb->([]);
         },
         { timeout => ($timeout > 0 ? $timeout : 10) }
@@ -863,7 +987,12 @@ sub _testAudioMuseConnection {
                 });
                 return;
             }
-            $cb->({ ok => 1, url => $base, models => {} });
+            $cb->({
+                ok      => 0,
+                url     => $base,
+                error   => 'invalid_response',
+                message => 'Unexpected /api/models response (invalid JSON or missing models object)',
+            });
         },
         sub {
             my ($h, $err) = @_;
@@ -872,16 +1001,30 @@ sub _testAudioMuseConnection {
                 $cb->({ ok => 0, url => $base, error => 'auth_failed', message => $errText });
                 return;
             }
-            # Fallback to /api/version if server is older and lacks /api/models.
+            if ($errText !~ /\b(404|405)\b/) {
+                my $code = ($errText =~ /\b400\b/) ? 'bad_request' : 'unreachable';
+                $cb->({ ok => 0, url => $base, error => $code, message => $errText });
+                return;
+            }
+            # Fallback to /api/version only when /api/models endpoint is absent (404/405).
             my $vHttp = Slim::Networking::SimpleAsyncHTTP->new(
                 sub {
                     my $vResp = shift;
                     my $vd = _decodeJson($vResp ? $vResp->content : '');
+                    if (ref $vd eq 'HASH' && defined $vd->{app_version} && length "$vd->{app_version}") {
+                        $cb->({
+                            ok      => 1,
+                            url     => $base,
+                            version => "$vd->{app_version}",
+                            models  => {},
+                        });
+                        return;
+                    }
                     $cb->({
-                        ok      => 1,
+                        ok      => 0,
                         url     => $base,
-                        version => (ref $vd eq 'HASH' ? ($vd->{app_version} // '') : ''),
-                        models  => {},
+                        error   => 'invalid_response',
+                        message => 'Unexpected /api/version response (invalid JSON or missing app_version)',
                     });
                 },
                 sub {

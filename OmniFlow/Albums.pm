@@ -1500,8 +1500,9 @@ sub _finalizeAlbumSelection {
         my $repArtist = ($primarySeed && $primarySeed->can('artistName')) ? ($primarySeed->artistName || '') : '';
         my $simArtists = [];
         if ($fbMode ne 'genre' && length $repArtist) {
-            if ($mixSrc eq 'audiomuse' && !$state->{_amSimTried} && !$state->{dryRun}) {
+            if ($mixSrc eq 'audiomuse' && !$state->{_amSimTried}) {
                 $state->{_amSimTried} = 1;
+                $state->{pendingAsyncFinalize} = 1;
                 my $repArtId = '';
                 eval {
                     if ($primarySeed->can('artist') && $primarySeed->artist && $primarySeed->artist->can('id')) {
@@ -1510,9 +1511,15 @@ sub _finalizeAlbumSelection {
                 };
                 Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseSimilarArtists($repArtist, 25, sub {
                     my ($rows) = @_;
+                    return if !$state || $state->{finalized};
                     Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse similar_artists fallback', sub {
                         $state->{audiomuseSimilarArtists} = [ map { $_->{name} } grep { ref $_ eq 'HASH' && $_->{name} } @{$rows || []} ];
-                        _finalizeAlbumSelection($state);
+                        if ($state->{finalizing}) {
+                            $state->{_asyncResumeReady} = 1;
+                            return;
+                        }
+                        $state->{pendingAsyncFinalize} = 0;
+                        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
                     });
                 }, $repArtId);
                 return;
