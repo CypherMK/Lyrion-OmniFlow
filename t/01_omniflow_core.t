@@ -5675,6 +5675,9 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
 
 # 5) Material Skin profile switcher menu: active checkmark, go action, _index/_quantity support, confirmation textarea
 {
+    my $op = Slim::Utils::Prefs::preferences('plugin.omniflow');
+    my $keepProfiles = $op->get('profilesJson');
+    $op->set('profilesJson', '[{"id":"default","name":"Default Flow"},{"id":"focus","name":"Focus"}]');
     my $mc = MockClient->new('prof_switch_mat');
     my $dp = Slim::Utils::Prefs::preferences('plugin.dontstopthemusic')->client($mc);
     $dp->set('provider', 'PLUGIN_OMNIFLOW_PROFILE_DEFAULT');
@@ -5712,6 +5715,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     Plugins::OmniFlow::Plugin::_cliSetProfile($onReq);
     is($onReq->{results}{status}, 'ok', 'cliSetProfile switches back to default profile');
     is($dp->get('provider'), 'PLUGIN_OMNIFLOW_PROFILE_DEFAULT', 'cliSetProfile restores default DSTM provider token');
+    $op->set('profilesJson', $keepProfiles);
 }
 
 # 6) albumsToAdd queues multiple distinct albums (preferring distinct artists) and multiple artist highlight blocks
@@ -5913,6 +5917,328 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     Plugins::OmniFlow::Plugin::_cliReplaceAlbum($raReqIdem);
     is($raReqIdem->{results}{status}, 'ok', 'cliReplaceAlbum handles double-tap on already-swapped album cleanly');
     is($raReqIdem->{results}{alreadyReplaced}, 1, 'cliReplaceAlbum marks alreadyReplaced=1 on double-tap');
+
+    # Earlier AND later duplicate tracks outside the upcoming album block must remain untouched (contiguous block wins)
+    {
+        local @main::PLAYLIST_ITEMS = ($raB1, $raSeed, $raA1, $raA2, $raB1, $raB2, $raTail, $raB2);
+        local $main::CURRENT_SONG = $raSeed;
+        my $swapDup = Plugins::OmniFlow::Plugin::replaceLiveDstmAlbum({
+            player            => $raClient->id,
+            seq               => $raRound->{seq},
+            albumIndex        => 1,
+            candidateAlbumKey => 'id:953',
+        });
+        is($swapDup->{status}, 'ok', 'replaceLiveDstmAlbum succeeds when album tracks also appear earlier and later in queue');
+        is(
+            join(',', map { $_->title } @main::PLAYLIST_ITEMS),
+            'B1,Seed,A1,A2,C1,C2,C3,Tail,B2',
+            'replaceLiveDstmAlbum preserves stray duplicates both before and after and replaces only the contiguous album block'
+        );
+    }
+}
+
+# v1.6.3 review hardening: Test Profile Album Mode, batching, retry caps, fallback ranking, unrated ratio, cooldown keys, and tracknum=0 sorting
+{
+    no warnings 'redefine';
+
+    # 1. _sortAlbumTracks pushes tracknum=0/untagged after numbered tracks
+    my $stT1 = MockTrack->new(id => 9601, url => 'file:///music/Sort/1.flac', title => 'First', artist => 'SortArt', album => 'SortLP', disc => 1, tracknum => 1);
+    my $stT2 = MockTrack->new(id => 9602, url => 'file:///music/Sort/2.flac', title => 'Second', artist => 'SortArt', album => 'SortLP', disc => 1, tracknum => 2);
+    my $stT0 = MockTrack->new(id => 9603, url => 'file:///music/Sort/0.flac', title => 'Bonus Untagged', artist => 'SortArt', album => 'SortLP', disc => 1, tracknum => 0);
+    my @sortedZeroLast = Plugins::OmniFlow::Albums::_sortAlbumTracks([$stT0, $stT2, $stT1]);
+    is(join(',', map { $_->title } @sortedZeroLast), 'First,Second,Bonus Untagged',
+        'v1.6.3 _sortAlbumTracks sorts tracknum=0 after numbered tracks');
+
+    # 2. Composite albumCooldown ("artist|album") avoids Greatest Hits collisions & artistCooldown scans all tracks (VA)
+    my $ghQueen = [
+        MockTrack->new(id => 9611, url => 'file:///music/GH/Q1.flac', title => 'Q1', artist => 'Queen', album => 'Greatest Hits', disc => 1, tracknum => 1, rating => 80),
+        MockTrack->new(id => 9612, url => 'file:///music/GH/Q2.flac', title => 'Q2', artist => 'Queen', album => 'Greatest Hits', disc => 1, tracknum => 2, rating => 80),
+        MockTrack->new(id => 9613, url => 'file:///music/GH/Q3.flac', title => 'Q3', artist => 'Queen', album => 'Greatest Hits', disc => 1, tracknum => 3, rating => 80),
+    ];
+    my $ghBruce = [
+        MockTrack->new(id => 9614, url => 'file:///music/GH/B1.flac', title => 'B1', artist => 'Bruce Springsteen', album => 'Greatest Hits', disc => 1, tracknum => 1, rating => 80),
+        MockTrack->new(id => 9615, url => 'file:///music/GH/B2.flac', title => 'B2', artist => 'Bruce Springsteen', album => 'Greatest Hits', disc => 1, tracknum => 2, rating => 80),
+        MockTrack->new(id => 9616, url => 'file:///music/GH/B3.flac', title => 'B3', artist => 'Bruce Springsteen', album => 'Greatest Hits', disc => 1, tracknum => 3, rating => 80),
+    ];
+    my $vaOther = [
+        MockTrack->new(id => 9617, url => 'file:///music/VA/1.flac', title => 'V1', artist => 'FreshOpener', album => 'Summer Sampler', disc => 1, tracknum => 1, rating => 80),
+        MockTrack->new(id => 9618, url => 'file:///music/VA/2.flac', title => 'V2', artist => 'Queen', album => 'Summer Sampler', disc => 1, tracknum => 2, rating => 80),
+        MockTrack->new(id => 9619, url => 'file:///music/VA/3.flac', title => 'V3', artist => 'AnotherBand', album => 'Summer Sampler', disc => 1, tracknum => 3, rating => 80),
+    ];
+    my ($cdA, $cdAlb) = Plugins::OmniFlow::Albums::_buildAlbumCooldownSets([$ghQueen->[0]], [], { artistCooldown => 1, albumCooldown => 1 }, undef);
+    ok($cdAlb->{'queen|greatest hits'}, 'v1.6.3 _buildAlbumCooldownSets keys album cooldown by artist|album');
+    my %ghMeta = map { $_->url => { rating => 80 } } (@$ghQueen, @$ghBruce, @$vaOther);
+    my $resBruceGh = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('ghb', $ghBruce, \%ghMeta, { albumMinTracks => 3, unratedMode => 'exclude', minRating => 60 }, { cooldownAlbums => $cdAlb });
+    is($resBruceGh->{ok}, 1, 'v1.6.3 albumCooldown on Queen Greatest Hits does not block Bruce Springsteen Greatest Hits');
+    my $resVaCd = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('va', $vaOther, \%ghMeta, { albumMinTracks => 3, unratedMode => 'exclude', minRating => 60 }, { cooldownArtists => $cdA });
+    is($resVaCd->{reason}, 'artist_cooldown', 'v1.6.3 artistCooldown inspects non-first tracks on multi-artist albums');
+
+    # 3. unratedMode=ratio respects allowUnratedAlbum slot flag
+    my $unrAlb = [
+        MockTrack->new(id => 9621, url => 'file:///music/Unr/1.flac', title => 'U1', artist => 'NoRateBand', album => 'NoRateLP', disc => 1, tracknum => 1),
+        MockTrack->new(id => 9622, url => 'file:///music/Unr/2.flac', title => 'U2', artist => 'NoRateBand', album => 'NoRateLP', disc => 1, tracknum => 2),
+        MockTrack->new(id => 9623, url => 'file:///music/Unr/3.flac', title => 'U3', artist => 'NoRateBand', album => 'NoRateLP', disc => 1, tracknum => 3),
+    ];
+    my $resRatioBlock = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('unr', $unrAlb, {}, { albumMinTracks => 3, unratedMode => 'ratio', minRating => 60 }, { allowUnratedAlbum => 0 });
+    is($resRatioBlock->{reason}, 'unrated_album', 'v1.6.3 _evaluateAlbumEligibility rejects unrated album under unratedMode=ratio when slot is disallowed');
+    my $resRatioAllow = Plugins::OmniFlow::Albums::_evaluateAlbumEligibility('unr', $unrAlb, {}, { albumMinTracks => 3, unratedMode => 'ratio', minRating => 60 }, { allowUnratedAlbum => 1 });
+    is($resRatioAllow->{ok}, 1, 'v1.6.3 _evaluateAlbumEligibility allows unrated album under unratedMode=ratio on unrated slot');
+
+    # 4. Retry cap <= 8 for 20-seed albums, spread sampling in _pickSeedForAttempt, and single-seed respects maxRetries
+    my @twentySeeds = map {
+        MockTrack->new(id => 9700 + $_, url => "file:///music/BigAlb/$_.flac", title => "B$_", artist => 'BigBand', album => 'BigLP', disc => 1, tracknum => $_, secs => 220)
+    } (1 .. 20);
+    my ($am20, $asm20, undef, $eff20, $maxR20) = Plugins::OmniFlow::Albums::_prepareAlbumContext(
+        \@twentySeeds, { playbackMode => 'albums', mixSource => 'musicip', albumMaxSeedTracks => 20, fallbackBehavior => 'retry_next_seed' }
+    );
+    is($am20, 1, 'v1.6.3 _prepareAlbumContext enables albumMode for 20-seed album');
+    is($asm20, 'album', 'v1.6.3 _prepareAlbumContext detects multi-seed album');
+    is($maxR20, 8, 'v1.6.3 _prepareAlbumContext caps multi-seed maxRetries at 8');
+    my $spreadLast = Plugins::OmniFlow::Plugin::_pickSeedForAttempt({
+        albumMode => 1, albumSeedMode => 'album', profile => { fallbackBehavior => 'retry_next_seed' },
+        seeds => $eff20, attempt => 7, maxRetries => $maxR20,
+    });
+    is($spreadLast->title, 'B20', 'v1.6.3 _pickSeedForAttempt reaches final album track even with retry cap=8 over 20 seeds');
+    my (undef, $asm1, undef, undef, $maxR1) = Plugins::OmniFlow::Albums::_prepareAlbumContext(
+        [$twentySeeds[0]], { playbackMode => 'albums', mixSource => 'musicip', maxRetries => 3, fallbackBehavior => 'retry_next_seed' }
+    );
+    is($asm1, 'single', 'v1.6.3 _prepareAlbumContext detects single-seed albumMode');
+    is($maxR1, 3, 'v1.6.3 single-seed albumMode honors profile maxRetries up to 3');
+
+    # 5. Batched LibraryView + meta lookup and fallback similar-artist rank + multi-album fill
+    my @metaBatchSizes;
+    my $lvBatchCalls = 0;
+    my $lvSingleCalls = 0;
+    my $fbSeed = MockTrack->new(id => 9800, url => 'file:///music/Fb/Seed/1.flac', title => 'FS', artist => 'OriginBand', album => 'OriginLP', genre => 'Indie', secs => 200);
+    my @fbSimTop = map { MockTrack->new(id => 9810 + $_, url => "file:///music/Fb/Top/$_.flac", title => "T$_", artist => 'Zebra Twin', album => 'Best Match LP', genre => 'Indie', secs => 210, rating => 85) } (1 .. 3);
+    my @fbSimLow = map { MockTrack->new(id => 9820 + $_, url => "file:///music/Fb/Low/$_.flac", title => "L$_", artist => 'Alpha Distant', album => 'Alpha Distant LP', genre => 'Indie', secs => 210, rating => 85) } (1 .. 3);
+    local *Slim::Schema::dbh = sub { return undef };
+    local *Slim::Schema::search = sub {
+        my @all = ($fbSeed, @fbSimLow, @fbSimTop);
+        my $idx = 0;
+        return bless { next_cb => sub { return $idx < @all ? $all[$idx++] : undef } }, 'MockResultSetFn';
+    };
+    {
+        package MockResultSetFn;
+        sub next { my $self = shift; return $self->{next_cb}->(); }
+    }
+    local *Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists = sub { return ['Zebra Twin', 'Alpha Distant']; };
+    local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+        my ($urls) = @_;
+        push @metaBatchSizes, scalar(@{$urls || []});
+        return { map { $_ => { rating => 85 } } @{$urls || []} };
+    };
+    local *Plugins::OmniFlow::Plugin::_batchFetchLibraryViewTrackIds = sub {
+        $lvBatchCalls++;
+        my ($lib, $ids) = @_;
+        return { map { $_ => 1 } @{$ids || []} };
+    };
+    local *Plugins::OmniFlow::Plugin::_isTrackInLibraryView = sub { $lvSingleCalls++; return 1; };
+    my $fbUrls;
+    my $fbState = {
+        client     => MockClient->new('fb_rank_cli', 'FbPlayer'),
+        cb         => sub { $fbUrls = $_[1]; },
+        profile    => { playbackMode => 'albums', albumsToAdd => 2, albumMinTracks => 3, albumMaxTracks => 25, albumFallbackMode => 'auto_then_genre', minRating => 60, unratedMode => 'exclude', popularityMode => 'off', tasteSource => 'off' },
+        libraryId  => 'lib_indie',
+        seeds      => [$fbSeed],
+        seedAlbumKey => Plugins::OmniFlow::Albums::_albumIdentity($fbSeed),
+        albumMode  => 1,
+        albumVotes => {},
+        skipStats  => {},
+        selected   => [],
+    };
+    local *Slim::Player::Playlist::playList = sub { return []; };
+    Plugins::OmniFlow::Albums::_finalizeAlbumSelection($fbState);
+    is($lvBatchCalls, 1, 'v1.6.3 _finalizeAlbumSelection batches LibraryView checks instead of querying per track');
+    is($lvSingleCalls, 0, 'v1.6.3 _evaluateAlbumEligibility avoids per-track _isTrackInLibraryView when libraryViewSet is provided');
+    is($metaBatchSizes[0], 6, 'v1.6.3 _finalizeAlbumSelection batches persistent metadata for fallback chunk (all 6 tracks in 1 query)');
+    is(scalar(@{$fbUrls || []}), 6, 'v1.6.3 fallback honors albumsToAdd=2 and returns both eligible distinct-artist albums');
+    ok(scalar(($fbUrls->[0] || '') =~ m{/Fb/Top/1\.flac$}), 'v1.6.3 fallback ranks #1 similar artist (Zebra Twin) ahead of #2 alphabetical (Alpha Distant)');
+
+    # 5b. DB-path test for _collectLocalFallbackAlbums + _loadFallbackAlbumChunk
+    {
+        package MockFbDbh;
+        sub new { my ($cls, $fn) = @_; return bless { fn => $fn }, $cls; }
+        sub selectall_arrayref { my ($self, $sql, $attr, @binds) = @_; return $self->{fn}->($sql, @binds); }
+    }
+    {
+        package MockFbRs;
+        sub search {
+            my ($self, $cond) = @_;
+            my @urls = @{$cond->{url}{'-in'} || []};
+            my @found = grep { defined $_ } map { $main::TRACKS_BY_URL{$_} } @urls;
+            return bless { items => \@found }, 'MockFbRsRes';
+        }
+        package MockFbRsRes;
+        sub all { my $self = shift; return @{$self->{items} || []}; }
+    }
+    my $dbSqlCount = 0;
+    local %main::TRACKS_BY_URL = (%main::TRACKS_BY_URL, map { $_->url => $_ } (@fbSimLow, @fbSimTop));
+    local *Slim::Schema::rs = sub { return bless {}, 'MockFbRs'; };
+    my $mockFbDbh = MockFbDbh->new(sub {
+        my ($sql, @binds) = @_;
+        $dbSqlCount++;
+        return [[201], [202]] if $sql =~ /JOIN contributors/i;
+        return [[1, 'Indie']] if $sql =~ /FROM genres/i;
+        return [] if $sql =~ /JOIN genre_track/i;
+        if ($sql =~ /FROM tracks t WHERE t\.album IN/i) {
+            return [
+                (map { [201, $_->url] } @fbSimLow),
+                (map { [202, $_->url] } @fbSimTop),
+            ];
+        }
+        return [];
+    });
+    local *Slim::Schema::dbh = sub { return $mockFbDbh };
+    my $dbFbUrls;
+    my $dbFbState = {
+        client     => MockClient->new('fb_db_cli', 'FbDbPlayer'),
+        cb         => sub { $dbFbUrls = $_[1]; },
+        profile    => { playbackMode => 'albums', albumsToAdd => 1, albumMinTracks => 3, albumMaxTracks => 25, albumFallbackMode => 'auto_then_genre', minRating => 60, unratedMode => 'exclude', popularityMode => 'off', tasteSource => 'off' },
+        libraryId  => 'lib_indie',
+        seeds      => [$fbSeed],
+        seedAlbumKey => Plugins::OmniFlow::Albums::_albumIdentity($fbSeed),
+        albumMode  => 1,
+        albumVotes => {},
+        skipStats  => {},
+        selected   => [],
+    };
+    Plugins::OmniFlow::Albums::_finalizeAlbumSelection($dbFbState);
+    ok($dbSqlCount >= 3, 'v1.6.3 _collectLocalFallbackAlbums exercises SQLite DB query and _loadFallbackAlbumChunk path');
+    is(scalar(@{$dbFbUrls || []}), 3, 'v1.6.3 SQLite DB fallback path loads and selects full winning album');
+    ok(scalar(($dbFbUrls->[0] || '') =~ m{/Fb/Top/1\.flac$}), 'v1.6.3 SQLite DB fallback path preserves similar-artist ranking over SQL album ID order');
+
+    # 6. Test Profile (startProfileTestRun) honors playbackMode=albums across single-seed R1 -> multi-seed R2
+    my @tpA = map { MockTrack->new(id => 9900 + $_, url => "file:///music/TP/A/$_.flac", title => "TPA$_", artist => 'TpArtistA', album => 'TpAlbA', disc => 1, tracknum => $_, genre => 'Rock', secs => 210, rating => 85, albumTracks => undef) } (1 .. 3);
+    my @tpB = map { MockTrack->new(id => 9910 + $_, url => "file:///music/TP/B/$_.flac", title => "TPB$_", artist => 'TpArtistB', album => 'TpAlbB', disc => 1, tracknum => $_, genre => 'Rock', secs => 210, rating => 85, albumTracks => undef) } (1 .. 3);
+    my $tpSeed = MockTrack->new(id => 9920, url => 'file:///music/TP/Seed/1.flac', title => 'TPSeed', artist => 'TpSeedArt', album => 'TpSeedLP', disc => 1, tracknum => 1, genre => 'Rock', secs => 210, rating => 85);
+    $_->{albumTracks} = \@tpA for @tpA;
+    $_->{albumTracks} = \@tpB for @tpB;
+    local %main::TRACKS_BY_URL = (%main::TRACKS_BY_URL, map { $_->url => $_ } ($tpSeed, @tpA, @tpB));
+    local *Plugins::OmniFlow::Plugin::_findSeedTrackByQuery = sub { return $tpSeed; };
+    local *Plugins::OmniFlow::Plugin::_getFrequentSeedTracks = sub { return [$tpSeed]; };
+    local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub {
+        my ($tr) = @_;
+        return ($tr && $tr->albumname eq 'TpAlbA') ? \@tpA : (($tr && $tr->albumname eq 'TpAlbB') ? \@tpB : []);
+    };
+    my @tpSeenSeedModes;
+    local *Plugins::OmniFlow::MixSource::MusicIP::_fetchMusicIpMix = sub {
+        my ($st) = @_;
+        push @tpSeenSeedModes, $st->{albumSeedMode} . ':' . scalar(@{$st->{seeds} || []});
+        my @cands = ($st->{rounds_hint} || 0) == 0 && !$st->{albumVotes}{'id:0'} && !@{$st->{seeds} || []} ? () : ();
+        my $pickSet = (scalar(@{$st->{seeds} || []}) >= 3) ? \@tpB : \@tpA;
+        my $resBody = join("\n", map { my $p = $_->url; $p =~ s{^file://}{}; $p } @$pickSet);
+        $st->{attempt} = $st->{maxRetries};
+        Plugins::OmniFlow::MixSource::MusicIP::_handleMusicIpResponse($st, $st->{seeds}[0], $resBody);
+    };
+    my $tpAlbJobId = Plugins::OmniFlow::Plugin::startProfileTestRun({
+        profile => {
+            id => 'tp_alb', name => 'Test Alb', mixSource => 'musicip', playbackMode => 'albums',
+            albumMinTracks => 3, albumMaxTracks => 25, minRating => 60, unratedMode => 'exclude', albumFallbackMode => 'off',
+            popularityMode => 'off', tasteSource => 'off', journeyMode => 'off',
+        },
+        artist => 'TpSeedArt',
+        title  => 'TPSeed',
+        targetCount => 6,
+        maxRounds => 3,
+    });
+    my $tpAlbStatus = Plugins::OmniFlow::Plugin::getProfileTestStatus($tpAlbJobId);
+    is($tpAlbStatus->{status}, 'done', 'v1.6.3 Test Profile completes Album Mode job');
+    is($tpAlbStatus->{albumMode}, 1, 'v1.6.3 getProfileTestStatus exposes albumMode=1');
+    is($tpAlbStatus->{foundCount}, 6, 'v1.6.3 Test Profile queues full albums from both rounds (6 tracks)');
+    is(join('>', @tpSeenSeedModes), 'single:1>album:3', 'v1.6.3 Test Profile runs R1 single-seed and R2 multi-seed using R1 winning album');
+
+    # 7. _finalizeAlbumSelection ignores track-level unratedSlots on disallowed album round index
+    my @unrOnly = map { MockTrack->new(id => 9950 + $_, url => "file:///music/UnrR/$_.flac", title => "UR$_", artist => 'UnrArt', album => 'UnrLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200) } (1 .. 3);
+    local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub {
+        my ($tr) = @_;
+        return ($tr && $tr->albumname eq 'UnrLP') ? \@unrOnly : [];
+    };
+    local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub { return {}; };
+    local *Slim::Player::Playlist::playList = sub { return []; };
+    my $unrDenyUrls;
+    my $unrDenyState = {
+        client          => MockClient->new('unr_deny_cli', 'UnrDeny'),
+        cb              => sub { $unrDenyUrls = $_[1]; },
+        profile         => { playbackMode => 'albums', albumsToAdd => 1, albumMinTracks => 3, albumMaxTracks => 25, albumFallbackMode => 'off', minRating => 60, unratedMode => 'ratio', unratedRatioCount => 1, unratedRatioInterval => 4, popularityMode => 'off', tasteSource => 'off' },
+        seeds           => [$fbSeed],
+        seedAlbumKey    => Plugins::OmniFlow::Albums::_albumIdentity($fbSeed),
+        albumMode       => 1,
+        albumRoundIndex => 0,
+        unratedSlots    => 2,
+        albumVotes      => { 'id:9950' => { albumKey => 'id:9950', title => 'UnrLP', artist => 'UnrArt', repTrack => $unrOnly[0], votes => 3, scoreSum => 270, maxScore => 92, seedHits => { 0 => 1 }, voteByUrl => {} } },
+        skipStats       => {},
+        selected        => [],
+    };
+    Plugins::OmniFlow::Albums::_finalizeAlbumSelection($unrDenyState);
+    is(scalar(@{$unrDenyUrls || []}), 0, 'v1.6.3 unratedMode=ratio ignores unratedSlots on disallowed albumRoundIndex');
+
+    # 8. Multi-album unratedMode=ratio caps unrated albums per batch (max 1 for 1-in-4 with albumsToAdd=3)
+    my @mUnr1 = map { MockTrack->new(id => 9960 + $_, url => "file:///music/MUnr1/$_.flac", title => "MU1_$_", artist => 'UnrOne', album => 'UnrOneLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200) } (1 .. 2);
+    my @mUnr2 = map { MockTrack->new(id => 9970 + $_, url => "file:///music/MUnr2/$_.flac", title => "MU2_$_", artist => 'UnrTwo', album => 'UnrTwoLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200) } (1 .. 2);
+    my @mRat1 = map { MockTrack->new(id => 9980 + $_, url => "file:///music/MRat1/$_.flac", title => "MR1_$_", artist => 'RatOne', album => 'RatOneLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200, rating => 85) } (1 .. 2);
+    my %capMap = (
+        $mUnr1[0]->url => \@mUnr1,
+        $mUnr2[0]->url => \@mUnr2,
+        $mRat1[0]->url => \@mRat1,
+    );
+    local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub { my ($tr) = @_; return $capMap{$tr->url} || []; };
+    local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+        my ($urls) = @_;
+        return { map { $_ => ($_ =~ /MRat1/ ? { rating => 85 } : {}) } @{$urls || []} };
+    };
+    my $capUrls;
+    my $capState = {
+        client          => MockClient->new('unr_cap_cli', 'UnrCap'),
+        cb              => sub { $capUrls = $_[1]; },
+        profile         => { playbackMode => 'albums', albumsToAdd => 3, albumMinTracks => 2, albumMaxTracks => 25, albumFallbackMode => 'off', minRating => 60, unratedMode => 'ratio', unratedRatioCount => 1, unratedRatioInterval => 4, popularityMode => 'off', tasteSource => 'off' },
+        seeds           => [$fbSeed],
+        seedAlbumKey    => Plugins::OmniFlow::Albums::_albumIdentity($fbSeed),
+        albumMode       => 1,
+        albumRoundIndex => 3,
+        albumVotes      => {
+            'id:9960' => { albumKey => 'id:9960', title => 'UnrOneLP', artist => 'UnrOne', repTrack => $mUnr1[0], votes => 3, scoreSum => 290, maxScore => 98, seedHits => { 0 => 1 }, voteByUrl => {} },
+            'id:9970' => { albumKey => 'id:9970', title => 'UnrTwoLP', artist => 'UnrTwo', repTrack => $mUnr2[0], votes => 3, scoreSum => 280, maxScore => 95, seedHits => { 0 => 1 }, voteByUrl => {} },
+            'id:9980' => { albumKey => 'id:9980', title => 'RatOneLP', artist => 'RatOne', repTrack => $mRat1[0], votes => 3, scoreSum => 240, maxScore => 82, seedHits => { 0 => 1 }, voteByUrl => {} },
+        },
+        skipStats       => {},
+        selected        => [],
+    };
+    Plugins::OmniFlow::Albums::_finalizeAlbumSelection($capState);
+    my @capAlbs = map { $_->{title} } @{$capState->{selectedAlbumBlocks} || []};
+    is(scalar(@capAlbs), 2, 'v1.6.3 multi-album unratedMode=ratio caps unrated picks to 1 and includes rated album (drops 2nd unrated)');
+    is($capAlbs[0], 'UnrOneLP', 'v1.6.3 multi-album unratedMode=ratio keeps highest-scored unrated album in the single unrated slot');
+    is($capAlbs[1], 'RatOneLP', 'v1.6.3 multi-album unratedMode=ratio fills remaining slot with rated album');
+
+    # 9. Short mixer batch tops up remaining albumsToAdd slot(s) via local fallback without displacing mixer winner
+    local *Slim::Schema::dbh = sub { return undef };
+    local *Slim::Schema::search = sub {
+        my @all = ($fbSeed, @fbSimTop);
+        my $idx = 0;
+        return bless { next_cb => sub { return $idx < @all ? $all[$idx++] : undef } }, 'MockResultSetFn';
+    };
+    local *Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists = sub { return ['Zebra Twin']; };
+    local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub { my ($tr) = @_; return ($tr && $tr->albumname eq 'RatOneLP') ? \@mRat1 : []; };
+    local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+        my ($urls) = @_;
+        return { map { $_ => { rating => 85 } } @{$urls || []} };
+    };
+    my $topUpUrls;
+    my $topUpState = {
+        client       => MockClient->new('fb_topup_cli', 'FbTopUp'),
+        cb           => sub { $topUpUrls = $_[1]; },
+        profile      => { playbackMode => 'albums', albumsToAdd => 2, albumMinTracks => 2, albumMaxTracks => 25, albumFallbackMode => 'auto_then_genre', minRating => 60, unratedMode => 'exclude', popularityMode => 'off', tasteSource => 'off' },
+        seeds        => [$fbSeed],
+        seedAlbumKey => Plugins::OmniFlow::Albums::_albumIdentity($fbSeed),
+        albumMode    => 1,
+        albumVotes   => { 'id:9980' => { albumKey => 'id:9980', title => 'RatOneLP', artist => 'RatOne', repTrack => $mRat1[0], votes => 3, scoreSum => 270, maxScore => 92, seedHits => { 0 => 1 }, voteByUrl => {} } },
+        skipStats    => {},
+        selected     => [],
+    };
+    Plugins::OmniFlow::Albums::_finalizeAlbumSelection($topUpState);
+    my @topUpAlbs = map { $_->{title} } @{$topUpState->{selectedAlbumBlocks} || []};
+    is(join(',', @topUpAlbs), 'RatOneLP,Best Match LP', 'v1.6.3 short mixer batch keeps mixer winner #1 and tops up slot #2 from local fallback');
+    ok(scalar(($topUpState->{selectedAlbumBlocks}[0]{scoreInfo}{route} || '') =~ /mix_engine$/), 'v1.6.3 fallback top-up preserves mix_engine winner route');
 }
 
 print "1..$tests\n";

@@ -50,8 +50,10 @@ sub _sortAlbumTracks {
     return sort {
         my $da = (eval { $a->can('disc') ? $a->disc : 1 } || 1);
         my $db = (eval { $b->can('disc') ? $b->disc : 1 } || 1);
-        my $na = (eval { $a->can('tracknum') ? $a->tracknum : 0 } || 0);
-        my $nb = (eval { $b->can('tracknum') ? $b->tracknum : 0 } || 0);
+        my $rawNa = eval { $a->can('tracknum') ? $a->tracknum : 0 };
+        my $rawNb = eval { $b->can('tracknum') ? $b->tracknum : 0 };
+        my $na = (defined $rawNa && "$rawNa" =~ /^\d+$/ && int($rawNa) > 0) ? int($rawNa) : 999999;
+        my $nb = (defined $rawNb && "$rawNb" =~ /^\d+$/ && int($rawNb) > 0) ? int($rawNb) : 999999;
         my $ta = _normalizeKey(eval { $a->can('title') ? $a->title : '' } || '');
         my $tb = _normalizeKey(eval { $b->can('title') ? $b->title : '' } || '');
         $da <=> $db || $na <=> $nb || $ta cmp $tb
@@ -530,9 +532,14 @@ sub _evaluateAlbumEligibility {
     my $libraryId = $opts->{libraryId} || '';
     my $lvMode    = ($profile->{albumLibraryViewMode} || 'all') eq 'any' ? 'any' : 'all';
     if (length $libraryId) {
+        my $viewSet     = (ref $opts->{libraryViewSet} eq 'HASH') ? $opts->{libraryViewSet} : undef;
         my $inViewCount = 0;
         for my $tr (@tracks) {
-            $inViewCount++ if Plugins::OmniFlow::Plugin::_isTrackInLibraryView($tr, $libraryId);
+            my $tid = eval { $tr->can('id') ? $tr->id : undef };
+            my $inView = (defined $tid && $viewSet)
+                ? ($viewSet->{$tid} ? 1 : 0)
+                : Plugins::OmniFlow::Plugin::_isTrackInLibraryView($tr, $libraryId);
+            $inViewCount++ if $inView;
         }
         if ($lvMode eq 'all' && $inViewCount < $total) {
             return { ok => 0, reason => "outside_library_view ($inViewCount/$total)", tracks => \@tracks };
@@ -687,6 +694,9 @@ sub _evaluateAlbumEligibility {
         if ($unratedMode eq 'exclude') {
             return { ok => 0, reason => 'unrated_album', tracks => \@tracks, ratedCount => 0 };
         }
+        if ($unratedMode eq 'ratio' && exists $opts->{allowUnratedAlbum} && !$opts->{allowUnratedAlbum}) {
+            return { ok => 0, reason => 'unrated_album', tracks => \@tracks, ratedCount => 0 };
+        }
     }
     elsif ($minRating > 0 && $avgRating < $minRating) {
         return {
@@ -699,16 +709,30 @@ sub _evaluateAlbumEligibility {
     }
 
     # Cooldown check (artistCooldown & albumCooldown only; never trackCooldown within a chosen album).
-    if ($opts->{cooldownArtists} && ref $opts->{cooldownArtists} eq 'HASH') {
-        my $repArtist = Plugins::OmniFlow::Plugin::_normalizeArtistKey(eval { $tracks[0]->artistName } || '');
-        if (length($repArtist) && $opts->{cooldownArtists}{$repArtist}) {
-            return { ok => 0, reason => 'artist_cooldown', tracks => \@tracks };
+    my %albumPrimaryArtists;
+    for my $tr (@tracks) {
+        my $rawArt = eval { $tr->can('artistName') ? ($tr->artistName || '') : '' };
+        $rawArt =~ s/\s*(?:[\(\[]\s*)?\b(?:feat\.?|ft\.?|featuring)\b.*$//i;
+        $rawArt =~ s/[\(\[\s]+$//;
+        my $normArt = Plugins::OmniFlow::Plugin::_normalizeArtistKey($rawArt);
+        $albumPrimaryArtists{$normArt} = 1 if length $normArt;
+    }
+    if ($opts->{cooldownArtists} && ref $opts->{cooldownArtists} eq 'HASH' && keys %{$opts->{cooldownArtists}}) {
+        for my $ak (keys %albumPrimaryArtists) {
+            if ($opts->{cooldownArtists}{$ak}) {
+                return { ok => 0, reason => 'artist_cooldown', tracks => \@tracks };
+            }
         }
     }
-    if ($opts->{cooldownAlbums} && ref $opts->{cooldownAlbums} eq 'HASH') {
+    if ($opts->{cooldownAlbums} && ref $opts->{cooldownAlbums} eq 'HASH' && keys %{$opts->{cooldownAlbums}}) {
         my $repAlb = _normalizeKey(_albumTitle($tracks[0]));
-        if (length($repAlb) && $opts->{cooldownAlbums}{$repAlb}) {
-            return { ok => 0, reason => 'album_cooldown', tracks => \@tracks };
+        if (length $repAlb) {
+            return { ok => 0, reason => 'album_cooldown', tracks => \@tracks }
+                if $opts->{cooldownAlbums}{$repAlb};
+            for my $ak (keys %albumPrimaryArtists) {
+                return { ok => 0, reason => 'album_cooldown', tracks => \@tracks }
+                    if $opts->{cooldownAlbums}{"$ak|$repAlb"};
+            }
         }
     }
 
@@ -757,14 +781,19 @@ sub _buildAlbumCooldownSets {
             $rawAlbum  = _albumTitle($item);
         }
         my $ak = Plugins::OmniFlow::Plugin::_normalizeArtistKey($rawArtist);
+        $ak =~ s/\s*(?:feat\.?|ft\.?|featuring)\b.*$//i if length $ak;
+        $ak =~ s/\s+$//;
         if (length($ak) && !grep { $_ eq $ak } @seenArtists) {
             push @seenArtists, $ak;
             $cdArtists{$ak} = 1 if scalar(@seenArtists) <= $artLimit;
         }
         my $bk = _normalizeKey($rawAlbum);
-        if (length($bk) && !grep { $_ eq $bk } @seenAlbums) {
-            push @seenAlbums, $bk;
-            $cdAlbums{$bk} = 1 if scalar(@seenAlbums) <= $albLimit;
+        if (length $bk) {
+            my $albCdKey = length($ak) ? "$ak|$bk" : $bk;
+            if (!grep { $_ eq $albCdKey } @seenAlbums) {
+                push @seenAlbums, $albCdKey;
+                $cdAlbums{$albCdKey} = 1 if scalar(@seenAlbums) <= $albLimit;
+            }
         }
     }
     return (\%cdArtists, \%cdAlbums);
@@ -870,10 +899,13 @@ sub _collectLocalFallbackAlbums {
     my ($seedTrack, $seedAlbumKey, $profile, $libraryId, $similarArtistsRef, $seedGenresRef) = @_;
     $profile ||= {};
     my @similar = $similarArtistsRef && ref $similarArtistsRef eq 'ARRAY' ? @$similarArtistsRef : ();
-    my %simMap = map {
-        my $k = Plugins::OmniFlow::Plugin::_normalizeArtistKey($_);
-        length($k) ? ($k => 1) : ()
-    } @similar;
+    my %simMap;
+    my $simOrder = 0;
+    for my $rawSim (@similar) {
+        my $k = Plugins::OmniFlow::Plugin::_normalizeArtistKey($rawSim);
+        next unless length $k;
+        $simMap{$k} ||= ++$simOrder;
+    }
     my @genres = $seedGenresRef && ref $seedGenresRef eq 'ARRAY' ? @$seedGenresRef : ();
     my $useFamilies = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
     my $minTracks = defined $profile->{albumMinTracks} ? int($profile->{albumMinTracks}) : 3;
@@ -994,8 +1026,8 @@ sub _collectLocalFallbackAlbums {
             }
         }
 
-        # Return raw album IDs so _finalizeAlbumSelection loads tracks lazily in chunks of 25 and stops on the first eligible album.
-        return (\@simAlbIds, \@genreAlbIds);
+        # Return raw album IDs + similarity rank map so _finalizeAlbumSelection loads chunks lazily and ranks eligible matches.
+        return (\@simAlbIds, \@genreAlbIds, \%simMap);
     }
 
     # Mock-only fallback when no SQLite $dbh exists in test harness
@@ -1019,7 +1051,7 @@ sub _collectLocalFallbackAlbums {
         my $rep = $list->[0];
         my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey(eval { $rep->artistName } || '');
         if (length($artKey) && $simMap{$artKey}) {
-            push @simCandidates, { albumKey => $ak, tracks => $list, source => 'similar_artist' } if scalar(@simCandidates) < $maxPerGroup;
+            push @simCandidates, { albumKey => $ak, tracks => $list, source => 'similar_artist', simRank => $simMap{$artKey} } if scalar(@simCandidates) < $maxPerGroup;
             next;
         }
         if (@genres && scalar(@genreCandidates) < $maxPerGroup) {
@@ -1033,8 +1065,9 @@ sub _collectLocalFallbackAlbums {
             push @genreCandidates, { albumKey => $ak, tracks => $list, source => 'genre' } if $matched;
         }
     }
+    @simCandidates = sort { ($a->{simRank} || 999999) <=> ($b->{simRank} || 999999) || ($a->{albumKey} cmp $b->{albumKey}) } @simCandidates;
 
-    return (\@simCandidates, \@genreCandidates);
+    return (\@simCandidates, \@genreCandidates, \%simMap);
 }
 
 sub _finalizeAlbumSelection {
@@ -1054,12 +1087,38 @@ sub _finalizeAlbumSelection {
         $client
     );
 
+    my $albumsToAdd = defined $profile->{albumsToAdd} ? int($profile->{albumsToAdd}) : 1;
+    $albumsToAdd = 1 if $albumsToAdd < 1;
+    $albumsToAdd = 5 if $albumsToAdd > 5;
+
+    my $unratedModeCur = $profile->{unratedMode} || 'exclude';
+    my $allowUnratedAlbum = 1;
+    my $maxUnratedAlbums = $albumsToAdd;
+    if ($unratedModeCur eq 'ratio') {
+        my $uCount = defined $profile->{unratedRatioCount} ? int($profile->{unratedRatioCount}) : 0;
+        my $uInterval = defined $profile->{unratedRatioInterval} ? int($profile->{unratedRatioInterval}) : 10;
+        $uInterval = 1 if $uInterval < 1;
+        $uCount = $uInterval if $uCount > $uInterval;
+        if ($uCount <= 0) {
+            $allowUnratedAlbum = 0;
+            $maxUnratedAlbums = 0;
+        }
+        else {
+            my $roundIdx = defined $state->{albumRoundIndex} ? int($state->{albumRoundIndex}) : 0;
+            $roundIdx = 0 if $roundIdx < 0;
+            my $pos = $roundIdx % $uInterval;
+            $allowUnratedAlbum = ($pos >= ($uInterval - $uCount)) ? 1 : 0;
+            $maxUnratedAlbums = $allowUnratedAlbum ? ($uCount < $albumsToAdd ? $uCount : $albumsToAdd) : 0;
+        }
+    }
+
     my $evalOpts = {
-        libraryId       => $libraryId,
-        cooldownArtists => $cdArtists,
-        cooldownAlbums  => $cdAlbums,
-        now             => time(),
-        dryRun          => $state->{dryRun} ? 1 : 0,
+        libraryId         => $libraryId,
+        cooldownArtists   => $cdArtists,
+        cooldownAlbums    => $cdAlbums,
+        allowUnratedAlbum => $allowUnratedAlbum,
+        now               => time(),
+        dryRun            => $state->{dryRun} ? 1 : 0,
     };
 
     my @seedGenres;
@@ -1138,10 +1197,12 @@ sub _finalizeAlbumSelection {
         }
     }
 
-    my @eligiblePool;
+    my @preFiltered;
+    my (@allBatchUrls, %seenBatchUrl);
+    my (@allBatchIds, %seenBatchId);
     my $inspected = 0;
     for my $cand (@ranked) {
-        last if $inspected >= 60 || scalar(@eligiblePool) >= 25;
+        last if $inspected >= 60;
         $inspected++;
         if (($cand->{albumKey} || '') =~ /^id:(\d+)$/) {
             my $aid = int($1);
@@ -1180,9 +1241,33 @@ sub _finalizeAlbumSelection {
             Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, 'duration', $rReason);
             next;
         }
-        my @urls = map { $_->url } grep { $_ && $_->can('url') && defined $_->url } @$fullTracks;
-        my $metaMap = Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(\@urls);
-        my $res = _evaluateAlbumEligibility($cand->{albumKey}, $fullTracks, $metaMap, $profile, $evalOpts);
+        for my $tr (@$fullTracks) {
+            next unless $tr;
+            my $u = eval { $tr->can('url') ? $tr->url : undef };
+            if (defined $u && length $u && !$seenBatchUrl{$u}++) {
+                push @allBatchUrls, $u;
+            }
+            if (length $libraryId) {
+                my $tid = eval { $tr->can('id') ? $tr->id : undef };
+                if (defined $tid && !$seenBatchId{$tid}++) {
+                    push @allBatchIds, $tid;
+                }
+            }
+        }
+        push @preFiltered, { cand => $cand, tracks => $fullTracks };
+    }
+
+    my $sharedMetaMap = @allBatchUrls ? Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(\@allBatchUrls) : {};
+    if (length($libraryId) && @allBatchIds) {
+        $evalOpts->{libraryViewSet} = Plugins::OmniFlow::Plugin::_batchFetchLibraryViewTrackIds($libraryId, \@allBatchIds);
+    }
+
+    my @eligiblePool;
+    for my $item (@preFiltered) {
+        last if scalar(@eligiblePool) >= 25;
+        my $cand       = $item->{cand};
+        my $fullTracks = $item->{tracks};
+        my $res = _evaluateAlbumEligibility($cand->{albumKey}, $fullTracks, $sharedMetaMap, $profile, $evalOpts);
         if ($res->{ok}) {
             my $popSum = $wantPop ? _getAlbumPopularitySummary($res->{tracks}, $profile) : undef;
             if ($popMode eq 'only' && $popSum && $popSum->{allCached} && !$popSum->{anyPending} && ($popSum->{maxPop} || 0) < $popThreshold) {
@@ -1193,7 +1278,7 @@ sub _finalizeAlbumSelection {
                 next;
             }
             my $tasteSum = $wantTaste ? _getAlbumTasteSummary($res->{tracks}, $profile) : undef;
-            $res->{_metaMap}    = $metaMap;
+            $res->{_metaMap}    = $sharedMetaMap;
             $res->{_popSummary} = $popSum if $popSum;
             my $ms = _computeAlbumMatchScore(
                 $cand, scalar(@{$res->{tracks}}), $res->{tracks}, $consensusDenom, \@seedGenres, $useFamilies,
@@ -1225,11 +1310,9 @@ sub _finalizeAlbumSelection {
         Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, $skKey, $rejReason);
     }
 
-    my $albumsToAdd = defined $profile->{albumsToAdd} ? int($profile->{albumsToAdd}) : 1;
-    $albumsToAdd = 1 if $albumsToAdd < 1;
-    $albumsToAdd = 5 if $albumsToAdd > 5;
     my @selectedEntries;
     my (%pickedAlbumKeys, %pickedArtistKeys);
+    my $unratedPicked = 0;
     my $winnerVoteByUrl = {};
     if (@eligiblePool) {
         @eligiblePool = sort {
@@ -1244,11 +1327,14 @@ sub _finalizeAlbumSelection {
             last if scalar(@selectedEntries) >= $albumsToAdd;
             my $albKey = $entry->{res}{albumKey} || '';
             next if length($albKey) && $pickedAlbumKeys{$albKey};
+            my $isUnr = ($unratedModeCur eq 'ratio' && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
+            next if $isUnr && $unratedPicked >= $maxUnratedAlbums;
             my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
             next if length($artKey) && $pickedArtistKeys{$artKey};
             push @selectedEntries, $entry;
             $pickedAlbumKeys{$albKey} = 1 if length $albKey;
             $pickedArtistKeys{$artKey} = 1 if length $artKey;
+            $unratedPicked++ if $isUnr;
         }
         # Second pass: fill remaining slots with other albums if fewer unique artists were eligible
         if (scalar(@selectedEntries) < $albumsToAdd) {
@@ -1256,24 +1342,189 @@ sub _finalizeAlbumSelection {
                 last if scalar(@selectedEntries) >= $albumsToAdd;
                 my $albKey = $entry->{res}{albumKey} || '';
                 next if length($albKey) && $pickedAlbumKeys{$albKey};
+                my $isUnr = ($unratedModeCur eq 'ratio' && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
+                next if $isUnr && $unratedPicked >= $maxUnratedAlbums;
                 push @selectedEntries, $entry;
                 $pickedAlbumKeys{$albKey} = 1 if length $albKey;
+                my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
+                $pickedArtistKeys{$artKey} = 1 if length $artKey;
+                $unratedPicked++ if $isUnr;
             }
         }
 
-        my $top = $selectedEntries[0];
-        $winner           = $top->{res};
-        $winnerSource     = 'mix_engine';
-        $winnerVotes      = $top->{cand}{votes} || 0;
-        $winnerAvg        = $top->{avgAcoustic} || 0;
-        $winnerMatch      = $top->{matchScore} || 0;
-        $winnerSeeds      = $top->{seedHits} || 0;
-        $winnerTaste      = $top->{tasteScore} || 0;
-        $winnerTasteBasis = $top->{tasteBasis} || 'off';
-        $winnerPop        = $top->{albumPop} || 0;
-        $winnerPopSummary = $top->{popSummary};
-        $winnerVoteByUrl  = $top->{cand}{voteByUrl} || {};
+        if (@selectedEntries) {
+            my $top = $selectedEntries[0];
+            $winner           = $top->{res};
+            $winnerSource     = 'mix_engine';
+            $winnerVotes      = $top->{cand}{votes} || 0;
+            $winnerAvg        = $top->{avgAcoustic} || 0;
+            $winnerMatch      = $top->{matchScore} || 0;
+            $winnerSeeds      = $top->{seedHits} || 0;
+            $winnerTaste      = $top->{tasteScore} || 0;
+            $winnerTasteBasis = $top->{tasteBasis} || 'off';
+            $winnerPop        = $top->{albumPop} || 0;
+            $winnerPopSummary = $top->{popSummary};
+            $winnerVoteByUrl  = $top->{cand}{voteByUrl} || {};
+        }
+    }
 
+    my $fbMode = $profile->{albumFallbackMode} || 'auto_then_genre';
+    if (scalar(@selectedEntries) < $albumsToAdd && $fbMode ne 'off') {
+        my $repArtist = ($primarySeed && $primarySeed->can('artistName')) ? ($primarySeed->artistName || '') : '';
+        my $simArtists = [];
+        if ($fbMode ne 'genre' && length $repArtist) {
+            $simArtists = Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists($fbMode, $repArtist, $state->{dryRun} ? 1 : 0);
+        }
+        my ($simList, $genreList, $simRankMap) = _collectLocalFallbackAlbums(
+            $primarySeed, $seedAlb, $profile, $libraryId, $simArtists, \@seedGenres
+        );
+        $simRankMap ||= {};
+        my $dbh = eval { Slim::Schema->dbh };
+        my $chunkSize = 25;
+        my %poolAlbumKeys = map { ($_->{res}{albumKey} || '') => 1 } grep { length($_->{res}{albumKey} || '') } @eligiblePool;
+        for my $group (['similar_artist', $simList], ['genre', $genreList]) {
+            last if scalar(@selectedEntries) >= $albumsToAdd;
+            my ($srcTag, $list) = @$group;
+            next unless $list && @$list;
+            my $needMore = $albumsToAdd - scalar(@selectedEntries);
+            my $wantFbPool = $needMore + 5;
+            my @fbEligible;
+            my $offset = 0;
+            while ($offset < scalar(@$list)) {
+                my $end = $offset + $chunkSize - 1;
+                $end = $#{$list} if $end > $#{$list};
+                my @slice = @{$list}[$offset .. $end];
+                $offset += $chunkSize;
+                my $chunkRef = (ref($slice[0]) eq 'HASH')
+                    ? \@slice
+                    : _loadFallbackAlbumChunk($dbh, \@slice, $seedAlb, $srcTag);
+                next unless $chunkRef && @$chunkRef;
+                my (@chunkUrls, %seenFbUrl, @chunkIds, %seenFbId);
+                for my $fbCand (@$chunkRef) {
+                    my $fbAk = $fbCand->{albumKey} || '';
+                    next if length($fbAk) && ($pickedAlbumKeys{$fbAk} || $poolAlbumKeys{$fbAk});
+                    for my $tr (@{$fbCand->{tracks} || []}) {
+                        my $u = ($tr && $tr->can('url')) ? $tr->url : '';
+                        push @chunkUrls, $u if defined $u && length($u) && !$seenFbUrl{$u}++;
+                        if (length $libraryId) {
+                            my $tid = ($tr && $tr->can('id')) ? $tr->id : undef;
+                            push @chunkIds, $tid if defined $tid && !$seenFbId{$tid}++;
+                        }
+                    }
+                }
+                next unless @chunkUrls;
+                my $sharedFbMeta = Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(\@chunkUrls);
+                my $fbEvalOpts = { %$evalOpts };
+                if ($unratedModeCur eq 'ratio') {
+                    $fbEvalOpts->{allowUnratedAlbum} = ($unratedPicked < $maxUnratedAlbums) ? 1 : 0;
+                }
+                if (length($libraryId) && @chunkIds) {
+                    $fbEvalOpts->{libraryViewSet} = Plugins::OmniFlow::Plugin::_batchFetchLibraryViewTrackIds($libraryId, \@chunkIds);
+                }
+                for my $fbCand (@$chunkRef) {
+                    my $fbAk = $fbCand->{albumKey} || '';
+                    next if length($fbAk) && ($pickedAlbumKeys{$fbAk} || $poolAlbumKeys{$fbAk});
+                    my $res = _evaluateAlbumEligibility($fbAk, $fbCand->{tracks}, $sharedFbMeta, $profile, $fbEvalOpts);
+                    if ($res->{ok}) {
+                        my $popSum = $wantPop ? _getAlbumPopularitySummary($res->{tracks}, $profile) : undef;
+                        if ($popMode eq 'only' && $popSum && $popSum->{allCached} && !$popSum->{anyPending} && ($popSum->{maxPop} || 0) < $popThreshold) {
+                            $state->{skipStats}{notPopular} = ($state->{skipStats}{notPopular} || 0) + 1;
+                            next;
+                        }
+                        my $tasteSum = $wantTaste ? _getAlbumTasteSummary($res->{tracks}, $profile) : undef;
+                        my $artKey   = Plugins::OmniFlow::Plugin::_normalizeArtistKey($res->{artist} || '');
+                        my $simRk    = ($srcTag eq 'similar_artist' && length $artKey) ? ($simRankMap->{$artKey} || $fbCand->{simRank} || 999) : 999;
+                        my $simBase  = ($srcTag eq 'similar_artist')
+                            ? ($simRk <= 1 ? 92 : ($simRk <= 5 ? 84 : ($simRk <= 15 ? 74 : 62)))
+                            : 55;
+                        my $synCand = {
+                            votes    => scalar(@{$res->{tracks}}),
+                            scoreSum => scalar(@{$res->{tracks}}) * $simBase,
+                            seedHits => { 0 => 1 },
+                            voteByUrl => {},
+                        };
+                        my $ms = _computeAlbumMatchScore(
+                            $synCand, scalar(@{$res->{tracks}}), $res->{tracks}, 1, \@seedGenres, $useFamilies,
+                            $profile, { popSummary => $popSum, tasteSummary => $tasteSum }
+                        );
+                        $res->{_metaMap}    = $sharedFbMeta;
+                        $res->{_popSummary} = $popSum if $popSum;
+                        push @fbEligible, {
+                            cand        => $synCand,
+                            res         => $res,
+                            simRank     => $simRk,
+                            matchScore  => $ms->{matchScore},
+                            avgAcoustic => $ms->{avgAcoustic},
+                            seedHits    => 1,
+                            tasteScore  => $ms->{tasteScore} || 0,
+                            tasteBasis  => $ms->{tasteBasis} || 'off',
+                            albumPop    => $ms->{albumPop} || 0,
+                            popSummary  => $popSum,
+                        };
+                    }
+                }
+                last if scalar(@fbEligible) >= $wantFbPool;
+            }
+            if (@fbEligible) {
+                @fbEligible = sort {
+                    ($b->{matchScore} <=> $a->{matchScore})
+                    || (($a->{simRank} || 999) <=> ($b->{simRank} || 999))
+                    || ($b->{tasteScore} <=> $a->{tasteScore})
+                    || (lc($a->{res}{title} || '') cmp lc($b->{res}{title} || ''))
+                } @fbEligible;
+                for my $fe (@fbEligible) {
+                    my $fk = $fe->{res}{albumKey} || '';
+                    next if length($fk) && $poolAlbumKeys{$fk};
+                    push @eligiblePool, $fe;
+                    $poolAlbumKeys{$fk} = 1 if length $fk;
+                }
+                my $hadWinner = $winner ? 1 : 0;
+                for my $entry (@fbEligible) {
+                    last if scalar(@selectedEntries) >= $albumsToAdd;
+                    my $ak = $entry->{res}{albumKey} || '';
+                    next if length($ak) && $pickedAlbumKeys{$ak};
+                    my $isUnr = ($unratedModeCur eq 'ratio' && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
+                    next if $isUnr && $unratedPicked >= $maxUnratedAlbums;
+                    my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
+                    next if length($artKey) && $pickedArtistKeys{$artKey};
+                    push @selectedEntries, $entry;
+                    $pickedAlbumKeys{$ak} = 1 if length $ak;
+                    $pickedArtistKeys{$artKey} = 1 if length $artKey;
+                    $unratedPicked++ if $isUnr;
+                }
+                if (scalar(@selectedEntries) < $albumsToAdd) {
+                    for my $entry (@fbEligible) {
+                        last if scalar(@selectedEntries) >= $albumsToAdd;
+                        my $ak = $entry->{res}{albumKey} || '';
+                        next if length($ak) && $pickedAlbumKeys{$ak};
+                        my $isUnr = ($unratedModeCur eq 'ratio' && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
+                        next if $isUnr && $unratedPicked >= $maxUnratedAlbums;
+                        push @selectedEntries, $entry;
+                        $pickedAlbumKeys{$ak} = 1 if length $ak;
+                        my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
+                        $pickedArtistKeys{$artKey} = 1 if length $artKey;
+                        $unratedPicked++ if $isUnr;
+                    }
+                }
+                if (!$hadWinner && @selectedEntries) {
+                    my $topFb = $selectedEntries[0];
+                    $winnerSource     = $srcTag;
+                    $winner           = $topFb->{res};
+                    $winnerVotes      = 0;
+                    $winnerAvg        = $topFb->{avgAcoustic} || 0;
+                    $winnerMatch      = $topFb->{matchScore} || 0;
+                    $winnerSeeds      = 0;
+                    $winnerTaste      = $topFb->{tasteScore} || 0;
+                    $winnerTasteBasis = $topFb->{tasteBasis} || 'off';
+                    $winnerPop        = $topFb->{albumPop} || 0;
+                    $winnerPopSummary = $topFb->{popSummary};
+                    $winnerVoteByUrl  = {};
+                }
+            }
+        }
+    }
+
+    if ($winner && @eligiblePool) {
         $state->{roundRunnerUps} ||= [];
         $state->{albumRunnerUps} ||= [];
         my $ruRoutePrefix = $isHighlightsMode ? 'album_highlights' : 'album';
@@ -1332,68 +1583,6 @@ sub _finalizeAlbumSelection {
                     };
                 }
             }
-        }
-    }
-
-    my $fbMode = $profile->{albumFallbackMode} || 'auto_then_genre';
-    if (!$winner && $fbMode ne 'off') {
-        my $repArtist = ($primarySeed && $primarySeed->can('artistName')) ? ($primarySeed->artistName || '') : '';
-        my $simArtists = [];
-        if ($fbMode ne 'genre' && length $repArtist) {
-            $simArtists = Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists($fbMode, $repArtist, $state->{dryRun} ? 1 : 0);
-        }
-        my ($simList, $genreList) = _collectLocalFallbackAlbums(
-            $primarySeed, $seedAlb, $profile, $libraryId, $simArtists, \@seedGenres
-        );
-        my $dbh = eval { Slim::Schema->dbh };
-        my $chunkSize = 25;
-        for my $group (['similar_artist', $simList], ['genre', $genreList]) {
-            my ($srcTag, $list) = @$group;
-            next unless $list && @$list;
-            my $offset = 0;
-            while ($offset < scalar(@$list)) {
-                my $end = $offset + $chunkSize - 1;
-                $end = $#{$list} if $end > $#{$list};
-                my @slice = @{$list}[$offset .. $end];
-                $offset += $chunkSize;
-                my $chunkRef = (ref($slice[0]) eq 'HASH')
-                    ? \@slice
-                    : _loadFallbackAlbumChunk($dbh, \@slice, $seedAlb, $srcTag);
-                next unless $chunkRef && @$chunkRef;
-                my (@chunkUrls, %seenFbUrl);
-                for my $fbCand (@$chunkRef) {
-                    for my $tr (@{$fbCand->{tracks} || []}) {
-                        my $u = ($tr && $tr->can('url')) ? $tr->url : '';
-                        next unless defined $u && length($u) && !$seenFbUrl{$u}++;
-                        push @chunkUrls, $u;
-                    }
-                }
-                my $sharedFbMeta = @chunkUrls ? Plugins::OmniFlow::Filters::_batchFetchPersistentMeta(\@chunkUrls) : {};
-                for my $fbCand (@$chunkRef) {
-                    my $res = _evaluateAlbumEligibility($fbCand->{albumKey}, $fbCand->{tracks}, $sharedFbMeta, $profile, $evalOpts);
-                    if ($res->{ok}) {
-                        my $popSum = $wantPop ? _getAlbumPopularitySummary($res->{tracks}, $profile) : undef;
-                        if ($popMode eq 'only' && $popSum && $popSum->{allCached} && !$popSum->{anyPending} && ($popSum->{maxPop} || 0) < $popThreshold) {
-                            $state->{skipStats}{notPopular} = ($state->{skipStats}{notPopular} || 0) + 1;
-                            next;
-                        }
-                        $res->{_metaMap}    = $sharedFbMeta;
-                        $res->{_popSummary} = $popSum if $popSum;
-                        $winner = $res;
-                        $winnerSource = $srcTag;
-                        $winnerPopSummary = $popSum;
-                        $winnerPop = $popSum ? int($popSum->{albumPop} || 0) : 0;
-                        if ($wantTaste) {
-                            my $tSum = _getAlbumTasteSummary($res->{tracks}, $profile);
-                            $winnerTaste = int($tSum->{score} || 0);
-                            $winnerTasteBasis = $tSum->{basis} || 'artist';
-                        }
-                        last;
-                    }
-                }
-                last if $winner;
-            }
-            last if $winner;
         }
     }
 
@@ -1597,8 +1786,9 @@ sub _prepareAlbumContext {
     my $pm = $profile->{playbackMode} || 'tracks';
     my $isAlbumMode = ($pm eq 'albums' || $pm eq 'album_highlights') ? 1 : 0;
     my $mixSrcMode = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+    my $fallbackBehav = $profile->{fallbackBehavior} || 'retry_next_seed';
     if (!$isAlbumMode) {
-        my $maxR = (($profile->{fallbackBehavior} || 'retry_next_seed') eq 'stop_strict') ? 1 : ($profile->{maxRetries} || 3);
+        my $maxR = ($fallbackBehav eq 'stop_strict') ? 1 : ($profile->{maxRetries} || 3);
         return (0, 'single', '', $seedTracks, ($maxR < 1 ? 1 : $maxR));
     }
     my ($albumSeedMode, $seedAlbumKey, $detectedSeeds) = _detectPlayedSeeds(
@@ -1607,7 +1797,15 @@ sub _prepareAlbumContext {
     );
     my $effSeeds = ($detectedSeeds && @$detectedSeeds) ? $detectedSeeds : $seedTracks;
     my $usesBlissCli = ($mixSrcMode eq 'bliss' && Plugins::OmniFlow::MixSource::Bliss::_willUseBlissCli($effSeeds->[0])) ? 1 : 0;
-    my $maxR = ($albumSeedMode eq 'album' && ($mixSrcMode eq 'musicip' || $usesBlissCli)) ? scalar(@$effSeeds) : 1;
+    my $maxR = 1;
+    if ($albumSeedMode eq 'album' && ($mixSrcMode eq 'musicip' || $usesBlissCli)) {
+        $maxR = scalar(@$effSeeds);
+        $maxR = 8 if $maxR > 8;
+    }
+    elsif ($fallbackBehav ne 'stop_strict') {
+        $maxR = defined $profile->{maxRetries} ? int($profile->{maxRetries}) : 1;
+        $maxR = 3 if $maxR > 3;
+    }
     $maxR = 1 if $maxR < 1;
     return (1, $albumSeedMode, $seedAlbumKey, $effSeeds, $maxR);
 }
@@ -2518,18 +2716,30 @@ sub _replaceLiveDstmAlbumImpl {
     return { status => 'error', error => 'not_in_playlist' } unless @oldUrls;
 
     my $pl = eval { Slim::Player::Playlist::playList($targetClient) } || [];
-    my @matchedIndices;
-    for (my $i = 0; $i < scalar(@$pl); $i++) {
-        my $item = $pl->[$i];
-        my $u = (blessed($item) && $item->can('url')) ? ($item->url || '') : (defined $item ? "$item" : '');
-        next unless length $u;
-        for my $ou (@oldUrls) {
-            if (Plugins::OmniFlow::Plugin::_urlsMatch($u, $ou)) {
-                push @matchedIndices, $i;
-                last;
+    my @bestRun;
+    for (my $start = 0; $start <= $#$pl; $start++) {
+        my @left = @oldUrls;
+        my @run;
+        for (my $i = $start; $i <= $#$pl && @left; $i++) {
+            my $item = $pl->[$i];
+            my $u = (blessed($item) && $item->can('url')) ? ($item->url || '') : (defined $item ? "$item" : '');
+            last unless length $u;
+            my $hit = -1;
+            for my $k (0 .. $#left) {
+                if (Plugins::OmniFlow::Plugin::_urlsMatch($u, $left[$k])) {
+                    $hit = $k;
+                    last;
+                }
             }
+            last if $hit < 0;
+            push @run, $i;
+            splice @left, $hit, 1;
+        }
+        if (@run && scalar(@run) >= scalar(@bestRun)) {
+            @bestRun = @run;
         }
     }
+    my @matchedIndices = @bestRun;
     return { status => 'error', error => 'not_in_playlist' } unless @matchedIndices;
 
     my $playingIdx = eval { Slim::Player::Source::playingSongIndex($targetClient) };
@@ -2668,6 +2878,30 @@ sub _replaceLiveDstmAlbumImpl {
     $feed->{replaced} = 1;
     $feed->{replacedAlbum} = 1;
     return $feed;
+}
+
+sub _resolvePostExplorationAlbumContext {
+    my ($seedTracks, $profile, $explorationSwitchedSeed, $isAlbumMode, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries) = @_;
+    if ($isAlbumMode && $explorationSwitchedSeed) {
+        ($isAlbumMode, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries) =
+            _prepareAlbumContext($seedTracks, $profile);
+        $albumSeedMode = 'single';
+    }
+    return ($isAlbumMode, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries);
+}
+
+sub _recordDryRunAlbumSeeds {
+    my ($job, $state, $selected) = @_;
+    return unless $job && $state && $state->{albumMode} && $selected && @$selected;
+    my @nextAlbSeeds;
+    my $lastBlk = ($state->{selectedAlbumBlocks} && @{$state->{selectedAlbumBlocks}})
+        ? $state->{selectedAlbumBlocks}[-1]
+        : undef;
+    if ($lastBlk && ref $lastBlk->{urls} eq 'ARRAY' && @{$lastBlk->{urls}}) {
+        my %blkUrl = map { $_ => 1 } @{$lastBlk->{urls}};
+        @nextAlbSeeds = grep { $_ && $_->can('url') && $blkUrl{$_->url} } @$selected;
+    }
+    $job->{lastAlbumSeeds} = @nextAlbSeeds ? \@nextAlbSeeds : [ @$selected ];
 }
 
 1;

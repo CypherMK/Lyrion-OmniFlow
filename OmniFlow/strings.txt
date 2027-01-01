@@ -1679,12 +1679,12 @@ PLUGIN_OMNIFLOW_ALBUM_FALLBACK_MODE
 	IT	Strategia di fallback (album)
 
 PLUGIN_OMNIFLOW_ALBUM_FALLBACK_MODE_DESC
-	EN	If the mix engine finds no valid album, optionally look for local albums from similar artists or the same genre. All hard filters always remain active.
-	NL	Als de mix-engine geen geldig album vindt, zoek optioneel lokale albums van vergelijkbare artiesten of hetzelfde genre. Alle harde filters blijven altijd actief.
-	DE	Wenn die Mix-Engine kein gültiges Album findet, optional lokale Alben ähnlicher Künstler oder desselben Genres suchen. Alle harten Filter bleiben aktiv.
-	FR	Si aucun album valide n'est trouvé, cherche des albums locaux d'artistes similaires ou du même genre. Tous les filtres stricts restent actifs.
-	ES	Si no se encuentra un álbum válido, busca álbumes locales de artistas similares o del mismo género. Todos los filtros estrictos siguen activos.
-	IT	Se non si trova un album valido, cerca album locali di artisti simili o dello stesso genere. Tutti i filtri rigidi restano attivi.
+	EN	If the mix engine finds no valid album, optionally look for local albums from similar artists or the same genre. All active album filters remain active.
+	NL	Als de mix-engine geen geldig album vindt, zoek optioneel lokale albums van vergelijkbare artiesten of hetzelfde genre. Alle actieve albumfilters blijven actief.
+	DE	Wenn die Mix-Engine kein gültiges Album findet, optional lokale Alben ähnlicher Künstler oder desselben Genres suchen. Alle aktiven Albumfilter bleiben aktiv.
+	FR	Si aucun album valide n'est trouvé, cherche des albums locaux d'artistes similaires ou du même genre. Tous les filtres d'album actifs restent actifs.
+	ES	Si no se encuentra un álbum válido, busca álbumes locales de artistas similares o del mismo género. Todos los filtros activos de álbum siguen activos.
+	IT	Se non si trova un album valido, cerca album locali di artisti simili o dello stesso genere. Tutti i filtri attivi per album restano attivi.
 
 PLUGIN_OMNIFLOW_ALBUM_FALLBACK_OFF
 	EN	Off (stay silent if none found)

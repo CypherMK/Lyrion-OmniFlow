@@ -2677,8 +2677,13 @@
       strong.textContent = i18n.testSummary + ': ';
       line1.appendChild(strong);
       var seedLabel = data.seedTitle ? (data.seedArtist ? data.seedArtist + ' - ' + data.seedTitle : data.seedTitle) : '-';
+      var modeTag = '';
+      if (data.playbackMode === 'albums') modeTag = ' | Albums';
+      else if (data.playbackMode === 'album_highlights') modeTag = ' | Album Highlights';
+      else if (data.playbackMode === 'artist_highlights') modeTag = ' | Artist Highlights';
       line1.appendChild(document.createTextNode(
         (data.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') +
+        modeTag +
         ' | Seed: ' + seedLabel + ' (' + (data.seedOrigin || 'frequent') + ')' +
         ' | ' + (data.foundCount || 0) + '/' + (data.targetCount || 50) +
         ' | Rounds: ' + (data.rounds || 0) +
@@ -2735,6 +2740,13 @@
           cells.forEach(function (val, cIdx) {
             var td = document.createElement('td');
             td.textContent = val;
+            if (cIdx === 1 && data.albumMode && item.album) {
+              var albEl = document.createElement('div');
+              albEl.className = 'of-hint';
+              albEl.style.marginTop = '0';
+              albEl.textContent = item.album;
+              td.appendChild(albEl);
+            }
             if (cIdx === 5 && item.explorationNote) {
               var noteEl = document.createElement('div');
               noteEl.className = 'of-hint';

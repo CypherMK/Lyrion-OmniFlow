@@ -41,7 +41,7 @@ sub _fetchMusicIpMix {
         my $baseSize = $profile->{mixSize} || 50;
         $sizeOverride = $baseSize < 200 ? 200 : $baseSize;
     }
-    elsif ($state->{artistHighlightsMode} || ($state->{albumMode} && ($state->{albumSeedMode} || 'single') eq 'single' && ($state->{maxRetries} || 1) <= 1)) {
+    elsif ($state->{artistHighlightsMode} || ($state->{albumMode} && ($state->{albumSeedMode} || 'single') eq 'single' && ($state->{attempt} || 0) == 0)) {
         my $baseSize = $profile->{mixSize} || 50;
         $sizeOverride = $baseSize < 150 ? 150 : $baseSize;
     }

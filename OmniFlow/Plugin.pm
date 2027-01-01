@@ -52,6 +52,8 @@ my $cache = Slim::Utils::Cache->new('omniflow');
 my %clientHistory;
 # Per-client counter of total tracks added by DSTM (used for X unrated per Y ratio)
 my %clientAddedCount;
+# Per-client counter of completed album rounds (used for X unrated per Y ratio in Album Mode)
+my %clientAlbumRoundCount;
 # Per-client offset subtracted from clientAddedCount for exploration phase (resets on profile switch, skips seedOverride rounds)
 my %clientExplorationOffset;
 # Per-client ring buffer of recent live DSTM selection rounds (max 10 rounds per player)
@@ -2404,6 +2406,12 @@ sub dontStopTheMusic {
         my $journeyTarget = '';
         my $explorationNote = '';
         my $jMode = $profile->{journeyMode} || 'off';
+        my $explorationSwitchedSeed = 0;
+
+        # Detect played album context on the actual player queue BEFORE exploration injects jump seeds.
+        my ($isAlbumMode, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries) =
+            Plugins::OmniFlow::Albums::_prepareAlbumContext($seedTracks, $profile);
+        my $isArtistHighlightsMode = (($profile->{playbackMode} || 'tracks') eq 'artist_highlights') ? 1 : 0;
 
         if (!$overrideUsed) {
             my $lblJourney  = _explText($client, 'JOURNEY', 'Journey');
@@ -2443,8 +2451,14 @@ sub dontStopTheMusic {
                     }
                     $journeyTarget = $resolvedTarget;
                     if (@$resolvedSeeds) {
-                        my %chosenUrls = map { $_->url => 1 } @$resolvedSeeds;
-                        $seedTracks = [ @$resolvedSeeds, grep { !$chosenUrls{$_->url} } @$seedTracks ];
+                        $explorationSwitchedSeed = 1;
+                        if ($isAlbumMode) {
+                            $seedTracks = [ $resolvedSeeds->[0] ];
+                        }
+                        else {
+                            my %chosenUrls = map { $_->url => 1 } @$resolvedSeeds;
+                            $seedTracks = [ @$resolvedSeeds, grep { !$chosenUrls{$_->url} } @$seedTracks ];
+                        }
                         if (@skippedSteps) {
                             $log->info(sprintf(
                                 'Journey step "%s" has no eligible matches; skipping to "%s"',
@@ -2472,7 +2486,10 @@ sub dontStopTheMusic {
                 my %curSeedSet = map { $_->url => 1 } @$seedTracks;
                 my $jumpSeed = _findExplorationSeedTrack($profile, $activeLibraryId, '', $curGenre, \%curSeedSet, { client => $client });
                 if ($jumpSeed && $jumpSeed->can('url')) {
-                    $seedTracks = [ $jumpSeed, grep { $_->url ne $jumpSeed->url } @$seedTracks ];
+                    $explorationSwitchedSeed = 1;
+                    $seedTracks = $isAlbumMode
+                        ? [ $jumpSeed ]
+                        : [ $jumpSeed, grep { $_->url ne $jumpSeed->url } @$seedTracks ];
                     my @jGenres = _getTrackGenreNames($jumpSeed);
                     my $newGenre = @jGenres ? join(', ', @jGenres) : '';
                     $explorationNote = length $newGenre ? "$lblSeedJump: $newGenre" : $lblSeedJump;
@@ -2513,68 +2530,53 @@ sub dontStopTheMusic {
             }
         }
 
-        my ($isAlbumMode, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries) =
-            Plugins::OmniFlow::Albums::_prepareAlbumContext($seedTracks, $profile);
-        my $isArtistHighlightsMode = (($profile->{playbackMode} || 'tracks') eq 'artist_highlights') ? 1 : 0;
+        ($isAlbumMode, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries) =
+            Plugins::OmniFlow::Albums::_resolvePostExplorationAlbumContext(
+                $seedTracks, $profile, $explorationSwitchedSeed,
+                $isAlbumMode, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries
+            );
         if ($isAlbumMode && $effSeeds && @$effSeeds) {
             $seedTracks = $effSeeds;
             %seedUrlSet = map { $_->url => 1 } @$seedTracks;
         }
 
         my $state = {
-            client          => $client,
-            cb              => $safeCb,
-            finalized       => 0,
-            profile         => $profile,
-            libraryId       => $activeLibraryId,
-            libraryViewSize => $viewSize,
-            seeds           => $seedTracks,
-            extraViewSeeds  => \@extraViewSeeds,
-            seedUrlSet      => \%seedUrlSet,
-            attempt         => 0,
-            maxRetries      => $computedMaxRetries,
-            wanted          => $wanted,
-            unratedSlots    => $unratedSlots,
-            journeyTarget   => $journeyTarget,
-            explorationNote => $explorationNote,
-            isSeedOverride  => $overrideUsed,
-            albumMode       => $isAlbumMode,
+            client               => $client,
+            cb                   => $safeCb,
+            finalized            => 0,
+            profile              => $profile,
+            libraryId            => $activeLibraryId,
+            libraryViewSize      => $viewSize,
+            seeds                => $seedTracks,
+            extraViewSeeds       => \@extraViewSeeds,
+            seedUrlSet           => \%seedUrlSet,
+            attempt              => 0,
+            maxRetries           => $computedMaxRetries,
+            wanted               => $wanted,
+            unratedSlots         => $unratedSlots,
+            albumRoundIndex      => ($clientAlbumRoundCount{$cid} || 0),
+            journeyTarget        => $journeyTarget,
+            explorationNote      => $explorationNote,
+            isSeedOverride       => $overrideUsed,
+            albumMode            => $isAlbumMode,
             artistHighlightsMode => $isArtistHighlightsMode,
-            albumSeedMode   => $albumSeedMode,
-            seedAlbumKey    => $seedAlbumKey,
-            albumVotes      => {},
-            artistVotes     => {},
+            albumSeedMode        => $albumSeedMode,
+            seedAlbumKey         => $seedAlbumKey,
+            albumVotes           => {},
+            artistVotes          => {},
             selected                   => [],
             fallbackJourneyRated       => [],
             deferredArtistFocusRated   => [],
             deferredArtistFocusUnrated => [],
             fallbackUnrated            => [],
-            seenUrls        => {},
-            triedSeeds      => {},
-            latin1Retried   => {},
-            tasteHits       => 0,
-            tasteChecked    => 0,
-            tasteCached     => 0,
-            elapsedMs       => 0,
-            skipStats       => {
-                lines         => 0,
-                dups          => 0,
-                notInDb       => 0,
-                libraryView   => 0,
-                genre         => 0,
-                excluded      => 0,
-                duration      => 0,
-                year          => 0,
-                repeatDays    => 0,
-                songVersion   => 0,
-                unrated       => 0,
-                unratedNoSlot => 0,
-                ratingLow     => 0,
-                notPopular    => 0,
-                artistFocus   => 0,
-                cooldown      => 0,
-                genreCooldown => 0,
-            },
+            seenUrls             => {},
+            triedSeeds           => {},
+            latin1Retried        => {},
+            tasteHits            => 0,
+            tasteChecked         => 0,
+            tasteCached          => 0,
+            elapsedMs            => 0,
+            skipStats            => _newSkipStats(),
         };
 
         $log->info(sprintf(
@@ -2709,9 +2711,16 @@ sub _pickSeedForAttempt {
     my $seedCount   = scalar @seedPool;
     my $rotateSeeds = ($state->{albumMode} && ($state->{albumSeedMode} || '') eq 'album')
         || $fallback eq 'retry_next_seed';
-    my $seedIdx     = ($rotateSeeds && $seedCount > 1)
-        ? ($state->{attempt} % $seedCount)
-        : 0;
+    my $seedIdx = 0;
+    if ($rotateSeeds && $seedCount > 1) {
+        if ($state->{albumMode} && ($state->{albumSeedMode} || '') eq 'album' && ($state->{maxRetries} || 1) > 1 && $state->{maxRetries} < $seedCount) {
+            $seedIdx = int(($state->{attempt} * ($seedCount - 1)) / ($state->{maxRetries} - 1) + 0.5);
+            $seedIdx = $seedCount - 1 if $seedIdx >= $seedCount;
+        }
+        else {
+            $seedIdx = $state->{attempt} % $seedCount;
+        }
+    }
     return $seedPool[$seedIdx];
 }
 
@@ -4815,6 +4824,7 @@ sub _recordFinalizedRound {
 
     if (length $cid) {
         $clientAddedCount{$cid} = ($clientAddedCount{$cid} || 0) + scalar(@urls);
+        $clientAlbumRoundCount{$cid} = ($clientAlbumRoundCount{$cid} || 0) + 1 if $state->{albumMode};
         $clientExplorationOffset{$cid} = ($clientExplorationOffset{$cid} || 0) + scalar(@urls) if $state->{isSeedOverride} && @urls;
         splice @{$clientHistory{$cid}}, 0, @{$clientHistory{$cid}} - 100 if @{$clientHistory{$cid}} > 100;
     }
@@ -5067,6 +5077,15 @@ sub _getFrequentSeedTracks {
     return \@tracks;
 }
 
+sub _newSkipStats {
+    return {
+        lines         => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0,
+        excluded      => 0, duration => 0, year => 0, repeatDays => 0,
+        songVersion   => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0,
+        notPopular    => 0, artistFocus => 0, cooldown => 0, genreCooldown => 0,
+    };
+}
+
 sub _finishDryRunJob {
     my ($job, $stopReason) = @_;
     return if !$job || $job->{status} eq 'done' || $job->{status} eq 'error';
@@ -5128,18 +5147,25 @@ sub _startNextDryRunRound {
     my $remaining = $job->{targetCount} - scalar(@{$job->{tracks}});
     my $profile   = $job->{profile};
     my $source    = $profile->{mixSource} || 'musicip';
+    my $pm        = $profile->{playbackMode} || 'tracks';
+    my $isAlbModeCfg = ($pm eq 'albums' || $pm eq 'album_highlights') ? 1 : 0;
+    my $isArtHlCfg   = ($pm eq 'artist_highlights') ? 1 : 0;
 
     my $baseStep = $profile->{tracksToAdd} || 2;
     $baseStep = 10 if $baseStep < 10;
     $baseStep = 15 if $baseStep > 15;
-    my $stepWanted = $remaining < $baseStep ? $remaining : $baseStep;
+    my $stepWanted = ($isAlbModeCfg || $isArtHlCfg)
+        ? $remaining
+        : ($remaining < $baseStep ? $remaining : $baseStep);
 
     my $baseCount       = scalar(@{$job->{tracks}});
-    $stepWanted         = _getExplorationStepWanted($profile, $baseCount, $stepWanted);
+    $stepWanted         = _getExplorationStepWanted($profile, $baseCount, $stepWanted) unless ($isAlbModeCfg || $isArtHlCfg);
     my $jMode           = $profile->{journeyMode} || 'off';
     my $journeyTarget   = '';
     my $explorationNote = '';
+    my $explorationSwitchedSeed = 0;
     my $seed;
+    my @albumSeedTracks;
     my $seedClient  = $job->{client};
     $job->{recentSongKeysCache} ||= {};
     my $seedOpts    = { dryRun => 1, client => $seedClient, dryRunHistory => $job->{dryRunHistory}, recentSongKeysCache => $job->{recentSongKeysCache} };
@@ -5172,6 +5198,7 @@ sub _startNextDryRunRound {
                     if ($gSeed && $gSeed->can('url') && !$job->{usedSeedUrls}{$gSeed->url}) {
                         $resolvedTarget = $candGenre;
                         $seed = $gSeed;
+                        $explorationSwitchedSeed = 1;
                         last;
                     }
                     push @skippedSteps, $candGenre;
@@ -5200,6 +5227,7 @@ sub _startNextDryRunRound {
             my $jumpSeed = _findExplorationSeedTrack($profile, $job->{libraryId}, '', $curGenre, $job->{usedSeedUrls}, $seedOpts);
             if ($jumpSeed && $jumpSeed->can('url') && !$job->{usedSeedUrls}{$jumpSeed->url}) {
                 $seed = $jumpSeed;
+                $explorationSwitchedSeed = 1;
                 my @jGenres = _getTrackGenreNames($jumpSeed);
                 my $newGenre = @jGenres ? join(', ', @jGenres) : '';
                 $explorationNote = length $newGenre ? "$lblSeedJump: $newGenre" : $lblSeedJump;
@@ -5211,6 +5239,12 @@ sub _startNextDryRunRound {
         $ds = 1 if $ds < 1;
         $ds = 100 if $ds > 100;
         $explorationNote = "$lblDrift: $ds%";
+    }
+
+    if (!$seed && $isAlbModeCfg && !$explorationSwitchedSeed && $job->{lastAlbumSeeds} && @{$job->{lastAlbumSeeds}}) {
+        my $albSeedList = delete $job->{lastAlbumSeeds};
+        @albumSeedTracks = grep { $_ && $_->can('url') } @$albSeedList;
+        $seed = $albumSeedTracks[0] if @albumSeedTracks;
     }
 
     if (!$seed) {
@@ -5235,7 +5269,11 @@ sub _startNextDryRunRound {
         return;
     }
 
-    $job->{usedSeedUrls}{$seed->url} = 1;
+    @albumSeedTracks = ($seed) unless @albumSeedTracks;
+    for my $sTr (@albumSeedTracks) {
+        next unless $sTr && $sTr->can('url');
+        $job->{usedSeedUrls}{$sTr->url} = 1;
+    }
     push @{$job->{seedsUsed}}, $seed;
     $job->{rounds}++;
     $job->{lastExplorationNote} = $explorationNote;
@@ -5255,8 +5293,20 @@ sub _startNextDryRunRound {
         }
     }
 
+    my ($ctxAlbum, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries) =
+        Plugins::OmniFlow::Albums::_prepareAlbumContext(\@albumSeedTracks, $profile);
+    ($ctxAlbum, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries) =
+        Plugins::OmniFlow::Albums::_resolvePostExplorationAlbumContext(
+            \@albumSeedTracks, $profile, $explorationSwitchedSeed,
+            $ctxAlbum, $albumSeedMode, $seedAlbumKey, $effSeeds, $computedMaxRetries
+        );
+    my $finalSeeds = ($ctxAlbum && $effSeeds && @$effSeeds) ? $effSeeds : \@albumSeedTracks;
+    $finalSeeds = [$seed] unless @$finalSeeds;
+    my $finalMaxRetries = $ctxAlbum ? $computedMaxRetries : 1;
+
     my %seenUrls = map { $_ => 1 } keys %{$job->{addedUrlMap}};
-    $seenUrls{$seed->url} = 1;
+    my %seedUrlSet = map { $_->url => 1 } @$finalSeeds;
+    $seenUrls{$_} = 1 for keys %seedUrlSet;
 
     my $state = {
         client               => $job->{client},
@@ -5268,15 +5318,22 @@ sub _startNextDryRunRound {
         profile              => $profile,
         libraryId            => $job->{libraryId},
         libraryViewSize      => $job->{libraryViewSize},
-        seeds                => [$seed],
+        seeds                => $finalSeeds,
         extraViewSeeds       => [],
-        seedUrlSet           => { $seed->url => 1 },
+        seedUrlSet           => \%seedUrlSet,
         attempt              => 0,
-        maxRetries           => 1,
+        maxRetries           => $finalMaxRetries,
         wanted               => $stepWanted,
         unratedSlots         => $unratedSlots,
+        albumRoundIndex      => ($job->{rounds} - 1),
         journeyTarget        => $journeyTarget,
         explorationNote      => $explorationNote,
+        albumMode            => $ctxAlbum,
+        artistHighlightsMode => $isArtHlCfg,
+        albumSeedMode        => $albumSeedMode,
+        seedAlbumKey         => $seedAlbumKey,
+        albumVotes           => {},
+        artistVotes          => {},
         selected                   => [],
         fallbackJourneyRated       => [],
         deferredArtistFocusRated   => [],
@@ -5290,25 +5347,7 @@ sub _startNextDryRunRound {
         tasteChecked         => 0,
         tasteCached          => 0,
         elapsedMs            => 0,
-        skipStats            => {
-            lines         => 0,
-            dups          => 0,
-            notInDb       => 0,
-            libraryView   => 0,
-            genre         => 0,
-            excluded      => 0,
-            duration      => 0,
-            year          => 0,
-            repeatDays    => 0,
-            songVersion   => 0,
-            unrated       => 0,
-            unratedNoSlot => 0,
-            ratingLow     => 0,
-            notPopular    => 0,
-            artistFocus   => 0,
-            cooldown      => 0,
-            genreCooldown => 0,
-        },
+        skipStats            => _newSkipStats(),
     };
 
     if ($source eq 'bliss') {
@@ -5364,6 +5403,11 @@ sub _finalizeDryRunRound {
 
     my $urlList = [ map { $_->url } grep { $_ && $_->can('url') } @$selected ];
     my $metaMap = _batchFetchPersistentMeta($urlList);
+
+    Plugins::OmniFlow::Albums::_recordDryRunAlbumSeeds($job, $state, $selected);
+    if (!length($job->{lastExplorationNote} || '') && length($state->{explorationNote} || '')) {
+        $job->{lastExplorationNote} = $state->{explorationNote};
+    }
 
     for my $track (@$selected) {
         last if scalar(@{$job->{tracks}}) >= $job->{targetCount};
@@ -5455,7 +5499,9 @@ sub startProfileTestRun {
         profile         => $profile,
         profileId       => $profile->{id} || 'default',
         profileName     => $profile->{name} || $profile->{id} || 'default',
+        playbackMode    => $profile->{playbackMode} || 'tracks',
         source          => $source,
+        lastAlbumSeeds  => [],
         client          => $client,
         libraryId       => $libraryId,
         libraryViewSize => $viewSize,
@@ -5483,25 +5529,7 @@ sub startProfileTestRun {
         tracks             => [],
         onComplete         => $opts->{onComplete},
         watchdogSub        => undef,
-        skipSummary        => {
-            lines         => 0,
-            dups          => 0,
-            notInDb       => 0,
-            libraryView   => 0,
-            genre         => 0,
-            excluded      => 0,
-            duration      => 0,
-            year          => 0,
-            repeatDays    => 0,
-            songVersion   => 0,
-            unrated       => 0,
-            unratedNoSlot => 0,
-            ratingLow     => 0,
-            notPopular    => 0,
-            artistFocus   => 0,
-            cooldown      => 0,
-            genreCooldown => 0,
-        },
+        skipSummary        => _newSkipStats(),
     };
     $profileTestJobs{$jobId} = $job;
 
@@ -5594,6 +5622,8 @@ sub getProfileTestStatus {
         stopReason      => $job->{stopReason} || '',
         profileId       => $job->{profileId} || ($job->{profile} ? ($job->{profile}{id} || 'default') : 'default'),
         profileName     => $job->{profileName} || '',
+        playbackMode    => $job->{playbackMode} || ($job->{profile} ? ($job->{profile}{playbackMode} || 'tracks') : 'tracks'),
+        albumMode       => ((($job->{playbackMode} || ($job->{profile} ? ($job->{profile}{playbackMode} || '') : '')) =~ /^(?:albums|album_highlights)$/) ? 1 : 0),
         source          => $job->{source} || 'musicip',
         seedOrigin      => $job->{seedOrigin} || 'frequent',
         seedTitle       => ($seed && $seed->can('title')) ? ($seed->title || '') : '',
