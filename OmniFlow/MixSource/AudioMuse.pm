@@ -477,13 +477,17 @@ sub _normalizeVerifyArtist {
 
 sub _titlesMatchForVerify {
     my ($a, $b) = @_;
-    my $na = _normalizeVerifyTitle($a);
-    my $nb = _normalizeVerifyTitle($b);
-    return 1 unless length($na) && length($nb);
+    my ($rawA, $rawB) = (defined $a ? "$a" : '', defined $b ? "$b" : '');
+    $rawA =~ s/^\s+|\s+$//g;
+    $rawB =~ s/^\s+|\s+$//g;
+    return 1 unless length($rawA) && length($rawB);
+    my $na = _normalizeVerifyTitle($rawA);
+    my $nb = _normalizeVerifyTitle($rawB);
+    return (lc($rawA) eq lc($rawB) ? 1 : 0) unless length($na) && length($nb);
     return 1 if $na eq $nb;
     if (Plugins::OmniFlow::Plugin->can('_normalizeSongTitle')) {
-        my $sa = eval { Plugins::OmniFlow::Plugin::_normalizeSongTitle(_foldVerifyText($a)) } || '';
-        my $sb = eval { Plugins::OmniFlow::Plugin::_normalizeSongTitle(_foldVerifyText($b)) } || '';
+        my $sa = eval { Plugins::OmniFlow::Plugin::_normalizeSongTitle(_foldVerifyText($rawA)) } || '';
+        my $sb = eval { Plugins::OmniFlow::Plugin::_normalizeSongTitle(_foldVerifyText($rawB)) } || '';
         if (length($sa) && length($sb)) {
             $sa =~ s/\s+/ /g;
             $sb =~ s/\s+/ /g;
@@ -498,9 +502,13 @@ sub _titlesMatchForVerify {
 
 sub _artistsMatchForVerify {
     my ($a, $b) = @_;
-    my $na = _normalizeVerifyArtist($a);
-    my $nb = _normalizeVerifyArtist($b);
-    return 1 unless length($na) && length($nb);
+    my ($rawA, $rawB) = (defined $a ? "$a" : '', defined $b ? "$b" : '');
+    $rawA =~ s/^\s+|\s+$//g;
+    $rawB =~ s/^\s+|\s+$//g;
+    return 1 unless length($rawA) && length($rawB);
+    my $na = _normalizeVerifyArtist($rawA);
+    my $nb = _normalizeVerifyArtist($rawB);
+    return (lc($rawA) eq lc($rawB) ? 1 : 0) unless length($na) && length($nb);
     return 1 if $na eq $nb;
     (my $ca = $na) =~ s/\s+//g;
     (my $cb = $nb) =~ s/\s+//g;
@@ -547,7 +555,7 @@ sub _isValidMixPayload {
 sub _batchFetchTracksByIds {
     my ($rowsRef) = @_;
     my %byId;
-    return \%byId unless $rowsRef && ref $rowsRef eq 'ARRAY' && @$rowsRef;
+    return (\%byId, 0) unless $rowsRef && ref $rowsRef eq 'ARRAY' && @$rowsRef;
     my @ids;
     my %seen;
     for my $row (@$rowsRef) {
@@ -556,7 +564,7 @@ sub _batchFetchTracksByIds {
         next unless defined $rawId && length "$rawId";
         push @ids, "$rawId" unless $seen{"$rawId"}++;
     }
-    return \%byId unless @ids;
+    return (\%byId, 1) unless @ids;
 
     my $rs = eval { Slim::Schema->rs('Track')->search({ id => { -in => \@ids } }) };
     if ($rs) {
@@ -566,8 +574,9 @@ sub _batchFetchTracksByIds {
             my $tid = eval { $tr->id };
             $byId{"$tid"} = $tr if defined $tid && length "$tid";
         }
+        return (\%byId, 1);
     }
-    return \%byId;
+    return (\%byId, 0);
 }
 
 sub _resolveTrackFromRow {
@@ -651,7 +660,7 @@ sub _resolveTrackFromRow {
 }
 
 sub _recordAudioMuseMixFailure {
-    my ($state, $engineLabel, $singleAttempt, $errMsg) = @_;
+    my ($state, $engineLabel, $singleAttempt, $errMsg, $retryDelaySec) = @_;
     Plugins::OmniFlow::Plugin::_log()->error($errMsg);
     $state->{consecutiveMixErrors} = ($state->{consecutiveMixErrors} || 0) + 1;
     if ($state->{consecutiveMixErrors} >= 3) {
@@ -671,6 +680,26 @@ sub _recordAudioMuseMixFailure {
             $state->{attempt} = $state->{maxRetries};
         }
     }
+    if (
+        $retryDelaySec && $retryDelaySec > 0
+        && !$state->{dryRun}
+        && Plugins::OmniFlow::Plugin->can('_registerStateTimer')
+        && Slim::Utils::Timers->can('setTimer')
+    ) {
+        my $delay = $retryDelaySec;
+        $delay = 5 if $delay > 5;
+        my $retrySub;
+        $retrySub = sub {
+            Plugins::OmniFlow::Plugin::_unregisterStateTimer($state, $state, $retrySub) if Plugins::OmniFlow::Plugin->can('_unregisterStateTimer');
+            Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse-AI 429 retry', sub {
+                return if !$state || $state->{finalized};
+                Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
+            });
+        };
+        Plugins::OmniFlow::Plugin::_registerStateTimer($state, $state, $retrySub);
+        Slim::Utils::Timers::setTimer($state, time() + $delay, $retrySub);
+        return;
+    }
     Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
 }
 
@@ -688,6 +717,8 @@ sub _handleAudioMuseResponse {
     }
 
     $state->{consecutiveMixErrors} = 0;
+    $state->{am404Count} = 0;
+    $state->{amEverSucceeded} = 1;
     if ($singleAttempt) {
         $state->{attempt} = $state->{maxRetries};
     }
@@ -701,8 +732,7 @@ sub _handleAudioMuseResponse {
         scalar(@rows)
     ));
 
-    my $batchById = _batchFetchTracksByIds(\@rows);
-    my $batchLoaded = scalar(keys %$batchById) > 0 ? 1 : 0;
+    my ($batchById, $batchLoaded) = _batchFetchTracksByIds(\@rows);
     my %titleCache;
     my %driftInfo = (count => 0, sample => '');
     my $resolveOpts = {
@@ -825,12 +855,8 @@ sub _fetchAudioMuseMix {
                 }
                 if ($errText =~ /\b(400|422)\b/) {
                     Plugins::OmniFlow::Plugin::_log()->error("AudioMuse-AI rejected request ($spec->{engine}): $errText");
-                    if ($singleAttempt) {
-                        $state->{attempt} = $state->{maxRetries};
-                        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
-                        return;
-                    }
-                    Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
+                    $state->{attempt} = $state->{maxRetries};
+                    Plugins::OmniFlow::Plugin::_finalizeSelection($state);
                     return;
                 }
                 if ($errText =~ /\b404\b/) {
@@ -847,14 +873,27 @@ sub _fetchAudioMuseMix {
                     else {
                         Plugins::OmniFlow::Plugin::_log()->info("AudioMuse-AI seed not analyzed or endpoint unavailable ($spec->{engine}): $errText");
                     }
+                    if ($state->{am404Count} >= 3 && !$state->{amEverSucceeded}) {
+                        Plugins::OmniFlow::Plugin::_log()->warn("Stopping AudioMuse-AI attempts after $state->{am404Count} consecutive 404 responses ($spec->{engine}).");
+                        $state->{attempt} = $state->{maxRetries};
+                        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
+                        return;
+                    }
                     Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
                     return;
+                }
+                my $retryDelay = 0;
+                if ($errText =~ /\b429\b/) {
+                    my $ra = eval { ($httpObj && $httpObj->can('response') && $httpObj->response && $httpObj->response->can('header')) ? $httpObj->response->header('Retry-After') : undef };
+                    $retryDelay = (defined $ra && "$ra" =~ /^(\d+(?:\.\d+)?)$/) ? ($1 + 0) : 1.5;
+                    $retryDelay = 1 if $retryDelay < 1;
                 }
                 _recordAudioMuseMixFailure(
                     $state,
                     $spec->{engine},
                     $singleAttempt,
-                    "AudioMuse-AI request failed ($spec->{engine}): $errText"
+                    ($errText =~ /\b429\b/ ? "AudioMuse-AI rate limited ($spec->{engine}): $errText" : "AudioMuse-AI request failed ($spec->{engine}): $errText"),
+                    $retryDelay
                 );
             });
         },
@@ -880,8 +919,31 @@ my $AM_SIM_NEG_TTL = 300;
 
 sub _clearSimilarArtistsCache { %AM_SIM_ARTIST_CACHE = (); }
 
+sub _similarArtistsCacheKey {
+    my ($base, $artistName, $artistId, $limit, $server) = @_;
+    return join('|', $base || '', lc($artistName || ''), (defined $artistId ? "$artistId" : ''), int($limit || 25), $server || '');
+}
+
+sub _getCachedAudioMuseSimilarArtists {
+    my ($artistName, $limit, $artistId) = @_;
+    $limit = int($limit || 25);
+    $limit = 1  if $limit < 1;
+    $limit = 50 if $limit > 50;
+    my $base   = _buildBaseUrl();
+    my $server = _configuredServerId();
+    my $cacheKey = _similarArtistsCacheKey($base, $artistName, $artistId, $limit, $server);
+    my $now = time();
+    if (my $cached = $AM_SIM_ARTIST_CACHE{$cacheKey}) {
+        if (($cached->{expiresAt} || 0) > $now && ref $cached->{rows} eq 'ARRAY') {
+            return $cached->{rows};
+        }
+        delete $AM_SIM_ARTIST_CACHE{$cacheKey};
+    }
+    return undef;
+}
+
 sub _fetchAudioMuseSimilarArtists {
-    my ($artistName, $limit, $cb, $artistId) = @_;
+    my ($artistName, $limit, $cb, $artistId, $opts) = @_;
     return $cb->([]) unless $cb;
     my $base = _buildBaseUrl();
     $limit = int($limit || 25);
@@ -901,14 +963,15 @@ sub _fetchAudioMuseSimilarArtists {
     my $server = _configuredServerId();
     push @params, 'server=' . uri_escape_utf8($server) if length $server;
 
-    my $cacheKey = join('|', lc($artistName || ''), (defined $artistId ? "$artistId" : ''), $limit, $server || '');
-    my $now = time();
-    if (my $cached = $AM_SIM_ARTIST_CACHE{$cacheKey}) {
-        if (($cached->{expiresAt} || 0) > $now && ref $cached->{rows} eq 'ARRAY') {
-            $cb->($cached->{rows});
-            return;
-        }
-        delete $AM_SIM_ARTIST_CACHE{$cacheKey};
+    my $cacheKey = _similarArtistsCacheKey($base, $artistName, $artistId, $limit, $server);
+    my $cachedRows = _getCachedAudioMuseSimilarArtists($artistName, $limit, $artistId);
+    if (defined $cachedRows) {
+        $cb->($cachedRows);
+        return;
+    }
+    if ($opts && ref $opts eq 'HASH' && $opts->{cacheOnly}) {
+        $cb->([]);
+        return;
     }
 
     my $url = $base . '/api/similar_artists?' . join('&', @params);
@@ -1002,7 +1065,7 @@ sub _testAudioMuseConnection {
                 return;
             }
             if ($errText !~ /\b(404|405)\b/) {
-                my $code = ($errText =~ /\b400\b/) ? 'bad_request' : 'unreachable';
+                my $code = ($errText =~ /\b(400|422)\b/) ? 'bad_request' : 'unreachable';
                 $cb->({ ok => 0, url => $base, error => $code, message => $errText });
                 return;
             }

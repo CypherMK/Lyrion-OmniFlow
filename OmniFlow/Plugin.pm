@@ -289,6 +289,7 @@ sub _redactSecrets {
 
 sub onSettingsSaved {
     Plugins::OmniFlow::ExternalData::resetLastFmKeyState();
+    Plugins::OmniFlow::MixSource::AudioMuse::_clearSimilarArtistsCache() if Plugins::OmniFlow::MixSource::AudioMuse->can('_clearSimilarArtistsCache');
     _applyLogLevel();
     _registerProfileHandlers();
     _reconcileClientProfiles();
@@ -3831,8 +3832,10 @@ sub _appendCooldownSnapshot { return Plugins::OmniFlow::Filters::_appendCooldown
 sub _violatesCooldown { return Plugins::OmniFlow::Filters::_violatesCooldown(@_); }
 
 sub _finalizeSelection {
-    my ($state) = @_;
-    return if !$state || $state->{finalized} || $state->{finalizing};
+    my ($state, $opts) = @_;
+    my $resuming = ($opts && ref $opts eq 'HASH' && $opts->{resume}) ? 1 : 0;
+    return if !$state || $state->{finalized} || $state->{finalizing} || ($state->{pendingAsyncFinalize} && !$resuming);
+    $state->{pendingAsyncFinalize} = 0 if $resuming;
     $state->{finalizing} = 1;
     _clearStateTimers($state);
     my $ok = eval { _finalizeSelectionImpl($state); return 1; };
@@ -3843,8 +3846,7 @@ sub _finalizeSelection {
         return;
     }
     if ($state->{pendingAsyncFinalize} && delete $state->{_asyncResumeReady}) {
-        $state->{pendingAsyncFinalize} = 0;
-        _finalizeSelection($state);
+        _finalizeSelection($state, { resume => 1 });
         return;
     }
     $state->{finalized} = 1 if !$state->{pendingAsyncFinalize};

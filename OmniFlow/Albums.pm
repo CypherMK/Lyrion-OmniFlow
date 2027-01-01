@@ -1502,27 +1502,32 @@ sub _finalizeAlbumSelection {
         if ($fbMode ne 'genre' && length $repArtist) {
             if ($mixSrc eq 'audiomuse' && !$state->{_amSimTried}) {
                 $state->{_amSimTried} = 1;
-                $state->{pendingAsyncFinalize} = 1;
                 my $repArtId = '';
                 eval {
                     if ($primarySeed->can('artist') && $primarySeed->artist && $primarySeed->artist->can('id')) {
                         $repArtId = $primarySeed->artist->id || '';
                     }
                 };
-                Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseSimilarArtists($repArtist, 25, sub {
-                    my ($rows) = @_;
-                    return if !$state || $state->{finalized};
-                    Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse similar_artists fallback', sub {
-                        $state->{audiomuseSimilarArtists} = [ map { $_->{name} } grep { ref $_ eq 'HASH' && $_->{name} } @{$rows || []} ];
-                        if ($state->{finalizing}) {
-                            $state->{_asyncResumeReady} = 1;
-                            return;
-                        }
-                        $state->{pendingAsyncFinalize} = 0;
-                        Plugins::OmniFlow::Plugin::_finalizeSelection($state);
-                    });
-                }, $repArtId);
-                return;
+                my $cachedSim = Plugins::OmniFlow::MixSource::AudioMuse::_getCachedAudioMuseSimilarArtists($repArtist, 25, $repArtId);
+                if (defined $cachedSim && ref $cachedSim eq 'ARRAY') {
+                    $state->{audiomuseSimilarArtists} = [ map { $_->{name} } grep { ref $_ eq 'HASH' && $_->{name} } @$cachedSim ];
+                }
+                elsif (!$state->{dryRun}) {
+                    $state->{pendingAsyncFinalize} = 1;
+                    Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseSimilarArtists($repArtist, 25, sub {
+                        my ($rows) = @_;
+                        return if !$state || $state->{finalized};
+                        Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse similar_artists fallback', sub {
+                            $state->{audiomuseSimilarArtists} = [ map { $_->{name} } grep { ref $_ eq 'HASH' && $_->{name} } @{$rows || []} ];
+                            if ($state->{finalizing}) {
+                                $state->{_asyncResumeReady} = 1;
+                                return;
+                            }
+                            Plugins::OmniFlow::Plugin::_finalizeSelection($state, { resume => 1 });
+                        });
+                    }, $repArtId);
+                    return;
+                }
             }
             if ($state->{audiomuseSimilarArtists} && @{$state->{audiomuseSimilarArtists}}) {
                 $simArtists = $state->{audiomuseSimilarArtists};

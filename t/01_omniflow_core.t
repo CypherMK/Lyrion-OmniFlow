@@ -6081,6 +6081,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         return [[201], [202]] if $sql =~ /JOIN contributors/i;
         return [[1, 'Indie']] if $sql =~ /FROM genres/i;
         return [] if $sql =~ /JOIN genre_track/i;
+        return [[201, 3], [202, 3]] if $sql =~ /COUNT\(\*\)/i;
         if ($sql =~ /FROM tracks t WHERE t\.album IN/i) {
             return [
                 (map { [201, $_->url] } @fbSimLow),

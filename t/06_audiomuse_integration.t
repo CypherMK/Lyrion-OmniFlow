@@ -224,7 +224,12 @@ local *Slim::Schema::rs = sub {
         my ($self, $cond) = @_;
         push @searchConds, $cond;
         my @m;
-        if ($cond && ref $cond eq 'HASH' && exists $cond->{titlesearch}) {
+        if ($cond && ref $cond eq 'HASH' && ref $cond->{id} eq 'HASH' && ref $cond->{id}{-in} eq 'ARRAY') {
+            my %want;
+            $want{"$_"} = 1 for @{$cond->{id}{-in}};
+            @m = grep { $want{"" . $_->id} } grep { $_->id && $trackById{$_->id} } @{$self->{tracks}};
+        }
+        elsif ($cond && ref $cond eq 'HASH' && exists $cond->{titlesearch}) {
             my $want = ref $cond->{titlesearch} eq 'HASH' ? '' : "$cond->{titlesearch}";
             my $key = Plugins::OmniFlow::MixSource::AudioMuse::_titleSearchKey($want);
             for my $t (@{$self->{tracks}}) {
@@ -248,6 +253,8 @@ is(Plugins::OmniFlow::MixSource::AudioMuse::_resolveTrackFromRow({ item_id => 10
 is(Plugins::OmniFlow::MixSource::AudioMuse::_resolveTrackFromRow({ item_id => 101, title => 'Fallback Song', author => 'Author Two' })->url, 'file:///music/102.flac', 'resolveTrackFromRow detects stale item_id mismatch and falls back to title+author');
 is(Plugins::OmniFlow::MixSource::AudioMuse::_resolveTrackFromRow({ title => 'Fallback Song', author => 'Author Two' })->url, 'file:///music/102.flac', 'resolveTrackFromRow falls back to exact titlesearch+author');
 is(Plugins::OmniFlow::MixSource::AudioMuse::_resolveTrackFromRow({ title => "Don\x{2019}t Stop", author => 'Celine Dion' })->url, 'file:///music/103.flac', 'resolveTrackFromRow matches punctuated title and accented artist via exact titlesearch');
+ok(!Plugins::OmniFlow::MixSource::AudioMuse::_titlesMatchForVerify('???', 'Hit One'), 'titlesMatchForVerify rejects punctuation-only title mismatch');
+ok(!Plugins::OmniFlow::MixSource::AudioMuse::_artistsMatchForVerify('...', 'Artist One'), 'artistsMatchForVerify rejects punctuation-only artist mismatch');
 ok(scalar(@searchConds) > 0 && !ref($searchConds[0]{titlesearch}), 'resolveTrackFromRow uses exact scalar titlesearch instead of LIKE wildcard scan');
 
 # Response handling skips is_seed and deduplicates URLs
@@ -391,6 +398,54 @@ is($finalized, 1, 'alchemy finalizes immediately after 400');
     ok(scalar(grep { ref $_ eq 'HASH' && ref $_->{id} eq 'HASH' && ref $_->{id}{-in} eq 'ARRAY' } @batchConds) >= 1, 'handleAudioMuseResponse batches Track lookups via id => -in');
     my @driftWarns = grep { /AudioMuse-AI item_id mismatch on 2 track/ } @warnLogs;
     is(scalar @driftWarns, 1, 'handleAudioMuseResponse emits single summary drift warning for multiple mismatched IDs');
+
+    # Zero-match batch lookup does NOT fall back to per-row Slim::Schema->find('Track', $id) (no N+1)
+    my $findCalls = 0;
+    local *Slim::Schema::find = sub { $findCalls++; return undef; };
+    my $zeroMatchJson = '[{"item_id":9991,"distance":0.1},{"item_id":9992,"distance":0.2},{"item_id":9993,"distance":0.3}]';
+    my $zeroState = { skipStats => {}, seenUrls => {} };
+    Plugins::OmniFlow::MixSource::AudioMuse::_handleAudioMuseResponse($zeroMatchJson ? $zeroState : $zeroState, $seed, $zeroMatchJson, 'musicnn');
+    is($findCalls, 0, 'zero-match batch ID lookup executes 0 per-row Slim::Schema->find N+1 calls');
+}
+
+# Non-singleAttempt 400/422 stops immediately, 3x consecutive 404 aborts, 429 uses timer backoff
+$finalized = 0;
+@httpCalls = ();
+@httpQueue = ({ ok => 0, err => '422 Unprocessable Entity' });
+my $st422 = { attempt => 0, maxRetries => 5, wanted => 2, selected => [], skipStats => {}, seenUrls => {}, triedSeeds => {}, seeds => [$seed, $seed2], profile => { audiomuseEngine => 'clap' } };
+Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseMix($st422);
+is(scalar @httpCalls, 1, 'non-singleAttempt 422 aborts immediately without burning retries');
+is($finalized, 1, 'non-singleAttempt 422 calls _finalizeSelection');
+
+$finalized = 0;
+@httpCalls = ();
+@httpQueue = (
+    { ok => 0, err => '404 Not Found' },
+    { ok => 0, err => '404 Not Found' },
+    { ok => 0, err => '404 Not Found' },
+);
+my $st3x404 = { attempt => 0, maxRetries => 8, wanted => 2, selected => [], skipStats => {}, seenUrls => {}, triedSeeds => {}, seeds => [$seed, $seed2], profile => { audiomuseEngine => 'sem_grove' } };
+Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseMix($st3x404);
+is(scalar @httpCalls, 3, '3 consecutive 404s without prior success stop after 3 attempts');
+is($finalized, 1, '3 consecutive 404s invoke _finalizeSelection cleanly');
+
+{
+    my @timerDelays;
+    local *Slim::Utils::Timers::setTimer = sub {
+        my ($obj, $when, $sub) = @_;
+        push @timerDelays, ($when - time());
+        $sub->($obj);
+    };
+    $finalized = 0;
+    @httpCalls = ();
+    @httpQueue = (
+        { ok => 0, err => '429 Too Many Requests' },
+        { ok => 1, body => '[{"item_id":101,"distance":0.1}]' },
+    );
+    my $st429 = { attempt => 0, maxRetries => 3, wanted => 2, selected => [], skipStats => {}, seenUrls => {}, triedSeeds => {}, seeds => [$seed, $seed2], profile => { audiomuseEngine => 'musicnn' } };
+    Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseMix($st429);
+    is(scalar @httpCalls, 2, '429 rate limit schedules delayed retry and succeeds on next response');
+    ok(scalar(@timerDelays) == 1 && $timerDelays[0] >= 1, '429 rate limit uses non-zero timer backoff delay');
 }
 
 # Multi-server ID forwarding across GET and POST requests
@@ -430,9 +485,15 @@ is(scalar @$simErr1, 0, 'fetchAudioMuseSimilarArtists returns empty array on HTT
 my $simErr2;
 Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseSimilarArtists('Unknown Artist', 5, sub { $simErr2 = shift; });
 is(scalar @httpCalls, 1, 'fetchAudioMuseSimilarArtists negative-caches failed lookup to prevent retry storms');
+$prefs->set('audiomuseHost', 'other-am.local');
+@httpQueue = ({ ok => 1, body => '[{"artist":"Autechre","artist_id":10}]' });
+my $simOtherHost;
+Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseSimilarArtists('Aphex Twin', 5, sub { $simOtherHost = shift; });
+is(scalar @httpCalls, 2, 'similar_artists cache is isolated per AudioMuse base URL host/port');
+$prefs->set('audiomuseHost', '127.0.0.1');
 $prefs->set('audiomuseServer', '');
 
-# Connection test: 200 models, 200 HTML invalid_response, 401 auth_failed, 400/500 no fallback, 404 /api/version fallback
+# Connection test: 200 models, 200 HTML invalid_response, 401 auth_failed, 400/422/500 no fallback, 404 /api/version fallback
 @httpQueue = ({ ok => 1, body => '{"server_id":"main","models":{"musicnn":{"enabled":true,"local":{"percentage":95,"count":1000}}}}' });
 my $testRes;
 Plugins::OmniFlow::MixSource::AudioMuse::_testAudioMuseConnection(sub { $testRes = shift; });
@@ -450,6 +511,11 @@ ok(!$testRes->{ok} && $testRes->{error} eq 'auth_failed', 'testAudioMuseConnecti
 @httpQueue = ({ ok => 0, err => '400 Bad Request' });
 Plugins::OmniFlow::MixSource::AudioMuse::_testAudioMuseConnection(sub { $testRes = shift; });
 ok(!$testRes->{ok} && $testRes->{error} eq 'bad_request' && scalar(@httpCalls) == 1, 'testAudioMuseConnection does not fall back to /api/version on 400');
+
+@httpCalls = ();
+@httpQueue = ({ ok => 0, err => '422 Unprocessable Entity' });
+Plugins::OmniFlow::MixSource::AudioMuse::_testAudioMuseConnection(sub { $testRes = shift; });
+ok(!$testRes->{ok} && $testRes->{error} eq 'bad_request' && scalar(@httpCalls) == 1, 'testAudioMuseConnection reports bad_request without fallback on 422');
 
 @httpCalls = ();
 @httpQueue = ({ ok => 0, err => '500 Internal Server Error' });
@@ -508,11 +574,66 @@ ok(!$testRes->{ok} && $testRes->{error} eq 'invalid_response', 'testAudioMuseCon
     Plugins::OmniFlow::Plugin::_finalizeSelection($asyncState);
     ok($asyncState->{pendingAsyncFinalize} && !$asyncState->{finalized}, 'async similar_artists fallback keeps state unfinalized while HTTP pending');
     ok(ref $deferredSimCb eq 'CODE', 'async similar_artists fallback issued HTTP GET');
-    # Simulate an exception occurring during the async fallback continuation (e.g., bad DB handle)
+    # Re-entry call while pendingAsyncFinalize is 1 MUST be ignored (no early sync finalization)
+    Plugins::OmniFlow::Plugin::_finalizeSelection($asyncState);
+    ok(!$asyncState->{finalized} && scalar(@cbCalls) == 0, 'duplicate _finalizeSelection call is blocked while pendingAsyncFinalize=1');
+    # Normal empty-response completion resumes and marks state finalized
+    $deferredSimCb->(AMTest::Resp->new('[]'));
+    ok($asyncState->{finalized} && !$asyncState->{pendingAsyncFinalize}, 'empty similar_artists callback resumes cleanly and sets finalized');
+    is(scalar @cbCalls, 1, 'empty similar_artists fallback triggers DSTM callback once');
+
+    # Exception in async callback still rescues DSTM active flag
+    Plugins::OmniFlow::MixSource::AudioMuse::_clearSimilarArtistsCache();
+    $deferredSimCb = undef;
+    my @errCbCalls;
+    my $errState = {
+        client           => $fakeClient,
+        cb               => sub { my ($c, $urls) = @_; push @errCbCalls, $urls; },
+        albumMode        => 1,
+        albumSeedMode    => 'single',
+        seeds            => [$seed],
+        selected         => [],
+        albumVotes       => {},
+        skipStats        => {},
+        seenUrls         => {},
+        seedGenres       => [],
+        profile          => {
+            mixSource         => 'audiomuse',
+            playbackMode      => 'albums',
+            albumFallbackMode => 'auto_then_genre',
+        },
+    };
+    Plugins::OmniFlow::Plugin::_finalizeSelection($errState);
     local *Plugins::OmniFlow::Albums::_finalizeAlbumSelection = sub { die "boom in async continuation\n"; };
     $deferredSimCb->(AMTest::Resp->new('[{"artist":"Boards of Canada"}]'));
-    ok($asyncState->{finalized}, 'async callback exception marks state finalized');
-    is(scalar @cbCalls, 1, 'async callback exception still triggers DSTM callback once so DSTM active flag resets');
+    ok($errState->{finalized} && !$errState->{pendingAsyncFinalize}, 'async callback exception marks state finalized and clears pending flag');
+    is(scalar @errCbCalls, 1, 'async callback exception still triggers DSTM callback once so DSTM active flag resets');
+
+    # dryRun must NEVER issue a live similar_artists HTTP GET
+    Plugins::OmniFlow::MixSource::AudioMuse::_clearSimilarArtistsCache();
+    $deferredSimCb = undef;
+    my $dryRunsFinalized = 0;
+    local *Plugins::OmniFlow::Plugin::_finalizeDryRunRound = sub { $dryRunsFinalized++; };
+    my $dryState = {
+        client        => $fakeClient,
+        dryRun        => 1,
+        albumMode     => 1,
+        albumSeedMode => 'single',
+        seeds         => [$seed],
+        selected      => [],
+        albumVotes    => {},
+        skipStats     => {},
+        seenUrls      => {},
+        seedGenres    => [],
+        profile       => {
+            mixSource         => 'audiomuse',
+            playbackMode      => 'albums',
+            albumFallbackMode => 'auto_then_genre',
+        },
+    };
+    Plugins::OmniFlow::Plugin::_finalizeSelection($dryState);
+    ok(!defined $deferredSimCb, 'dryRun similar_artists fallback performs zero network HTTP requests');
+    ok($dryState->{finalized} && $dryRunsFinalized == 1, 'dryRun completes synchronously via _finalizeDryRunRound');
 }
 
 # Web handler: 405 on GET, 200 on POST
