@@ -269,6 +269,7 @@ sub _buildRequestSpec {
 
     if (!$spec && $engine eq 'alchemy') {
         my @items;
+        my @usedSeeds;
         my %seenIds;
         my $maxSeeds = $state->{albumMode} ? 8 : 3;
         my @pool = @{ $state->{seeds} || [] };
@@ -278,6 +279,7 @@ sub _buildRequestSpec {
             my $sid = _trackId($st);
             next unless length($sid) && !$seenIds{$sid}++;
             push @items, { id => $sid, op => 'ADD', type => 'song' };
+            push @usedSeeds, $st;
         }
         if (@items) {
             my @subItems = _resolveAlchemySubtractArtists($profile, 10);
@@ -296,6 +298,7 @@ sub _buildRequestSpec {
                 method        => 'POST',
                 engine        => 'alchemy',
                 singleAttempt => 1,
+                usedSeeds     => \@usedSeeds,
                 url           => $base . '/api/alchemy',
                 body          => $body,
             };
@@ -545,6 +548,7 @@ sub _isValidMixPayload {
     return 0 unless defined $decoded;
     return 1 if ref $decoded eq 'ARRAY';
     if (ref $decoded eq 'HASH') {
+        return 0 if defined $decoded->{error} || defined $decoded->{detail};
         for my $key (qw(results playlist tracks items path)) {
             return 1 if ref $decoded->{$key} eq 'ARRAY';
         }
@@ -841,11 +845,17 @@ sub _fetchAudioMuseMix {
         sub {
             my $response = shift;
             Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse-AI HTTP response', sub {
+                if ($spec->{usedSeeds} && ref $spec->{usedSeeds} eq 'ARRAY' && @{$spec->{usedSeeds}}) {
+                    $state->{lastMixSeedTracks} = $spec->{usedSeeds};
+                }
+                else {
+                    delete $state->{lastMixSeedTracks};
+                }
                 _handleAudioMuseResponse($state, $seedTrack, ($response ? $response->content : ''), $spec->{engine}, $singleAttempt);
             });
         },
         sub {
-            my ($httpObj, $error) = @_;
+            my ($httpObj, $error, $response) = @_;
             Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse-AI HTTP error handler', sub {
                 my $errText = defined $error ? "$error" : 'unknown error';
                 if ($errText =~ /\b(401|403)\b/) {
@@ -884,9 +894,22 @@ sub _fetchAudioMuseMix {
                 }
                 my $retryDelay = 0;
                 if ($errText =~ /\b429\b/) {
-                    my $ra = eval { ($httpObj && $httpObj->can('response') && $httpObj->response && $httpObj->response->can('header')) ? $httpObj->response->header('Retry-After') : undef };
-                    $retryDelay = (defined $ra && "$ra" =~ /^(\d+(?:\.\d+)?)$/) ? ($1 + 0) : 1.5;
-                    $retryDelay = 1 if $retryDelay < 1;
+                    my $ra;
+                    if ($response && blessed($response) && $response->can('header')) {
+                        $ra = eval { $response->header('Retry-After') };
+                    }
+                    elsif ($httpObj && blessed($httpObj) && $httpObj->can('response') && $httpObj->response && $httpObj->response->can('header')) {
+                        $ra = eval { $httpObj->response->header('Retry-After') };
+                    }
+                    if (defined $ra && "$ra" =~ /^\s*(\d+(?:\.\d+)?)\s*$/) {
+                        $retryDelay = $1 + 0;
+                    }
+                    elsif (defined $ra && eval { require HTTP::Date; 1 }) {
+                        my $ts = eval { HTTP::Date::str2time("$ra") };
+                        $retryDelay = ($ts - time()) if defined $ts && $ts > time();
+                    }
+                    $retryDelay = 1.5 if !$retryDelay || $retryDelay <= 0;
+                    $retryDelay = 1   if $retryDelay < 1;
                 }
                 _recordAudioMuseMixFailure(
                     $state,

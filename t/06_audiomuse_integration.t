@@ -45,10 +45,11 @@ sub albumname { return $_[0]->{albumname}; }
 
 package AMTest::Resp;
 sub new {
-    my ($class, $content) = @_;
-    return bless { content => $content }, $class;
+    my ($class, $content, $headers) = @_;
+    return bless { content => $content, headers => ($headers || {}) }, $class;
 }
 sub content { return $_[0]->{content}; }
+sub header { my ($self, $name) = @_; return ($self->{headers} || {})->{$name}; }
 
 package main;
 
@@ -283,16 +284,16 @@ local *Slim::Networking::SimpleAsyncHTTP::new = sub {
         push @httpCalls, { method => 'GET', url => $url, hdrs => \@hdrs };
         my $next = shift @httpQueue;
         return unless $next;
-        if ($next->{ok}) { $self->{onOk}->(AMTest::Resp->new($next->{body})); }
-        else { $self->{onErr}->($self, $next->{err}); }
+        if ($next->{ok}) { $self->{onOk}->(AMTest::Resp->new($next->{body}, $next->{headers})); }
+        else { $self->{onErr}->($self, $next->{err}, $next->{resp}); }
     }
     sub post {
         my ($self, $url, @rest) = @_;
         push @httpCalls, { method => 'POST', url => $url, rest => \@rest };
         my $next = shift @httpQueue;
         return unless $next;
-        if ($next->{ok}) { $self->{onOk}->(AMTest::Resp->new($next->{body})); }
-        else { $self->{onErr}->($self, $next->{err}); }
+        if ($next->{ok}) { $self->{onOk}->(AMTest::Resp->new($next->{body}, $next->{headers})); }
+        else { $self->{onErr}->($self, $next->{err}, $next->{resp}); }
     }
 }
 
@@ -328,6 +329,8 @@ is($finalized, 1, 'fetchAudioMuseMix bails out after 3 consecutive errors');
 # Strict JSON payload validation + singleAttempt transient retries + drift summary warning
 ok(Plugins::OmniFlow::MixSource::AudioMuse::_isValidMixPayload([]), 'isValidMixPayload accepts array');
 ok(Plugins::OmniFlow::MixSource::AudioMuse::_isValidMixPayload({ results => [] }), 'isValidMixPayload accepts { results }');
+ok(!Plugins::OmniFlow::MixSource::AudioMuse::_isValidMixPayload({ error => 'bad', results => [] }), 'isValidMixPayload rejects error payload even with results array');
+ok(!Plugins::OmniFlow::MixSource::AudioMuse::_isValidMixPayload({ detail => 'validation error', results => [] }), 'isValidMixPayload rejects FastAPI detail payload');
 ok(!Plugins::OmniFlow::MixSource::AudioMuse::_isValidMixPayload({}), 'isValidMixPayload rejects empty hash');
 ok(!Plugins::OmniFlow::MixSource::AudioMuse::_isValidMixPayload(undef), 'isValidMixPayload rejects undef');
 
@@ -439,13 +442,41 @@ is($finalized, 1, '3 consecutive 404s invoke _finalizeSelection cleanly');
     $finalized = 0;
     @httpCalls = ();
     @httpQueue = (
-        { ok => 0, err => '429 Too Many Requests' },
+        { ok => 0, err => '429 Too Many Requests', resp => AMTest::Resp->new('', { 'Retry-After' => '4' }) },
         { ok => 1, body => '[{"item_id":101,"distance":0.1}]' },
     );
     my $st429 = { attempt => 0, maxRetries => 3, wanted => 2, selected => [], skipStats => {}, seenUrls => {}, triedSeeds => {}, seeds => [$seed, $seed2], profile => { audiomuseEngine => 'musicnn' } };
     Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseMix($st429);
     is(scalar @httpCalls, 2, '429 rate limit schedules delayed retry and succeeds on next response');
-    ok(scalar(@timerDelays) == 1 && $timerDelays[0] >= 1, '429 rate limit uses non-zero timer backoff delay');
+    ok(scalar(@timerDelays) == 1 && $timerDelays[0] >= 3 && $timerDelays[0] <= 5, '429 honors Retry-After header from 3rd callback arg ($response)');
+}
+
+# Multi-seed Alchemy attributes all blended seeds in albumTriedSeedKeys & seedHits without vote inflation
+{
+    my $seed3 = AMTest::Track->new(id => 44, url => 'file:///music/d.flac', title => 'Seed 3', artistName => 'A3', albumname => 'Seed Album');
+    my $stAlchVotes = {
+        attempt      => 0,
+        maxRetries   => 1,
+        albumMode    => 1,
+        seedAlbumKey => 'title:seed album',
+        seeds        => [$seed, $seed2, $seed3],
+        selected     => [],
+        skipStats    => {},
+        seenUrls     => {},
+        triedSeeds   => {},
+        albumVotes   => {},
+        profile      => { audiomuseEngine => 'alchemy', playbackMode => 'albums' },
+    };
+    local *Plugins::OmniFlow::Plugin::_evaluateCandidateTracks = sub {
+        my ($s, $stTr, $res, $lbl) = @_;
+        Plugins::OmniFlow::Albums::_collectAlbumVotes($s, $res, $stTr);
+    };
+    @httpQueue = ({ ok => 1, body => '[{"item_id":101,"distance":0.1}]' });
+    Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseMix($stAlchVotes);
+    is(scalar(keys %{$stAlchVotes->{albumTriedSeedKeys}}), 3, 'multi-seed Alchemy records all 3 blended seeds in albumTriedSeedKeys');
+    my ($albCand) = values %{$stAlchVotes->{albumVotes}};
+    ok($albCand && scalar(keys %{$albCand->{seedHits}}) == 3, 'multi-seed Alchemy attributes album seedHits to all 3 blended seeds');
+    is(($albCand ? $albCand->{votes} : 0), 1, 'multi-seed Alchemy keeps track vote count at 1 (no 3x inflation)');
 }
 
 # Multi-server ID forwarding across GET and POST requests

@@ -187,8 +187,13 @@ sub _recordAlbumVote {
         voteByUrl => {},
     });
 
-    my $seedTag = defined $attemptIdx ? "$attemptIdx" : '0';
-    $entry->{seedHits}{$seedTag} = 1;
+    my @seedTags = (ref $attemptIdx eq 'ARRAY')
+        ? @$attemptIdx
+        : (defined $attemptIdx ? ("$attemptIdx") : ('0'));
+    for my $seedTag (@seedTags) {
+        next unless defined $seedTag && length "$seedTag";
+        $entry->{seedHits}{"$seedTag"} = 1;
+    }
 
     my $u = $track->url;
     my $sc = defined $score ? $score : 50;
@@ -1997,19 +2002,28 @@ sub _collectAlbumVotes {
     my ($state, $resolvedTracksRef, $seedTrack) = @_;
     $state->{albumVotes} ||= {};
     my $seedAlbKey = $state->{seedAlbumKey} || '';
-    my $seedTag;
-    if ($seedTrack && $seedTrack->can('url') && defined $seedTrack->url && length $seedTrack->url) {
-        $seedTag = 'url:' . $seedTrack->url;
+    my $usedSeeds = delete $state->{lastMixSeedTracks};
+    my @voteSeeds = (ref $usedSeeds eq 'ARRAY' && @$usedSeeds) ? @$usedSeeds : ($seedTrack);
+    my @seedTags;
+    my %seenTags;
+    my $attemptIdx = defined $state->{attempt} ? $state->{attempt} : 0;
+    for my $st (@voteSeeds) {
+        my $tag;
+        if ($st && $st->can('url') && defined $st->url && length $st->url) {
+            $tag = 'url:' . $st->url;
+        }
+        elsif ($st && $st->can('id') && defined $st->id && length $st->id) {
+            $tag = 'id:' . $st->id;
+        }
+        else {
+            $tag = "$attemptIdx";
+        }
+        next if $seenTags{$tag}++;
+        push @seedTags, $tag;
+        $state->{albumTriedSeedKeys}{$tag} = 1;
     }
-    elsif ($seedTrack && $seedTrack->can('id') && defined $seedTrack->id && length $seedTrack->id) {
-        $seedTag = 'id:' . $seedTrack->id;
-    }
-    else {
-        my $attemptIdx = defined $state->{attempt} ? $state->{attempt} : 0;
-        $seedTag = "$attemptIdx";
-    }
-    $state->{albumTriedSeedKeys} ||= {};
-    $state->{albumTriedSeedKeys}{$seedTag} = 1;
+    @seedTags = ("$attemptIdx") unless @seedTags;
+    $state->{albumTriedSeedKeys}{"$attemptIdx"} = 1 if !@voteSeeds;
     my $totalCand  = ($resolvedTracksRef && @$resolvedTracksRef) ? scalar(@$resolvedTracksRef) : 1;
     my $idx        = 0;
     for my $cand (@{ $resolvedTracksRef || [] }) {
@@ -2017,7 +2031,7 @@ sub _collectAlbumVotes {
         my $ak = _albumIdentity($tr);
         my $rankScore = 100 - int(($idx * 60) / $totalCand);
         $rankScore = 20 if $rankScore < 20;
-        _recordAlbumVote($state->{albumVotes}, $ak, $tr, $rankScore, $seedAlbKey, $seedTag);
+        _recordAlbumVote($state->{albumVotes}, $ak, $tr, $rankScore, $seedAlbKey, \@seedTags);
         $idx++;
     }
 }
