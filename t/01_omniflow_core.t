@@ -6239,6 +6239,144 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     my @topUpAlbs = map { $_->{title} } @{$topUpState->{selectedAlbumBlocks} || []};
     is(join(',', @topUpAlbs), 'RatOneLP,Best Match LP', 'v1.6.3 short mixer batch keeps mixer winner #1 and tops up slot #2 from local fallback');
     ok(scalar(($topUpState->{selectedAlbumBlocks}[0]{scoreInfo}{route} || '') =~ /mix_engine$/), 'v1.6.3 fallback top-up preserves mix_engine winner route');
+    ok(scalar(($topUpState->{selectedAlbumBlocks}[1]{scoreInfo}{route} || '') =~ /similar_artist$/), 'v1.6.4 fallback top-up reports similar_artist route per entry');
+}
+
+# v1.6.4: Album Mode soft biases (metadata + rating quota), unique seed URL counting, and accurate consensus denominator
+{
+    no warnings 'redefine';
+    my $nowB = 1_800_000_000;
+
+    # 1. _collectAlbumVotes deduplicates repeated retries of the same single seed URL
+    my $sOne = MockTrack->new(id => 10100, url => 'file:///music/Seed/only.flac', title => 'OnlySeed', artist => 'SeedArt', album => 'SeedLP');
+    my $cAlb = MockTrack->new(id => 10101, url => 'file:///music/Cand/1.flac', title => 'C1', artist => 'CandArt', album => 'CandLP');
+    my $vState = { albumSeedMode => 'single', seedAlbumKey => 'id:10100', albumVotes => {}, attempt => 0, maxRetries => 3 };
+    for my $att (0 .. 2) {
+        $vState->{attempt} = $att;
+        Plugins::OmniFlow::Albums::_collectAlbumVotes($vState, [{ track => $cAlb }], $sOne);
+    }
+    my ($vCand) = values %{$vState->{albumVotes}};
+    is(scalar(keys %{$vCand->{seedHits} || {}}), 1, 'v1.6.4 _collectAlbumVotes counts 3 retries of the same seed URL as 1 unique seed hit');
+    is(scalar(keys %{$vState->{albumTriedSeedKeys} || {}}), 1, 'v1.6.4 albumTriedSeedKeys records 1 unique seed');
+
+    # 2. _computeAlbumBiasMeta aggregates max(lastPlayed), avg(playCount), median(added)
+    my @bmTracks = (
+        MockTrack->new(id => 10111, url => 'file:///music/BM/1.flac', title => 'BM1', artist => 'BmArt', album => 'BmLP'),
+        MockTrack->new(id => 10112, url => 'file:///music/BM/2.flac', title => 'BM2', artist => 'BmArt', album => 'BmLP'),
+        MockTrack->new(id => 10113, url => 'file:///music/BM/3.flac', title => 'BM3', artist => 'BmArt', album => 'BmLP'),
+    );
+    my $bmMeta = {
+        $bmTracks[0]->url => { lastPlayed => $nowB - 10 * 86400, playCount => 2, added => $nowB - 1000 * 86400 },
+        $bmTracks[1]->url => { lastPlayed => $nowB - 2 * 86400,  playCount => 4, added => $nowB - 990 * 86400 },
+        $bmTracks[2]->url => { lastPlayed => $nowB - 300 * 86400, playCount => 6, added => $nowB - 1 * 86400 }, # single re-tagged outlier
+    };
+    my $agg = Plugins::OmniFlow::Albums::_computeAlbumBiasMeta(\@bmTracks, $bmMeta);
+    is($agg->{lastPlayed}, $nowB - 2 * 86400, 'v1.6.4 _computeAlbumBiasMeta uses max lastPlayed across album');
+    is($agg->{playCount}, 4, 'v1.6.4 _computeAlbumBiasMeta uses avg playCount across album');
+    is($agg->{added}, $nowB - 990 * 86400, 'v1.6.4 _computeAlbumBiasMeta uses median added (ignores single replaced file)');
+
+    # 3. _finalizeAlbumSelection blends lastPlayed/playCount/added bias into album ranking
+    my @oldUnplayed = map { MockTrack->new(id => 10120 + $_, url => "file:///music/OldLP/$_.flac", title => "O$_", artist => 'OldArt', album => 'OldDustyLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200, rating => 75) } (1 .. 2);
+    my @freshPlayed = map { MockTrack->new(id => 10130 + $_, url => "file:///music/NewLP/$_.flac", title => "N$_", artist => 'NewArt', album => 'JustPlayedLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200, rating => 75) } (1 .. 2);
+    my %bAlbMap = (
+        $oldUnplayed[0]->url => \@oldUnplayed,
+        $freshPlayed[0]->url => \@freshPlayed,
+    );
+    local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub { my ($tr) = @_; return $bAlbMap{$tr->url} || []; };
+    local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+        my ($urls) = @_;
+        my %m;
+        for my $u (@{$urls || []}) {
+            if ($u =~ /OldLP/) {
+                $m{$u} = { rating => 75, lastPlayed => $nowB - 365 * 86400, playCount => 1, added => $nowB - 800 * 86400 };
+            }
+            else {
+                $m{$u} = { rating => 75, lastPlayed => $nowB - 86400, playCount => 40, added => $nowB - 5 * 86400 };
+            }
+        }
+        return \%m;
+    };
+    local *Slim::Player::Playlist::playList = sub { return []; };
+    my $biasState = {
+        client       => MockClient->new('alb_bias_cli', 'AlbBias'),
+        cb           => sub {},
+        profile      => {
+            playbackMode => 'albums', albumsToAdd => 1, albumMinTracks => 2, albumMaxTracks => 25,
+            albumFallbackMode => 'off', minRating => 60, unratedMode => 'exclude',
+            popularityMode => 'off', tasteSource => 'off',
+            lastPlayedBiasMode => 'least_recent', lastPlayedBiasStrength => 100,
+            playCountBiasMode  => 'lower', playCountBiasStrength => 100,
+        },
+        seeds        => [$sOne],
+        seedAlbumKey => 'id:10100',
+        albumMode    => 1,
+        albumVotes   => {
+            'id:10120' => { albumKey => 'id:10120', title => 'OldDustyLP',   artist => 'OldArt', repTrack => $oldUnplayed[0], votes => 2, scoreSum => 140, maxScore => 70, seedHits => { 0 => 1 }, voteByUrl => {} },
+            'id:10130' => { albumKey => 'id:10130', title => 'JustPlayedLP', artist => 'NewArt', repTrack => $freshPlayed[0], votes => 2, scoreSum => 160, maxScore => 80, seedHits => { 0 => 1 }, voteByUrl => {} },
+        },
+        skipStats    => {},
+        selected     => [],
+    };
+    Plugins::OmniFlow::Albums::_finalizeAlbumSelection($biasState);
+    is($biasState->{selectedAlbumBlocks}[0]{title}, 'OldDustyLP', 'v1.6.4 Album Mode least_recent+lower bias lifts neglected album ahead of slightly higher acoustic score');
+
+    # 4. Album Mode rating quota prioritizes >= target when share < pct and updates counters per picked album
+    my $qCounters = { ratedTotal => 2, ratedHigh => 0 };
+    my @qHi = map { MockTrack->new(id => 10140 + $_, url => "file:///music/HiLP/$_.flac", title => "H$_", artist => 'HiArt', album => 'HiStarLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200, rating => 90) } (1 .. 2);
+    my @qLo = map { MockTrack->new(id => 10150 + $_, url => "file:///music/LoLP/$_.flac", title => "L$_", artist => 'LoArt', album => 'MidStarLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200, rating => 65) } (1 .. 2);
+    my %qAlbMap = (
+        $qHi[0]->url => \@qHi,
+        $qLo[0]->url => \@qLo,
+    );
+    local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub { my ($tr) = @_; return $qAlbMap{$tr->url} || []; };
+    local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+        my ($urls) = @_;
+        return { map { $_ => ($_ =~ /HiLP/ ? { rating => 90 } : { rating => 65 }) } @{$urls || []} };
+    };
+    my $qState = {
+        client             => MockClient->new('alb_q_cli', 'AlbQ'),
+        cb                 => sub {},
+        ratingBiasCounters => $qCounters,
+        profile            => {
+            playbackMode => 'albums', albumsToAdd => 1, albumMinTracks => 2, albumMaxTracks => 25,
+            albumFallbackMode => 'off', minRating => 60, unratedMode => 'exclude',
+            popularityMode => 'off', tasteSource => 'off',
+            ratingBiasPct => 50, ratingBiasTarget => 80,
+        },
+        seeds              => [$sOne],
+        seedAlbumKey       => 'id:10100',
+        albumMode          => 1,
+        albumVotes         => {
+            'id:10140' => { albumKey => 'id:10140', title => 'HiStarLP',  artist => 'HiArt', repTrack => $qHi[0], votes => 2, scoreSum => 140, maxScore => 70, seedHits => { 0 => 1 }, voteByUrl => {} },
+            'id:10150' => { albumKey => 'id:10150', title => 'MidStarLP', artist => 'LoArt', repTrack => $qLo[0], votes => 2, scoreSum => 180, maxScore => 90, seedHits => { 0 => 1 }, voteByUrl => {} },
+        },
+        skipStats          => {},
+        selected           => [],
+    };
+    Plugins::OmniFlow::Albums::_finalizeAlbumSelection($qState);
+    is($qState->{selectedAlbumBlocks}[0]{title}, 'HiStarLP', 'v1.6.4 Album Mode ratingBiasPct prioritizes high-rated album when below quota');
+    is($qCounters->{ratedTotal}, 3, 'v1.6.4 Album Mode increments ratedTotal per selected album');
+    is($qCounters->{ratedHigh}, 1, 'v1.6.4 Album Mode increments ratedHigh when selected album avgRating >= target');
+
+    # 5. Once rating quota is met, _reorderAlbumsByRatingBias keeps highest-ranked candidate (matches Track Mode)
+    my @favPool = (
+        { title => 'Fav1', res => { avgRating => 90 } },
+        { title => 'Fav2', res => { avgRating => 88 } },
+        { title => 'Fav3', res => { avgRating => 85 } },
+        { title => 'Low1', res => { avgRating => 60 } },
+    );
+    my @fav30 = @favPool;
+    Plugins::OmniFlow::Albums::_reorderAlbumsByRatingBias(\@fav30, 80, { ratedTotal => 10, ratedHigh => 10 }, 30);
+    is(join(',', map { $_->{title} } @fav30), 'Fav1,Fav2,Fav3,Low1', 'v1.6.4 ratingBiasPct=30 does not suppress top-ranked favorites once quota is met');
+    my @fav10 = @favPool;
+    Plugins::OmniFlow::Albums::_reorderAlbumsByRatingBias(\@fav10, 80, { ratedTotal => 10, ratedHigh => 10 }, 10);
+    is(join(',', map { $_->{title} } @fav10), 'Fav1,Fav2,Fav3,Low1', 'v1.6.4 ratingBiasPct=10 does not suppress top-ranked favorites once quota is met');
+    my @mixMet = (
+        { title => 'LowTop', res => { avgRating => 60 } },
+        { title => 'Fav2nd', res => { avgRating => 90 } },
+    );
+    Plugins::OmniFlow::Albums::_reorderAlbumsByRatingBias(\@mixMet, 80, { ratedTotal => 10, ratedHigh => 5 }, 30);
+    is(join(',', map { $_->{title} } @mixMet), 'LowTop,Fav2nd', 'v1.6.4 rating quota met preserves higher-ranked lower-rated album without forcing swap');
 }
 
 print "1..$tests\n";

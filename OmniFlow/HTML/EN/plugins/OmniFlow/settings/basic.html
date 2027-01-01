@@ -1024,7 +1024,6 @@
     [% END %]
 
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_BIAS" | string %]</h2>
-    <div class="of-track-only-note">[% "PLUGIN_OMNIFLOW_ALBUM_TRACK_ONLY_NOTE" | string %]</div>
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_RATING_BIAS_PCT" desc="PLUGIN_OMNIFLOW_RATING_BIAS_PCT_DESC" %]
       <div class="of-range-wrap">
@@ -1974,29 +1973,29 @@
         return val;
       }
 
-      setRowDisabled(['pf_ratingBiasPct'], albumsOn);
-      var rbPctVal = updateBiasSlider('pf_ratingBiasPct', 'ofRatingBiasPctLabel', 'ofRatingBiasPctHint', true, albumsOn);
-      setRowDisabled(['pf_ratingBiasTarget'], albumsOn || rbPctVal <= 0);
+      setRowDisabled(['pf_ratingBiasPct'], false);
+      var rbPctVal = updateBiasSlider('pf_ratingBiasPct', 'ofRatingBiasPctLabel', 'ofRatingBiasPctHint', true, false);
+      setRowDisabled(['pf_ratingBiasTarget'], rbPctVal <= 0);
 
       var lpModeEl = document.getElementById('pf_lastPlayedBiasMode');
-      var lpOff = albumsOn || !lpModeEl || lpModeEl.value === 'off';
-      setRowDisabled(['pf_lastPlayedBiasMode'], albumsOn);
+      var lpOff = !lpModeEl || lpModeEl.value === 'off';
+      setRowDisabled(['pf_lastPlayedBiasMode'], false);
       setRowDisabled(['pf_lastPlayedBiasStrength'], lpOff);
       var lpVal = updateBiasSlider('pf_lastPlayedBiasStrength', 'ofLpBiasLabel', 'ofLpBiasHint', false, lpOff);
       var lpWarnEl = document.getElementById('ofLpBiasZeroWarn');
       if (lpWarnEl) lpWarnEl.style.display = (!lpOff && lpVal <= 0) ? 'block' : 'none';
 
       var pcModeEl = document.getElementById('pf_playCountBiasMode');
-      var pcOff = albumsOn || !pcModeEl || pcModeEl.value === 'off';
-      setRowDisabled(['pf_playCountBiasMode'], albumsOn);
+      var pcOff = !pcModeEl || pcModeEl.value === 'off';
+      setRowDisabled(['pf_playCountBiasMode'], false);
       setRowDisabled(['pf_playCountBiasStrength'], pcOff);
       var pcVal = updateBiasSlider('pf_playCountBiasStrength', 'ofPcBiasLabel', 'ofPcBiasHint', false, pcOff);
       var pcWarnEl = document.getElementById('ofPcBiasZeroWarn');
       if (pcWarnEl) pcWarnEl.style.display = (!pcOff && pcVal <= 0) ? 'block' : 'none';
 
       var addModeEl = document.getElementById('pf_addedBiasMode');
-      var addOff = albumsOn || !addModeEl || addModeEl.value === 'off';
-      setRowDisabled(['pf_addedBiasMode'], albumsOn);
+      var addOff = !addModeEl || addModeEl.value === 'off';
+      setRowDisabled(['pf_addedBiasMode'], false);
       setRowDisabled(['pf_addedBiasStrength', 'pf_addedWindowValue', 'pf_addedWindowUnit'], addOff);
       var addVal = updateBiasSlider('pf_addedBiasStrength', 'ofAddBiasLabel', 'ofAddBiasHint', false, addOff);
       var addWarnEl = document.getElementById('ofAddBiasZeroWarn');

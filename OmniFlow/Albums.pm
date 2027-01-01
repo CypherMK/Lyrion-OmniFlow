@@ -418,9 +418,96 @@ sub _selectAlbumHighlights {
     return (\@outTracks, \%infoByUrl);
 }
 
+# Album-level metadata aggregation for soft mix biases (lastPlayed=max, playCount=avg, added=median).
+sub _computeAlbumBiasMeta {
+    my ($tracksRef, $metaMap) = @_;
+    $metaMap ||= {};
+    my $maxLastPlayed = 0;
+    my $playCountSum  = 0;
+    my $trackCount    = 0;
+    my @addedVals;
+    for my $tr (@{ $tracksRef || [] }) {
+        next unless $tr;
+        $trackCount++;
+        my $u = eval { $tr->can('url') ? $tr->url : undef };
+        my $m = (defined $u && length $u && ref $metaMap->{$u} eq 'HASH') ? $metaMap->{$u} : {};
+        my $lp = defined $m->{lastPlayed} ? ($m->{lastPlayed} + 0) : 0;
+        $maxLastPlayed = $lp if $lp > $maxLastPlayed;
+        my $pc = defined $m->{playCount} ? ($m->{playCount} + 0) : 0;
+        $playCountSum += $pc if $pc > 0;
+        my $ad = defined $m->{added} ? ($m->{added} + 0) : 0;
+        push @addedVals, $ad if $ad > 0;
+    }
+    my $avgPlayCount = $trackCount > 0 ? ($playCountSum / $trackCount) : 0;
+    my $medianAdded  = 0;
+    if (@addedVals) {
+        @addedVals = sort { $a <=> $b } @addedVals;
+        my $mid = int(scalar(@addedVals) / 2);
+        $medianAdded = (scalar(@addedVals) % 2 == 1)
+            ? $addedVals[$mid]
+            : int((($addedVals[$mid - 1] + $addedVals[$mid]) / 2) + 0.5);
+    }
+    return {
+        lastPlayed => ($maxLastPlayed > 0 ? $maxLastPlayed : undef),
+        playCount  => $avgPlayCount,
+        added      => ($medianAdded > 0 ? $medianAdded : undef),
+    };
+}
+
+sub _reorderAlbumsByRatingBias {
+    my ($poolRef, $targetRating, $counters, $pct) = @_;
+    return unless $poolRef && ref $poolRef eq 'ARRAY' && @$poolRef > 1;
+    return unless defined $targetRating && $targetRating > 0;
+    $pct = 100 unless defined $pct;
+    my $total = ($counters && ref $counters eq 'HASH' && defined $counters->{ratedTotal}) ? int($counters->{ratedTotal}) : 0;
+    my $high  = ($counters && ref $counters eq 'HASH' && defined $counters->{ratedHigh})  ? int($counters->{ratedHigh})  : 0;
+    my (@ratedHigh, @ratedLow, @unrated);
+    for my $entry (@$poolRef) {
+        my $avg = (ref $entry eq 'HASH' && ref $entry->{res} eq 'HASH') ? $entry->{res}{avgRating} : undef;
+        if (!defined $avg || $avg <= 0) {
+            push @unrated, $entry;
+        }
+        elsif ($avg >= $targetRating) {
+            push @ratedHigh, $entry;
+        }
+        else {
+            push @ratedLow, $entry;
+        }
+    }
+    return unless @ratedHigh && @ratedLow;
+    my %pos = map { ($poolRef->[$_] => $_) } 0 .. $#$poolRef;
+    my @ordered;
+    while (@ratedHigh || @ratedLow) {
+        my $needHigh = ($pct >= 100 || $total <= 0) ? 1 : ((($high * 100) / $total) < $pct ? 1 : 0);
+        my $pick;
+        if ($needHigh) {
+            $pick = @ratedHigh ? shift(@ratedHigh) : shift(@ratedLow);
+        }
+        else {
+            my $takeHigh = @ratedHigh && (!@ratedLow || $pos{$ratedHigh[0]} < $pos{$ratedLow[0]});
+            $pick = $takeHigh ? shift(@ratedHigh) : shift(@ratedLow);
+        }
+        push @ordered, $pick;
+        $total++;
+        $high++ if (($pick->{res}{avgRating} || 0) >= $targetRating);
+    }
+    my @final;
+    my ($ri, $ui) = (0, 0);
+    for my $entry (@$poolRef) {
+        my $avg = (ref $entry eq 'HASH' && ref $entry->{res} eq 'HASH') ? $entry->{res}{avgRating} : undef;
+        if (!defined $avg || $avg <= 0) {
+            push @final, $unrated[$ui++];
+        }
+        else {
+            push @final, $ordered[$ri++];
+        }
+    }
+    @$poolRef = @final;
+}
+
 # Size-neutral album match score (0-100): normalizes hit coverage by album size so
 # bloated 24-track Deluxe editions never beat tighter 10-track studio albums on raw vote count.
-# Optionally blends cached taste profile and global popularity preference.
+# Optionally blends cached taste profile, global popularity preference, and soft mix biases.
 sub _computeAlbumMatchScore {
     my ($cand, $trackCount, $tracksRef, $consensusDenom, $seedGenresRef, $useFamilies, $profile, $extraOpts) = @_;
     $profile   ||= {};
@@ -494,6 +581,17 @@ sub _computeAlbumMatchScore {
         }
     }
 
+    my $biasScore;
+    if (Plugins::OmniFlow::Bias::_isMetadataBiasActive($profile)) {
+        my $bMeta = $extraOpts->{biasMeta} || _computeAlbumBiasMeta($tracksRef, $extraOpts->{metaMap});
+        my $bRes  = Plugins::OmniFlow::Bias::_computeTrackBiasScore($bMeta, $profile, $extraOpts->{now});
+        if ($bRes && $bRes->{active}) {
+            $biasScore = int($bRes->{score} || 0);
+            my $bw = $bRes->{blendWeight} || 0;
+            $matchScore = ((1 - $bw) * $matchScore) + ($bw * $biasScore);
+        }
+    }
+
     return {
         matchScore  => $matchScore,
         covPct      => int((($votes * 100) / $total) + 0.5),
@@ -503,6 +601,7 @@ sub _computeAlbumMatchScore {
         tasteScore  => $tasteScore,
         tasteBasis  => $tasteBasis,
         albumPop    => $albumPop,
+        biasScore   => $biasScore,
     };
 }
 
@@ -1134,9 +1233,31 @@ sub _finalizeAlbumSelection {
     }
     my $useFamilies    = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
     my $mixSrc         = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
-    my $consensusDenom = (($state->{albumSeedMode} || '') eq 'album' && ($state->{maxRetries} || 1) > 1)
-        ? (scalar(@seeds) || 1)
-        : 1;
+    my $triedSeedCount = ($state->{albumTriedSeedKeys} && ref $state->{albumTriedSeedKeys} eq 'HASH')
+        ? scalar(keys %{$state->{albumTriedSeedKeys}})
+        : 0;
+    my $consensusDenom;
+    if (($state->{albumSeedMode} || '') eq 'album' && ($state->{maxRetries} || 1) > 1) {
+        if ($triedSeedCount > 0) {
+            $consensusDenom = $triedSeedCount;
+        }
+        else {
+            my $sLen = scalar(@seeds) || 1;
+            my $mRet = int($state->{maxRetries} || 1);
+            $consensusDenom = ($mRet < $sLen) ? $mRet : $sLen;
+        }
+    }
+    else {
+        $consensusDenom = 1;
+    }
+
+    my $nowTs            = $evalOpts->{now} || time();
+    my $wantBiasMeta     = Plugins::OmniFlow::Bias::_isMetadataBiasActive($profile) ? 1 : 0;
+    my $ratingBiasOn     = Plugins::OmniFlow::Bias::_isRatingBiasActive($profile) ? 1 : 0;
+    my $biasCounters     = $state->{ratingBiasCounters};
+    if (!$biasCounters && !$state->{dryRun} && $client && $client->can('id')) {
+        $biasCounters = Plugins::OmniFlow::Bias::_getClientCounters($client->id, $profile->{id});
+    }
 
     my $isHighlightsMode = (($profile->{playbackMode} || 'tracks') eq 'album_highlights') ? 1 : 0;
     my $popMode          = $profile->{popularityMode} || 'off';
@@ -1278,21 +1399,24 @@ sub _finalizeAlbumSelection {
                 next;
             }
             my $tasteSum = $wantTaste ? _getAlbumTasteSummary($res->{tracks}, $profile) : undef;
+            my $bMeta    = $wantBiasMeta ? _computeAlbumBiasMeta($res->{tracks}, $sharedMetaMap) : undef;
             $res->{_metaMap}    = $sharedMetaMap;
             $res->{_popSummary} = $popSum if $popSum;
             my $ms = _computeAlbumMatchScore(
                 $cand, scalar(@{$res->{tracks}}), $res->{tracks}, $consensusDenom, \@seedGenres, $useFamilies,
-                $profile, { popSummary => $popSum, tasteSummary => $tasteSum }
+                $profile, { popSummary => $popSum, tasteSummary => $tasteSum, biasMeta => $bMeta, now => $nowTs }
             );
             push @eligiblePool, {
                 cand        => $cand,
                 res         => $res,
+                source      => 'mix_engine',
                 matchScore  => $ms->{matchScore},
                 avgAcoustic => $ms->{avgAcoustic},
                 seedHits    => $ms->{seedHits},
                 tasteScore  => $ms->{tasteScore} || 0,
                 tasteBasis  => $ms->{tasteBasis} || 'off',
                 albumPop    => $ms->{albumPop} || 0,
+                biasScore   => $ms->{biasScore},
                 popSummary  => $popSum,
             };
             next;
@@ -1321,6 +1445,9 @@ sub _finalizeAlbumSelection {
             || (($b->{cand}{votes} || 0) <=> ($a->{cand}{votes} || 0))
             || (lc($a->{res}{title} || '') cmp lc($b->{res}{title} || ''))
         } @eligiblePool;
+        if ($ratingBiasOn) {
+            _reorderAlbumsByRatingBias(\@eligiblePool, $profile->{ratingBiasTarget}, $biasCounters, $profile->{ratingBiasPct});
+        }
 
         # First pass: prefer distinct artists across albums inside the same batch
         for my $entry (@eligiblePool) {
@@ -1445,13 +1572,19 @@ sub _finalizeAlbumSelection {
                         };
                         my $ms = _computeAlbumMatchScore(
                             $synCand, scalar(@{$res->{tracks}}), $res->{tracks}, 1, \@seedGenres, $useFamilies,
-                            $profile, { popSummary => $popSum, tasteSummary => $tasteSum }
+                            $profile, {
+                                popSummary   => $popSum,
+                                tasteSummary => $tasteSum,
+                                biasMeta     => ($wantBiasMeta ? _computeAlbumBiasMeta($res->{tracks}, $sharedFbMeta) : undef),
+                                now          => $nowTs,
+                            }
                         );
                         $res->{_metaMap}    = $sharedFbMeta;
                         $res->{_popSummary} = $popSum if $popSum;
                         push @fbEligible, {
                             cand        => $synCand,
                             res         => $res,
+                            source      => $srcTag,
                             simRank     => $simRk,
                             matchScore  => $ms->{matchScore},
                             avgAcoustic => $ms->{avgAcoustic},
@@ -1459,6 +1592,7 @@ sub _finalizeAlbumSelection {
                             tasteScore  => $ms->{tasteScore} || 0,
                             tasteBasis  => $ms->{tasteBasis} || 'off',
                             albumPop    => $ms->{albumPop} || 0,
+                            biasScore   => $ms->{biasScore},
                             popSummary  => $popSum,
                         };
                     }
@@ -1472,6 +1606,9 @@ sub _finalizeAlbumSelection {
                     || ($b->{tasteScore} <=> $a->{tasteScore})
                     || (lc($a->{res}{title} || '') cmp lc($b->{res}{title} || ''))
                 } @fbEligible;
+                if ($ratingBiasOn) {
+                    _reorderAlbumsByRatingBias(\@fbEligible, $profile->{ratingBiasTarget}, $biasCounters, $profile->{ratingBiasPct});
+                }
                 for my $fe (@fbEligible) {
                     my $fk = $fe->{res}{albumKey} || '';
                     next if length($fk) && $poolAlbumKeys{$fk};
@@ -1638,6 +1775,7 @@ sub _finalizeAlbumSelection {
             @selectedEntries = ({
                 res         => $winner,
                 cand        => { votes => $winnerVotes, voteByUrl => $winnerVoteByUrl },
+                source      => $winnerSource,
                 avgAcoustic => $winnerAvg,
                 matchScore  => $winnerMatch,
                 seedHits    => $winnerSeeds,
@@ -1651,10 +1789,14 @@ sub _finalizeAlbumSelection {
         my @allSelectedTracks;
         my @summaryParts;
         my @selectedAlbumBlocks;
+        my %usedSources;
         $state->{scoreByUrl} ||= {};
         my $routePrefix = $isHighlightsMode ? 'album_highlights' : 'album';
         for my $entry (@selectedEntries) {
             my $eRes = $entry->{res};
+            my $eSrc = $entry->{source} || $winnerSource;
+            $usedSources{$eSrc} = 1;
+            Plugins::OmniFlow::Bias::_recordRatingBiasPick($biasCounters, $eRes->{avgRating}, $profile) if $ratingBiasOn;
             my $eFullCount = scalar(@{$eRes->{tracks}});
             my $eTracks = $eRes->{tracks};
             my $hlInfoByUrl = {};
@@ -1677,7 +1819,7 @@ sub _finalizeAlbumSelection {
                     tasteBasis => $hlInfo ? ($hlInfo->{tasteBasis} || 'off') : ($entry->{tasteBasis} || 'off'),
                     pop        => $hlInfo ? ($hlInfo->{pop} || 0) : int(($entry->{albumPop} || 0) + 0.5),
                     total      => $hlInfo ? ($hlInfo->{score} || 0) : int(($entry->{matchScore} || 0) + 0.5),
-                    route      => "${routePrefix}:$winnerSource",
+                    route      => "${routePrefix}:$eSrc",
                 };
             }
             push @selectedAlbumBlocks, {
@@ -1693,7 +1835,7 @@ sub _finalizeAlbumSelection {
                     tasteBasis => ($entry->{tasteBasis} || 'off'),
                     pop        => int(($entry->{albumPop} || 0) + 0.5),
                     total      => int(($entry->{matchScore} || 0) + 0.5),
-                    route      => "${routePrefix}:$winnerSource",
+                    route      => "${routePrefix}:$eSrc",
                 },
             };
             push @summaryParts, sprintf(
@@ -1703,8 +1845,9 @@ sub _finalizeAlbumSelection {
                 $eWinCount,
                 ($isHighlightsMode ? "/$eFullCount" : '')
             );
+            my $biasLog = defined $entry->{biasScore} ? sprintf(', bias=%d', int($entry->{biasScore})) : '';
             $log->info(sprintf(
-                '%s selected: "%s" by %s (%d%s tracks, match=%.1f, votes=%d/%d, seeds=%d/%d, avgAcoustic=%.1f, avgRating=%s, taste=%d, pop=%d, popQueued=%d, source=%s)',
+                '%s selected: "%s" by %s (%d%s tracks, match=%.1f, votes=%d/%d, seeds=%d/%d, avgAcoustic=%.1f, avgRating=%s, taste=%d, pop=%d%s, popQueued=%d, source=%s)',
                 ($isHighlightsMode ? 'Album highlights' : 'Album'),
                 ($eRes->{title} || 'Unknown'),
                 ($eRes->{artist} || 'Unknown'),
@@ -1719,11 +1862,13 @@ sub _finalizeAlbumSelection {
                 (defined $eRes->{avgRating} ? $eRes->{avgRating} : 'unrated'),
                 int(($entry->{tasteScore} || 0) + 0.5),
                 int(($entry->{albumPop} || 0) + 0.5),
+                $biasLog,
                 $popQueued,
-                $winnerSource
+                $eSrc
             ));
         }
 
+        my $noteSource = (scalar(keys %usedSources) > 1) ? join('+', sort keys %usedSources) : $winnerSource;
         $state->{selected} = \@allSelectedTracks;
         $state->{selectedAlbumBlocks} = \@selectedAlbumBlocks;
         my $winCount = scalar(@allSelectedTracks);
@@ -1735,7 +1880,7 @@ sub _finalizeAlbumSelection {
                     ($isHighlightsMode ? 'Album Highlights' : 'Albums'),
                     scalar(@selectedEntries),
                     $winCount,
-                    $winnerSource,
+                    $noteSource,
                     join(' | ', @summaryParts)
                 );
             }
@@ -1811,10 +1956,22 @@ sub _prepareAlbumContext {
 }
 
 sub _collectAlbumVotes {
-    my ($state, $resolvedTracksRef) = @_;
+    my ($state, $resolvedTracksRef, $seedTrack) = @_;
     $state->{albumVotes} ||= {};
     my $seedAlbKey = $state->{seedAlbumKey} || '';
-    my $attemptIdx = defined $state->{attempt} ? $state->{attempt} : 0;
+    my $seedTag;
+    if ($seedTrack && $seedTrack->can('url') && defined $seedTrack->url && length $seedTrack->url) {
+        $seedTag = 'url:' . $seedTrack->url;
+    }
+    elsif ($seedTrack && $seedTrack->can('id') && defined $seedTrack->id && length $seedTrack->id) {
+        $seedTag = 'id:' . $seedTrack->id;
+    }
+    else {
+        my $attemptIdx = defined $state->{attempt} ? $state->{attempt} : 0;
+        $seedTag = "$attemptIdx";
+    }
+    $state->{albumTriedSeedKeys} ||= {};
+    $state->{albumTriedSeedKeys}{$seedTag} = 1;
     my $totalCand  = ($resolvedTracksRef && @$resolvedTracksRef) ? scalar(@$resolvedTracksRef) : 1;
     my $idx        = 0;
     for my $cand (@{ $resolvedTracksRef || [] }) {
@@ -1822,7 +1979,7 @@ sub _collectAlbumVotes {
         my $ak = _albumIdentity($tr);
         my $rankScore = 100 - int(($idx * 60) / $totalCand);
         $rankScore = 20 if $rankScore < 20;
-        _recordAlbumVote($state->{albumVotes}, $ak, $tr, $rankScore, $seedAlbKey, $attemptIdx);
+        _recordAlbumVote($state->{albumVotes}, $ak, $tr, $rankScore, $seedAlbKey, $seedTag);
         $idx++;
     }
 }

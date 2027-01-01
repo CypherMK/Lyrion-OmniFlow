@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.6.3';
+our $VERSION = '1.6.4';
 
 use Encode ();
 use Scalar::Util qw(blessed refaddr weaken);
@@ -2840,7 +2840,7 @@ sub _evaluateCandidateTracks {
     }
 
     if ($state->{albumMode}) {
-        Plugins::OmniFlow::Albums::_collectAlbumVotes($state, \@resolvedTracks);
+        Plugins::OmniFlow::Albums::_collectAlbumVotes($state, \@resolvedTracks, $seedTrack);
         $state->{elapsedMs} += int(tv_interval($t0) * 1000);
         _fetchNextMixBatch($state);
         return;
