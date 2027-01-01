@@ -24,6 +24,11 @@ sub prefs {
             musicipPort
             blissHost
             blissPort
+            audiomuseHost
+            audiomusePort
+            audiomuseUseHttps
+            audiomuseApiToken
+            audiomuseServer
             httpTimeoutSec
             ratingSource
             musicipPathPrefix

@@ -49,22 +49,22 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 ### Option 2: Manual ZIP Install
 1. Download the latest `OmniFlow.v*.zip` from [GitHub Releases](https://github.com/CypherMK/Lyrion-OmniFlow/releases) and extract it into your LMS `Plugins/` directory so `Plugins/OmniFlow/Plugin.pm` exists.
 2. Restart Lyrion Music Server.
-3. Under **Settings -> Advanced -> OmniFlow - General Settings**, verify the MusicIP (`127.0.0.1:10002`) or Bliss Mixer (`127.0.0.1:12000`) server settings. Leave prefixes empty unless LMS and MusicIP use different root paths; Bliss Mixer resolves LMS media directories automatically and falls back to the installed LMS Bliss Mixer plugin if needed.
-4. Under **Settings -> Advanced -> OmniFlow**, switch between profile tabs (or click `+` to add one) to choose MusicIP or Bliss Mixer and customize filters and Library Views per profile.
+3. Under **Settings -> Advanced -> OmniFlow - General Settings**, verify the MusicIP (`127.0.0.1:10002`), Bliss Mixer (`127.0.0.1:12000`), or AudioMuse-AI (`127.0.0.1:8000`) server settings. Leave prefixes empty unless LMS and MusicIP use different root paths; Bliss Mixer resolves LMS media directories automatically and falls back to the installed LMS Bliss Mixer plugin if needed. AudioMuse-AI supports an optional HTTPS toggle, Bearer token (never logged or exported in backups), multi-server ID, and a **Test AudioMuse-AI connection** button.
+4. Under **Settings -> Advanced -> OmniFlow**, switch between profile tabs (or click `+` to add one) to choose MusicIP, Bliss Mixer, or AudioMuse-AI (MusiCNN, CLAP, Semantic Grove, Hyperbolic similar/roots/niche, or Alchemy multi-seed blend) and customize filters and Library Views per profile.
 5. Enable the desired profile per player under **Settings -> Player -> Don't Stop The Music -> OmniFlow**.
 
 ## Automated Releases (GitHub Actions)
 
 Before tagging a release, run `prove -q t/` locally so broken builds are never tagged (tip: add it to `.git/hooks/pre-push` for tag pushes).
 
-Pushing a version tag (e.g. `git tag v1.6.4 && git push origin v1.6.4`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.6.4.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
+Pushing a version tag (e.g. `git tag v1.7.0 && git push origin v1.7.0`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.7.0.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
 
 # OmniFlow Quick Manual
 
 ## 1. Requirements
 
 * **Lyrion Music Server (LMS)** with the built-in **Don't Stop The Music (DSTM)** plugin enabled.
-* At least one acoustic mixer: **Bliss Mixer** (LMS plugin or standalone server) or **MusicIP**.
+* At least one acoustic mixer: **Bliss Mixer** (LMS plugin or standalone server), **MusicIP**, or **AudioMuse-AI** (Docker / HTTP server).
 
 ## 2. Install
 
@@ -76,7 +76,7 @@ Pushing a version tag (e.g. `git tag v1.6.4 && git push origin v1.6.4`) triggers
 
 Go to **Settings → Advanced → OmniFlow — General Settings**:
 
-* **Servers:** Set your **MusicIP** and/or **Bliss Mixer** host and port (plus path mapping if LMS and your mixer use different music folder paths).
+* **Servers:** Set your **MusicIP**, **Bliss Mixer**, and/or **AudioMuse-AI** host and port (plus HTTPS, optional Bearer token, server ID, and connection test for AudioMuse-AI, and path mapping for MusicIP).
 * **Accounts (optional):** Enter your **ListenBrainz** username (no key needed) or **Last.fm** credentials for personal taste weighting.
 * **Cache & Logs:** Keep default cache periods (30 days for hits, 90 days for MusicBrainz years); enable **Debug logging** only when troubleshooting.
 
@@ -85,7 +85,7 @@ Go to **Settings → Advanced → OmniFlow — General Settings**:
 Go to **Settings → Advanced → OmniFlow** (Mix Profiles):
 
 * **Tabs:** Switch profiles, click **`+`** to create one, or click **Duplicate** to copy an existing profile.
-* **Mix Engine:** Pick **MusicIP** or **Bliss Mixer**, set style/variety/mix size, and artist/album/track cooldowns.
+* **Mix Engine:** Pick **MusicIP**, **Bliss Mixer**, or **AudioMuse-AI** (with engine selector for MusiCNN, CLAP + optional text prompt, Semantic Grove, Hyperbolic similar/roots/niche, or Alchemy blend, plus vocal mode, mood similarity, radius similarity, radial spread, Alchemy sampling temperature, and optional Excluded-artist SUBTRACT + distance), and configure cooldowns.
 * **Library View:** Restrict the profile to your full library, the player's active Library View, or one fixed view.
 * **Ratings & Unrated:** Set the minimum star rating (`0` = no minimum) and whether unrated tracks are excluded, allowed, or mixed in at a fixed ratio (`X per Y tracks`).
 * **Exclusions & Duration:** Filter out genres, artists, folders, keywords, compilations, duplicate song versions (remasters/live/edits), and overly short or long tracks.
@@ -104,10 +104,11 @@ Click **Apply** to save.
 ## 6. Quick Troubleshooting
 
 * **0 tracks added / falls back to another mix:** Your filters (e.g., strict hits + narrow decade + high min rating) are too tight for the seed track, or external caches are still warming up in the background. Relax one rule or run **Test Profile** to see the exact skip counts.
+* **AudioMuse-AI after a full LMS rescan:** Because AudioMuse-AI stores and queries LMS track IDs (including seed IDs), re-sync AudioMuse-AI with LMS whenever you perform a full library wipe/rescan (incremental scans keep existing IDs intact). OmniFlow verifies returned IDs against track title and artist and falls back to name lookup if IDs drift, but re-syncing keeps seed matching accurate.
 * **After an update:** Always restart LMS and hard-refresh the browser page (**Ctrl+Shift+R**).
 
 ## Development & AI Transparency
 
-This plugin is developed with AI-assisted engineering for architectural consistency, robust Perl state-machine design, comprehensive unit testing, and documentation. DSTM queue handling, MusicIP / Bliss Mixer integration, SQL and cooldown filtering, and metadata/popularity lookups are verified against automated Perl TAP tests and live Lyrion Music Server installations.
+This plugin is developed with AI-assisted engineering for architectural consistency, robust Perl state-machine design, comprehensive unit testing, and documentation. DSTM queue handling, MusicIP / Bliss Mixer / AudioMuse-AI integration, SQL and cooldown filtering, and metadata/popularity lookups are verified against automated Perl TAP tests and live Lyrion Music Server installations.
 
 Pull requests and feedback in the [Lyrion community forum](https://forums.lyrion.org/forum/user-forums/3rd-party-software/1847241-announce-omniflow-intelligent-dstm-mix-engine) are always welcome!

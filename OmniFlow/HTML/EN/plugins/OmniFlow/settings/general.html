@@ -103,6 +103,34 @@
       <input type="text" class="stdedit" name="pref_blissPort" id="blissPort" value="[% prefs.blissPort | html %]" size="8">
     [% END %]
 
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_HOST" desc="PLUGIN_OMNIFLOW_AM_HOST_DESC" %]
+      <input type="text" class="stdedit" name="pref_audiomuseHost" id="audiomuseHost" value="[% prefs.audiomuseHost | html %]" size="30">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_PORT" desc="PLUGIN_OMNIFLOW_AM_PORT_DESC" %]
+      <input type="text" class="stdedit" name="pref_audiomusePort" id="audiomusePort" value="[% prefs.audiomusePort | html %]" size="8">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_HTTPS" desc="PLUGIN_OMNIFLOW_AM_HTTPS_DESC" %]
+      <input type="checkbox" name="pref_audiomuseUseHttps" id="audiomuseUseHttps" value="1" [% IF prefs.audiomuseUseHttps %]checked="checked"[% END %]>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_TOKEN" desc="PLUGIN_OMNIFLOW_AM_TOKEN_DESC" %]
+      <input type="password" class="stdedit" name="pref_audiomuseApiToken" id="audiomuseApiToken" value="[% prefs.audiomuseApiToken | html %]" size="40" autocomplete="off">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_SERVER" desc="PLUGIN_OMNIFLOW_AM_SERVER_DESC" %]
+      <input type="text" class="stdedit" name="pref_audiomuseServer" id="audiomuseServer" value="[% prefs.audiomuseServer | html %]" size="24">
+    [% END %]
+
+    <div class="settingSection">
+      <div class="prefHead"></div>
+      <div class="prefDesc">
+        <button type="button" id="ofAmTestBtn" class="of-btn">[% "PLUGIN_OMNIFLOW_AM_TEST_BTN" | string %]</button>
+        <div id="ofAmTestStatus" class="of-backup-status" style="display:none;"></div>
+      </div>
+    </div>
+
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_HTTP_TIMEOUT" desc="PLUGIN_OMNIFLOW_HTTP_TIMEOUT_DESC" %]
       <input type="text" class="stdedit" name="pref_httpTimeoutSec" id="httpTimeoutSec" value="[% prefs.httpTimeoutSec | html %]" size="6">
     [% END %]
@@ -387,7 +415,11 @@
     mergeAdded: '[% "PLUGIN_OMNIFLOW_BACKUP_MERGE_ADDED" | string | html %]',
     mergeReplaced: '[% "PLUGIN_OMNIFLOW_BACKUP_MERGE_REPLACED" | string | html %]',
     invalidJson: '[% "PLUGIN_OMNIFLOW_BACKUP_INVALID_JSON" | string | html %]',
-    error: '[% "PLUGIN_OMNIFLOW_BACKUP_ERROR" | string | html %]'
+    error: '[% "PLUGIN_OMNIFLOW_BACKUP_ERROR" | string | html %]',
+    amTesting: '[% "PLUGIN_OMNIFLOW_AM_TEST_TESTING" | string | html %]',
+    amOk: '[% "PLUGIN_OMNIFLOW_AM_TEST_OK" | string | html %]',
+    amAuthFail: '[% "PLUGIN_OMNIFLOW_AM_TEST_AUTH_FAIL" | string | html %]',
+    amUnreachable: '[% "PLUGIN_OMNIFLOW_AM_TEST_UNREACHABLE" | string | html %]'
   };
 
   function getCsrfToken() {
@@ -455,6 +487,11 @@
     setVal('musicipPort', general.musicipPort);
     setVal('blissHost', general.blissHost);
     setVal('blissPort', general.blissPort);
+    setVal('audiomuseHost', general.audiomuseHost);
+    setVal('audiomusePort', general.audiomusePort);
+    setVal('audiomuseServer', general.audiomuseServer);
+    var amHttps = document.getElementById('audiomuseUseHttps');
+    if (amHttps && general.audiomuseUseHttps !== undefined) amHttps.checked = !!general.audiomuseUseHttps;
     setVal('httpTimeoutSec', general.httpTimeoutSec);
     setVal('ratingSource', general.ratingSource);
     setVal('musicipPathPrefix', general.musicipPathPrefix);
@@ -639,6 +676,54 @@
         .catch(function () {
           updatePreview();
           setBox(importStatus, i18n.error, 'err');
+        });
+    });
+  }
+
+  var amTestBtn = document.getElementById('ofAmTestBtn');
+  var amTestStatus = document.getElementById('ofAmTestStatus');
+  if (amTestBtn) {
+    amTestBtn.addEventListener('click', function () {
+      amTestBtn.disabled = true;
+      setBox(amTestStatus, i18n.amTesting, 'info');
+      var parts = [];
+      var csrf = getCsrfToken();
+      if (csrf) parts.push('pageAntiCSRFToken=' + encodeURIComponent(csrf));
+      fetch('/plugins/OmniFlow/audiomuse/test.json', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: parts.join('&')
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          amTestBtn.disabled = false;
+          if (data && data.ok) {
+            var info = i18n.amOk;
+            if (data.version) info += ' (v' + data.version + ')';
+            if (data.models && typeof data.models === 'object') {
+              var partsM = [];
+              ['musicnn', 'clap', 'lyrics', 'neural-fingerprint'].forEach(function (k) {
+                var m = data.models[k];
+                if (!m) return;
+                var pct = (m.percentage !== undefined && m.percentage !== null) ? (Math.round(m.percentage) + '%') : '';
+                partsM.push(k + ': ' + (m.enabled ? (pct || 'on') : 'off'));
+              });
+              if (partsM.length) info += ' - ' + partsM.join(', ');
+            }
+            setBox(amTestStatus, info, 'ok');
+          } else if (data && data.error === 'auth_failed') {
+            setBox(amTestStatus, i18n.amAuthFail, 'err');
+          } else {
+            setBox(amTestStatus, i18n.amUnreachable + ((data && data.message) ? (': ' + data.message) : ''), 'err');
+          }
+        })
+        .catch(function () {
+          amTestBtn.disabled = false;
+          setBox(amTestStatus, i18n.amUnreachable, 'err');
         });
     });
   }

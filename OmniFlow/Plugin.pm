@@ -1,7 +1,7 @@
 package Plugins::OmniFlow::Plugin;
 
 # OmniFlow
-# Lyrion Music Server (LMS) DSTM plugin supporting MusicIP and Bliss Mixer mix sources.
+# Lyrion Music Server (LMS) DSTM plugin supporting MusicIP, Bliss Mixer, and AudioMuse-AI mix sources.
 # Filters candidates against the configured minimum persistent track rating (0-100, 0 = no minimum),
 # optional LMS Library Views (Virtual Libraries), and multiple per-player Mix Profiles.
 
@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.6.4';
+our $VERSION = '1.7.0';
 
 use Encode ();
 use Scalar::Util qw(blessed refaddr weaken);
@@ -28,6 +28,7 @@ use Slim::Utils::Timers;
 
 require Plugins::OmniFlow::MixSource::Bliss;
 require Plugins::OmniFlow::MixSource::MusicIP;
+require Plugins::OmniFlow::MixSource::AudioMuse;
 require Plugins::OmniFlow::Exploration;
 require Plugins::OmniFlow::Filters;
 require Plugins::OmniFlow::Bias;
@@ -85,6 +86,11 @@ sub initPlugin {
         musicipPort          => 10002,
         blissHost            => '127.0.0.1',
         blissPort            => 12000,
+        audiomuseHost        => '127.0.0.1',
+        audiomusePort        => 8000,
+        audiomuseUseHttps    => 0,
+        audiomuseApiToken    => '',
+        audiomuseServer      => '',
         httpTimeoutSec       => 10,
         minRating            => 60,
         unratedMode          => 'exclude',
@@ -136,7 +142,7 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1}]',
+        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.5,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2,"minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":false,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":false,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2}]',
     });
 
     if (main::WEBUI) {
@@ -165,6 +171,7 @@ sub initPlugin {
             $registerPage->(qr{^plugins/OmniFlow/profile/switch\.json$},  \&_handleWebProfileSwitch);
             $registerPage->(qr{^plugins/OmniFlow/backup/export\.json$}, \&_handleWebBackupExport);
             $registerPage->(qr{^plugins/OmniFlow/backup/import\.json$}, \&_handleWebBackupImport);
+            $registerPage->(qr{^plugins/OmniFlow/audiomuse/test\.json$}, \&_handleWebAudioMuseTest);
             if (Slim::Web::Pages->can('addPageLinks')) {
                 Slim::Web::Pages->addPageLinks('plugins', { 'PLUGIN_OMNIFLOW_LIVE_MENU' => 'plugins/OmniFlow/live.html' });
                 Slim::Web::Pages->addPageLinks('icons',   { 'PLUGIN_OMNIFLOW_LIVE_MENU' => 'plugins/OmniFlow/html/images/icon.svg' });
@@ -182,6 +189,7 @@ sub initPlugin {
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/profile/switch.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/export.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/import.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/audiomuse/test.json");
             }
             if (Slim::Web::HTTP::CSRF->can('protectCommand')) {
                 Slim::Web::HTTP::CSRF->protectCommand(['omniflow']);
@@ -439,6 +447,9 @@ sub _buildLegacyProfile {
         albumsToAdd          => 1,
         albumHighlightsCount => 4,
         albumHighlightsOrder => 'album_order',
+        audiomuseEngine => 'musicnn', audiomuseMoodSimilarity => 0, audiomuseVocalMode => 'mixed',
+        audiomuseRadiusSimilarity => 0, audiomuseRadialSpread => 0.35, audiomuseTextQuery => '',
+        audiomuseAlchemyTemp => 1.0, audiomuseAlchemySubtractExcluded => 0, audiomuseAlchemySubtractDist => 0.2,
     };
 }
 
@@ -456,7 +467,7 @@ sub _sanitizeProfile {
     }
     $merged{id} = $id;
     $merged{name} = $id unless defined $merged{name} && length $merged{name};
-    $merged{mixSource}  = ($merged{mixSource} && $merged{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+    $merged{mixSource}  = _normalizeMixSource($merged{mixSource});
     $merged{rejectType} = _normalizeRejectType($merged{rejectType});
     my %bounds = (
         minRating            => [0, 100],
@@ -547,6 +558,15 @@ sub _sanitizeProfile {
     $merged{albumLibraryViewMode} = 'all' unless $merged{albumLibraryViewMode} =~ /^(?:all|any)$/;
     $merged{albumFallbackMode} = 'auto_then_genre' unless $merged{albumFallbackMode} =~ /^(?:off|genre|lastfm_then_genre|listenbrainz_then_genre|auto_then_genre)$/;
     $merged{albumHighlightsOrder} = 'album_order' unless $merged{albumHighlightsOrder} =~ /^(?:album_order|score)$/;
+    $merged{audiomuseEngine} = Plugins::OmniFlow::MixSource::AudioMuse::_normalizeEngine($merged{audiomuseEngine});
+    $merged{audiomuseVocalMode} = Plugins::OmniFlow::MixSource::AudioMuse::_normalizeVocalMode($merged{audiomuseVocalMode});
+    $merged{audiomuseRadialSpread} = Plugins::OmniFlow::MixSource::AudioMuse::_normalizeRadialSpread($merged{audiomuseRadialSpread});
+    $merged{audiomuseMoodSimilarity} = $merged{audiomuseMoodSimilarity} ? 1 : 0;
+    $merged{audiomuseRadiusSimilarity} = $merged{audiomuseRadiusSimilarity} ? 1 : 0;
+    $merged{audiomuseTextQuery} = substr(defined $merged{audiomuseTextQuery} ? "$merged{audiomuseTextQuery}" : '', 0, 200);
+    $merged{audiomuseAlchemyTemp} = Plugins::OmniFlow::MixSource::AudioMuse::_normalizeAlchemyTemp($merged{audiomuseAlchemyTemp});
+    $merged{audiomuseAlchemySubtractExcluded} = $merged{audiomuseAlchemySubtractExcluded} ? 1 : 0;
+    $merged{audiomuseAlchemySubtractDist} = Plugins::OmniFlow::MixSource::AudioMuse::_normalizeAlchemySubtractDist($merged{audiomuseAlchemySubtractDist});
     return \%merged;
 }
 
@@ -2691,12 +2711,9 @@ sub _fetchNextMixBatch {
     }
 
     my $profile = $state->{profile} || _buildLegacyProfile();
-    my $source  = $profile->{mixSource} || 'musicip';
-
-    if ($source eq 'bliss') {
-        return _fetchBlissMix($state);
-    }
-
+    my $source  = _normalizeMixSource($profile->{mixSource});
+    return _fetchBlissMix($state) if $source eq 'bliss';
+    return _fetchAudioMuseMix($state) if $source eq 'audiomuse';
     return _fetchMusicIpMix($state);
 }
 
@@ -2738,6 +2755,10 @@ sub _fetchMusicIpMix { return Plugins::OmniFlow::MixSource::MusicIP::_fetchMusic
 sub _encodeSongPath { return Plugins::OmniFlow::MixSource::MusicIP::_encodeSongPath(@_); }
 sub _buildMusicIpMixUrl { return Plugins::OmniFlow::MixSource::MusicIP::_buildMusicIpMixUrl(@_); }
 sub _handleMusicIpResponse { return Plugins::OmniFlow::MixSource::MusicIP::_handleMusicIpResponse(@_); }
+sub _normalizeMixSource { my $s = lc(shift // ''); return ($s eq 'bliss' || $s eq 'audiomuse') ? $s : 'musicip'; }
+sub _mixSourceLabel { my $s = _normalizeMixSource(shift); return $s eq 'bliss' ? 'Bliss Mixer' : $s eq 'audiomuse' ? 'AudioMuse-AI' : 'MusicIP'; }
+sub _fetchAudioMuseMix { return Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseMix(@_); }
+sub _handleWebAudioMuseTest { return Plugins::OmniFlow::MixSource::AudioMuse::_handleWebAudioMuseTest(@_); }
 
 # Resolve many URLs in batches of 250. objectForUrl() defaults to checkMTime => 1,
 # which validates every file on disk and can cost hundreds of ms per track on slow storage.
@@ -4218,8 +4239,8 @@ sub _finalizeSelectionImpl {
     my $fallback    = $profile->{fallbackBehavior} || 'retry_next_seed';
     my $minRating   = defined $profile->{minRating} ? $profile->{minRating} : 0;
 
-    my $mixSource   = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
-    my $sourceLabel = $mixSource eq 'bliss' ? 'Bliss Mixer' : 'MusicIP';
+    my $mixSource   = _normalizeMixSource($profile->{mixSource});
+    my $sourceLabel = _mixSourceLabel($mixSource);
 
     # Journey deferred rated fallback: if retries finished without filling wanted with target-genre
     # matches, select the highest-scored non-matching rated candidates across all attempts before
@@ -4801,7 +4822,7 @@ sub _recordFinalizedRound {
     my $cid       = ($client && $client->can('id')) ? $client->id : '';
     my $profile   = $state->{profile} || _buildLegacyProfile();
     my $st        = $state->{skipStats} || {};
-    my $mixSource = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+    my $mixSource = _normalizeMixSource($profile->{mixSource});
 
     my @urls;
     $clientHistory{$cid} ||= [] if length $cid;
@@ -5489,7 +5510,7 @@ sub startProfileTestRun {
     $artist =~ s/^\s+|\s+$//g;
     $title  =~ s/^\s+|\s+$//g;
 
-    my $source = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+    my $source = _normalizeMixSource($profile->{mixSource});
 
     my $job = {
         id              => $jobId,

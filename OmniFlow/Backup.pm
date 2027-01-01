@@ -18,6 +18,8 @@ sub exportBackupData {
     my $lfmKey  = defined Plugins::OmniFlow::Plugin::_prefs()->get('lastfmApiKey')         ? (Plugins::OmniFlow::Plugin::_prefs()->get('lastfmApiKey') . '')         : '';
     my $mipHost = defined Plugins::OmniFlow::Plugin::_prefs()->get('musicipHost')          ? (Plugins::OmniFlow::Plugin::_prefs()->get('musicipHost') . '')          : '127.0.0.1';
     my $blsHost = defined Plugins::OmniFlow::Plugin::_prefs()->get('blissHost')            ? (Plugins::OmniFlow::Plugin::_prefs()->get('blissHost') . '')            : '127.0.0.1';
+    my $amHost  = defined Plugins::OmniFlow::Plugin::_prefs()->get('audiomuseHost')        ? (Plugins::OmniFlow::Plugin::_prefs()->get('audiomuseHost') . '')        : '127.0.0.1';
+    my $amSrv   = defined Plugins::OmniFlow::Plugin::_prefs()->get('audiomuseServer')      ? (Plugins::OmniFlow::Plugin::_prefs()->get('audiomuseServer') . '')      : '';
     my $mipPre  = defined Plugins::OmniFlow::Plugin::_prefs()->get('musicipPathPrefix')    ? (Plugins::OmniFlow::Plugin::_prefs()->get('musicipPathPrefix') . '')    : '';
     my $lmsPre  = defined Plugins::OmniFlow::Plugin::_prefs()->get('lmsPathPrefix')        ? (Plugins::OmniFlow::Plugin::_prefs()->get('lmsPathPrefix') . '')        : '';
 
@@ -26,6 +28,10 @@ sub exportBackupData {
         musicipPort          => int(Plugins::OmniFlow::Plugin::_prefs()->get('musicipPort') || 10002),
         blissHost            => $blsHost,
         blissPort            => int(Plugins::OmniFlow::Plugin::_prefs()->get('blissPort') || 12000),
+        audiomuseHost        => $amHost,
+        audiomusePort        => int(Plugins::OmniFlow::Plugin::_prefs()->get('audiomusePort') || 8000),
+        audiomuseUseHttps    => Plugins::OmniFlow::Plugin::_prefs()->get('audiomuseUseHttps') ? 1 : 0,
+        audiomuseServer      => $amSrv,
         httpTimeoutSec       => int(Plugins::OmniFlow::Plugin::_prefs()->get('httpTimeoutSec') || 10),
         ratingSource         => (Plugins::OmniFlow::Plugin::_prefs()->get('ratingSource') || 'lms_persistent') . '',
         musicipPathPrefix    => $mipPre,
@@ -122,11 +128,21 @@ sub importBackupData {
         $mipHost = '127.0.0.1' unless length $mipHost;
         my $blsHost = $trim->($rawGeneral->{blissHost}, Plugins::OmniFlow::Plugin::_prefs()->get('blissHost') // '127.0.0.1');
         $blsHost = '127.0.0.1' unless length $blsHost;
+        my $amHost = $trim->($rawGeneral->{audiomuseHost}, Plugins::OmniFlow::Plugin::_prefs()->get('audiomuseHost') // '127.0.0.1');
+        $amHost = '127.0.0.1' unless length $amHost;
 
         Plugins::OmniFlow::Plugin::_prefs()->set('musicipHost', $mipHost);
         Plugins::OmniFlow::Plugin::_prefs()->set('musicipPort', _clampBackupInt($rawGeneral->{musicipPort}, int(Plugins::OmniFlow::Plugin::_prefs()->get('musicipPort') || 10002), 1, 65535));
         Plugins::OmniFlow::Plugin::_prefs()->set('blissHost', $blsHost);
         Plugins::OmniFlow::Plugin::_prefs()->set('blissPort', _clampBackupInt($rawGeneral->{blissPort}, int(Plugins::OmniFlow::Plugin::_prefs()->get('blissPort') || 12000), 1, 65535));
+        Plugins::OmniFlow::Plugin::_prefs()->set('audiomuseHost', $amHost);
+        Plugins::OmniFlow::Plugin::_prefs()->set('audiomusePort', _clampBackupInt($rawGeneral->{audiomusePort}, int(Plugins::OmniFlow::Plugin::_prefs()->get('audiomusePort') || 8000), 1, 65535));
+        if (exists $rawGeneral->{audiomuseUseHttps}) {
+            Plugins::OmniFlow::Plugin::_prefs()->set('audiomuseUseHttps', $rawGeneral->{audiomuseUseHttps} ? 1 : 0);
+        }
+        if (exists $rawGeneral->{audiomuseServer}) {
+            Plugins::OmniFlow::Plugin::_prefs()->set('audiomuseServer', $trim->($rawGeneral->{audiomuseServer}, ''));
+        }
         Plugins::OmniFlow::Plugin::_prefs()->set('httpTimeoutSec', _clampBackupInt($rawGeneral->{httpTimeoutSec}, int(Plugins::OmniFlow::Plugin::_prefs()->get('httpTimeoutSec') || 10), 1, 120));
 
         my $rs = defined $rawGeneral->{ratingSource} ? "$rawGeneral->{ratingSource}" : (Plugins::OmniFlow::Plugin::_prefs()->get('ratingSource') || 'lms_persistent');

@@ -759,27 +759,72 @@ sub _normalizeDeezerRank {
     return $score;
 }
 
+my $DZ_HAVE_NFD = eval { require Unicode::Normalize; 1 } ? 1 : 0;
+
+sub _cleanDeezerQueryText {
+    my ($s) = @_;
+    return '' unless defined $s && length $s;
+    my $out = "$s";
+    $out =~ s/[\x{2018}\x{2019}\x{201B}\x{02BC}\x{2032}]/'/g;
+    $out =~ s/[\x{2010}\x{2011}\x{2012}\x{2013}\x{2014}\x{2212}]/-/g;
+    $out =~ s/[\x{201C}\x{201D}\x{2033}"]/ /g;
+    $out =~ s/\s+/ /g;
+    $out =~ s/^\s+|\s+$//g;
+    return $out;
+}
+
+sub _normalizeDeezerArtistKey {
+    my ($name) = @_;
+    my $s = _cleanDeezerQueryText($name);
+    return '' unless length $s;
+    $s = lc($s);
+    if ($DZ_HAVE_NFD) {
+        $s = Unicode::Normalize::NFD($s);
+        $s =~ s/\pM//g;
+    } else {
+        $s =~ s/[\x{00C0}-\x{00C5}\x{00E0}-\x{00E5}]/a/g;
+        $s =~ s/[\x{00C6}\x{00E6}]/ae/g;
+        $s =~ s/[\x{00C7}\x{00E7}]/c/g;
+        $s =~ s/[\x{00C8}-\x{00CB}\x{00E8}-\x{00EB}]/e/g;
+        $s =~ s/[\x{00CC}-\x{00CF}\x{00EC}-\x{00EF}]/i/g;
+        $s =~ s/[\x{00D0}\x{00F0}\x{0110}\x{0111}]/d/g;
+        $s =~ s/[\x{00D1}\x{00F1}]/n/g;
+        $s =~ s/[\x{00D2}-\x{00D6}\x{00D8}\x{00F2}-\x{00F6}\x{00F8}]/o/g;
+        $s =~ s/[\x{0152}\x{0153}]/oe/g;
+        $s =~ s/[\x{00D9}-\x{00DC}\x{00F9}-\x{00FC}]/u/g;
+        $s =~ s/[\x{00DD}\x{00FD}\x{00FF}]/y/g;
+        $s =~ s/[\x{00DF}]/ss/g;
+        $s =~ s/[\x{0141}\x{0142}]/l/g;
+    }
+    $s =~ s/^\s+|\s+$//g;
+    $s =~ s/\s+/ /g;
+    1 while $s =~ s/^the (.+)$/$1/;
+    return $s;
+}
+
 sub _extractDeezerTrackScore {
     my ($data, $normArtist, $normTitle) = @_;
     return { score => 0, rank => 0 } unless $data && ref $data eq 'HASH' && ref $data->{data} eq 'ARRAY';
+    my $wantArtist = _normalizeDeezerArtistKey($normArtist);
+    my $wantTitle  = Plugins::OmniFlow::Plugin::_normalizeSongTitle(_cleanDeezerQueryText($normTitle));
     my $bestRank = 0;
     for my $item (@{$data->{data}}) {
         next unless ref $item eq 'HASH';
         my $itemArtist = (ref $item->{artist} eq 'HASH') ? ($item->{artist}{name} || '') : '';
         my $itemTitle  = defined $item->{title} ? $item->{title} : '';
-        my $nItemArtist = Plugins::OmniFlow::Plugin::_normalizeArtistKey($itemArtist);
-        my $nItemTitle  = Plugins::OmniFlow::Plugin::_normalizeSongTitle($itemTitle);
+        my $nItemArtist = _normalizeDeezerArtistKey($itemArtist);
+        my $nItemTitle  = Plugins::OmniFlow::Plugin::_normalizeSongTitle(_cleanDeezerQueryText($itemTitle));
         next unless length($nItemArtist) && length($nItemTitle);
 
-        if (length $normArtist) {
-            next unless $nItemArtist eq $normArtist
-                || (length($nItemArtist) >= 3 && index($normArtist, $nItemArtist) == 0)
-                || (length($normArtist) >= 3 && index($nItemArtist, $normArtist) == 0);
+        if (length $wantArtist) {
+            next unless $nItemArtist eq $wantArtist
+                || (length($nItemArtist) >= 3 && index($wantArtist, $nItemArtist) == 0)
+                || (length($wantArtist) >= 3 && index($nItemArtist, $wantArtist) == 0);
         }
-        if (length $normTitle) {
-            next unless $nItemTitle eq $normTitle
-                || (length($normTitle) >= 4 && index($nItemTitle, $normTitle) == 0)
-                || (length($nItemTitle) >= 4 && index($normTitle, $nItemTitle) == 0);
+        if (length $wantTitle) {
+            next unless $nItemTitle eq $wantTitle
+                || (length($wantTitle) >= 4 && index($nItemTitle, $wantTitle) == 0)
+                || (length($wantTitle) >= 4 && index($wantTitle, $nItemTitle) == 0);
         }
 
         my $r = (defined $item->{rank} && $item->{rank} =~ /^\d+(?:\.\d+)?$/) ? int($item->{rank}) : 0;
@@ -816,8 +861,8 @@ sub _queueDeezerTrackPopularityFetch {
     return 0 unless length($artist) && length($title);
 
     my $songKey    = Plugins::OmniFlow::Plugin::_buildSongVersionKey($artist, $title);
-    my $normArtist = Plugins::OmniFlow::Plugin::_normalizeArtistKey($artist);
-    my $normTitle  = Plugins::OmniFlow::Plugin::_normalizeSongTitle($title);
+    my $normArtist = _normalizeDeezerArtistKey($artist);
+    my $normTitle  = Plugins::OmniFlow::Plugin::_normalizeSongTitle(_cleanDeezerQueryText($title));
     return 0 unless length $songKey;
 
     my $ck = "deezer_pop_${songKey}";
@@ -825,12 +870,12 @@ sub _queueDeezerTrackPopularityFetch {
     return 0 if $deezerPopInFlight{$ck};
     return 0 if scalar(@deezerPopQueue) >= 60;
 
-    my $cleanTitle = $title;
-    $cleanTitle =~ s/\s*[(\[](?:[^)\]]*\b(?:remaster(?:ed)?|remix|edit|live|demo|acoustic|mono|stereo|version|extended|instrumental|bonus|deluxe|anniversary|reissue)\b[^)\]]*)[)\]]\s*$//i;
-    $cleanTitle =~ s/\s+-\s+.*\b(?:remaster(?:ed)?|remix|radio edit|live|demo|acoustic|extended|version)\b.*$//i;
-    $cleanTitle = $title unless $cleanTitle =~ /\S/;
-    (my $qArtist = $artist) =~ s/"/ /g;
-    (my $qTitle  = $cleanTitle) =~ s/"/ /g;
+    my $cleanTitle = _cleanDeezerQueryText($title);
+    $cleanTitle =~ s/\s*[(\[](?:[^)\]]*\b(?:remaster(?:ed)?|remix|mix|edit|live|demo|acoustic|mono|stereo|version|extended|instrumental|bonus|deluxe|anniversary|reissue)\b[^)\]]*)[)\]]\s*$//i;
+    $cleanTitle =~ s/\s+-\s+.*\b(?:remaster(?:ed)?|remix|mix|radio edit|live|demo|acoustic|extended|version)\b.*$//i;
+    $cleanTitle = _cleanDeezerQueryText($title) unless $cleanTitle =~ /\S/;
+    my $qArtist = _cleanDeezerQueryText($artist);
+    my $qTitle  = _cleanDeezerQueryText($cleanTitle);
     my $query = 'artist:"' . $qArtist . '" track:"' . $qTitle . '"';
     my $url = 'https://api.deezer.com/search/track?q=' . uri_escape_utf8($query) . '&limit=5';
 
@@ -1421,7 +1466,7 @@ sub _queueListenBrainzArtistTopFetch {
     my $localCount   = scalar(keys %{$localSample->{titles} || {}}) + scalar(keys %{$localSample->{albums} || {}});
     my $hasLocalHint = $localCount > 0 ? 1 : 0;
     my $ttlSec       = _getPopularityCacheTtlSec();
-    my $ua           = 'Lyrion-OmniFlow/1.6.4 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua           = 'Lyrion-OmniFlow/1.7.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $finalizeLbProbe = sub {
         my ($best) = @_;
@@ -1967,7 +2012,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.6.4 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.7.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -2229,7 +2274,7 @@ sub _queueSimilarArtistsFetch {
         my $mbUrl = 'https://musicbrainz.org/ws/2/artist/?query='
             . uri_escape_utf8('artist:"' . $qArtist . '"')
             . '&fmt=json&limit=1';
-        my $ua = 'Lyrion-OmniFlow/1.6.4 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+        my $ua = 'Lyrion-OmniFlow/1.7.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
         push @musicbrainzYearQueue, {
             cacheKey => $ck,
             url      => $mbUrl,

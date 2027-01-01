@@ -1232,7 +1232,7 @@ sub _finalizeAlbumSelection {
         }
     }
     my $useFamilies    = exists $profile->{genreFamilies} ? ($profile->{genreFamilies} ? 1 : 0) : 1;
-    my $mixSrc         = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+    my $mixSrc         = Plugins::OmniFlow::Plugin::_normalizeMixSource($profile->{mixSource});
     my $triedSeedCount = ($state->{albumTriedSeedKeys} && ref $state->{albumTriedSeedKeys} eq 'HASH')
         ? scalar(keys %{$state->{albumTriedSeedKeys}})
         : 0;
@@ -1500,7 +1500,29 @@ sub _finalizeAlbumSelection {
         my $repArtist = ($primarySeed && $primarySeed->can('artistName')) ? ($primarySeed->artistName || '') : '';
         my $simArtists = [];
         if ($fbMode ne 'genre' && length $repArtist) {
-            $simArtists = Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists($fbMode, $repArtist, $state->{dryRun} ? 1 : 0);
+            if ($mixSrc eq 'audiomuse' && !$state->{_amSimTried} && !$state->{dryRun}) {
+                $state->{_amSimTried} = 1;
+                my $repArtId = '';
+                eval {
+                    if ($primarySeed->can('artist') && $primarySeed->artist && $primarySeed->artist->can('id')) {
+                        $repArtId = $primarySeed->artist->id || '';
+                    }
+                };
+                Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseSimilarArtists($repArtist, 25, sub {
+                    my ($rows) = @_;
+                    Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse similar_artists fallback', sub {
+                        $state->{audiomuseSimilarArtists} = [ map { $_->{name} } grep { ref $_ eq 'HASH' && $_->{name} } @{$rows || []} ];
+                        _finalizeAlbumSelection($state);
+                    });
+                }, $repArtId);
+                return;
+            }
+            if ($state->{audiomuseSimilarArtists} && @{$state->{audiomuseSimilarArtists}}) {
+                $simArtists = $state->{audiomuseSimilarArtists};
+            }
+            else {
+                $simArtists = Plugins::OmniFlow::ExternalData::_getCachedSimilarArtists($fbMode, $repArtist, $state->{dryRun} ? 1 : 0);
+            }
         }
         my ($simList, $genreList, $simRankMap) = _collectLocalFallbackAlbums(
             $primarySeed, $seedAlb, $profile, $libraryId, $simArtists, \@seedGenres
@@ -1930,7 +1952,7 @@ sub _prepareAlbumContext {
     my ($seedTracks, $profile) = @_;
     my $pm = $profile->{playbackMode} || 'tracks';
     my $isAlbumMode = ($pm eq 'albums' || $pm eq 'album_highlights') ? 1 : 0;
-    my $mixSrcMode = ($profile->{mixSource} && $profile->{mixSource} eq 'bliss') ? 'bliss' : 'musicip';
+    my $mixSrcMode = Plugins::OmniFlow::Plugin::_normalizeMixSource($profile->{mixSource});
     my $fallbackBehav = $profile->{fallbackBehavior} || 'retry_next_seed';
     if (!$isAlbumMode) {
         my $maxR = ($fallbackBehav eq 'stop_strict') ? 1 : ($profile->{maxRetries} || 3);
@@ -1942,8 +1964,12 @@ sub _prepareAlbumContext {
     );
     my $effSeeds = ($detectedSeeds && @$detectedSeeds) ? $detectedSeeds : $seedTracks;
     my $usesBlissCli = ($mixSrcMode eq 'bliss' && Plugins::OmniFlow::MixSource::Bliss::_willUseBlissCli($effSeeds->[0])) ? 1 : 0;
+    my $isAmAlchemy = ($mixSrcMode eq 'audiomuse' && ($profile->{audiomuseEngine} || 'musicnn') eq 'alchemy') ? 1 : 0;
     my $maxR = 1;
-    if ($albumSeedMode eq 'album' && ($mixSrcMode eq 'musicip' || $usesBlissCli)) {
+    if ($isAmAlchemy) {
+        $maxR = 1;
+    }
+    elsif ($albumSeedMode eq 'album' && ($mixSrcMode eq 'musicip' || $mixSrcMode eq 'audiomuse' || $usesBlissCli)) {
         $maxR = scalar(@$effSeeds);
         $maxR = 8 if $maxR > 8;
     }

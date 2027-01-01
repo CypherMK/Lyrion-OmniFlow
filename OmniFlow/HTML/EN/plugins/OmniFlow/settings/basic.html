@@ -816,7 +816,56 @@
       <select class="stdedit" id="pf_mixSource">
         <option value="musicip">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_MUSICIP" | string %]</option>
         <option value="bliss">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_BLISS" | string %]</option>
+        <option value="audiomuse">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_AUDIOMUSE" | string %]</option>
       </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_ENGINE" desc="PLUGIN_OMNIFLOW_AM_ENGINE_DESC" %]
+      <select class="stdedit" id="pf_audiomuseEngine">
+        <option value="musicnn">[% "PLUGIN_OMNIFLOW_AM_ENG_MUSICNN" | string %]</option>
+        <option value="clap">[% "PLUGIN_OMNIFLOW_AM_ENG_CLAP" | string %]</option>
+        <option value="sem_grove">[% "PLUGIN_OMNIFLOW_AM_ENG_SEM_GROVE" | string %]</option>
+        <option value="hyperbolic_similar">[% "PLUGIN_OMNIFLOW_AM_ENG_HYP_SIMILAR" | string %]</option>
+        <option value="hyperbolic_roots">[% "PLUGIN_OMNIFLOW_AM_ENG_HYP_ROOTS" | string %]</option>
+        <option value="hyperbolic_niche">[% "PLUGIN_OMNIFLOW_AM_ENG_HYP_NICHE" | string %]</option>
+        <option value="alchemy">[% "PLUGIN_OMNIFLOW_AM_ENG_ALCHEMY" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_MOOD_SIM" desc="PLUGIN_OMNIFLOW_AM_MOOD_SIM_DESC" %]
+      <input type="checkbox" id="pf_audiomuseMoodSimilarity" value="1">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_VOCAL_MODE" desc="PLUGIN_OMNIFLOW_AM_VOCAL_MODE_DESC" %]
+      <select class="stdedit" id="pf_audiomuseVocalMode">
+        <option value="mixed">[% "PLUGIN_OMNIFLOW_AM_VOCAL_MIXED" | string %]</option>
+        <option value="instrumental_only">[% "PLUGIN_OMNIFLOW_AM_VOCAL_INSTR" | string %]</option>
+        <option value="vocals_only">[% "PLUGIN_OMNIFLOW_AM_VOCAL_VOCALS" | string %]</option>
+      </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_RADIUS_SIM" desc="PLUGIN_OMNIFLOW_AM_RADIUS_SIM_DESC" %]
+      <input type="checkbox" id="pf_audiomuseRadiusSimilarity" value="1">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_RADIAL_SPREAD" desc="PLUGIN_OMNIFLOW_AM_RADIAL_SPREAD_DESC" %]
+      <input type="text" class="stdedit" id="pf_audiomuseRadialSpread" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_TEXT_QUERY" desc="PLUGIN_OMNIFLOW_AM_TEXT_QUERY_DESC" %]
+      <input type="text" class="stdedit" id="pf_audiomuseTextQuery" size="40" maxlength="200">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_ALCHEMY_TEMP" desc="PLUGIN_OMNIFLOW_AM_ALCHEMY_TEMP_DESC" %]
+      <input type="text" class="stdedit" id="pf_audiomuseAlchemyTemp" size="6">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_ALCHEMY_SUBTRACT_EXCLUDED" desc="PLUGIN_OMNIFLOW_AM_ALCHEMY_SUBTRACT_EXCLUDED_DESC" %]
+      <input type="checkbox" id="pf_audiomuseAlchemySubtractExcluded" value="1">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_AM_ALCHEMY_SUBTRACT_DIST" desc="PLUGIN_OMNIFLOW_AM_ALCHEMY_SUBTRACT_DIST_DESC" %]
+      <input type="text" class="stdedit" id="pf_audiomuseAlchemySubtractDist" size="6">
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_MIX_SIZE" desc="PLUGIN_OMNIFLOW_MIX_SIZE_DESC" %]
@@ -1587,7 +1636,16 @@
       albumFallbackMode: 'auto_then_genre',
       albumsToAdd: 1,
       albumHighlightsCount: 4,
-      albumHighlightsOrder: 'album_order'
+      albumHighlightsOrder: 'album_order',
+      audiomuseEngine: 'musicnn',
+      audiomuseMoodSimilarity: false,
+      audiomuseVocalMode: 'mixed',
+      audiomuseRadiusSimilarity: false,
+      audiomuseRadialSpread: 0.35,
+      audiomuseTextQuery: '',
+      audiomuseAlchemyTemp: 1.0,
+      audiomuseAlchemySubtractExcluded: false,
+      audiomuseAlchemySubtractDist: 0.2
     };
 
     function clone(obj) {
@@ -1713,10 +1771,13 @@
       'playbackMode',
       'albumLibraryViewMode',
       'albumFallbackMode',
-      'albumHighlightsOrder'
+      'albumHighlightsOrder',
+      'audiomuseEngine',
+      'audiomuseVocalMode',
+      'audiomuseTextQuery'
     ];
 
-    var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions', 'genreFamilies'];
+    var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions', 'genreFamilies', 'audiomuseMoodSimilarity', 'audiomuseRadiusSimilarity', 'audiomuseAlchemySubtractExcluded'];
 
     function getActiveIndex() {
       for (var i = 0; i < profiles.length; i++) {
@@ -1791,6 +1852,22 @@
         var el = document.getElementById('pf_' + key);
         if (el) el.checked = !!p[key];
       });
+
+      var amSpreadEl = document.getElementById('pf_audiomuseRadialSpread');
+      if (amSpreadEl) {
+        var sp = Number(p.audiomuseRadialSpread);
+        amSpreadEl.value = isFinite(sp) ? String(Math.max(0.05, Math.min(0.95, sp))) : '0.35';
+      }
+      var amTempEl = document.getElementById('pf_audiomuseAlchemyTemp');
+      if (amTempEl) {
+        var tp = Number(p.audiomuseAlchemyTemp);
+        amTempEl.value = isFinite(tp) ? String(Math.max(0.1, Math.min(2.0, tp))) : '1.0';
+      }
+      var amSubDistEl = document.getElementById('pf_audiomuseAlchemySubtractDist');
+      if (amSubDistEl) {
+        var sd = Number(p.audiomuseAlchemySubtractDist);
+        amSubDistEl.value = isFinite(sd) ? String(Math.max(0.05, Math.min(1.0, sd))) : '0.2';
+      }
 
       var picker = document.getElementById('pf_libraryViewPicker');
       if (picker) {
@@ -1886,8 +1963,22 @@
 
     function updateMixSourceControls() {
       var srcEl = document.getElementById('pf_mixSource');
-      var isBliss = srcEl && srcEl.value === 'bliss';
-      setRowDisabled(['pf_style', 'pf_variety', 'pf_rejectSize', 'pf_rejectType'], isBliss);
+      var src = srcEl ? srcEl.value : 'musicip';
+      var isMusicIp = src === 'musicip';
+      var isAudioMuse = src === 'audiomuse';
+      setRowDisabled(['pf_style', 'pf_variety', 'pf_rejectSize', 'pf_rejectType'], !isMusicIp);
+      var engEl = document.getElementById('pf_audiomuseEngine');
+      var eng = engEl ? engEl.value : 'musicnn';
+      var isHyp = eng === 'hyperbolic_similar' || eng === 'hyperbolic_roots' || eng === 'hyperbolic_niche';
+      var subExclEl = document.getElementById('pf_audiomuseAlchemySubtractExcluded');
+      var isAlchemySub = !!(isAudioMuse && eng === 'alchemy' && subExclEl && subExclEl.checked);
+      setRowDisabled(['pf_audiomuseEngine'], !isAudioMuse);
+      setRowDisabled(['pf_audiomuseMoodSimilarity'], !isAudioMuse || eng !== 'musicnn');
+      setRowDisabled(['pf_audiomuseVocalMode'], !isAudioMuse || (eng !== 'musicnn' && eng !== 'alchemy'));
+      setRowDisabled(['pf_audiomuseRadiusSimilarity', 'pf_audiomuseTextQuery'], !isAudioMuse || eng !== 'clap');
+      setRowDisabled(['pf_audiomuseRadialSpread'], !isAudioMuse || !isHyp);
+      setRowDisabled(['pf_audiomuseAlchemyTemp', 'pf_audiomuseAlchemySubtractExcluded'], !isAudioMuse || eng !== 'alchemy');
+      setRowDisabled(['pf_audiomuseAlchemySubtractDist'], !isAlchemySub);
     }
 
     function updateDependentRowStates() {
@@ -2164,6 +2255,22 @@
         var el = document.getElementById('pf_' + key);
         if (el) p[key] = !!el.checked;
       });
+
+      var amSpreadEl = document.getElementById('pf_audiomuseRadialSpread');
+      if (amSpreadEl) {
+        var sp = parseFloat(String(amSpreadEl.value).replace(',', '.'));
+        p.audiomuseRadialSpread = isFinite(sp) ? Math.max(0.05, Math.min(0.95, sp)) : 0.35;
+      }
+      var amTempEl = document.getElementById('pf_audiomuseAlchemyTemp');
+      if (amTempEl) {
+        var tp = parseFloat(String(amTempEl.value).replace(',', '.'));
+        p.audiomuseAlchemyTemp = isFinite(tp) ? Math.round(Math.max(0.1, Math.min(2.0, tp)) * 100) / 100 : 1.0;
+      }
+      var amSubDistEl = document.getElementById('pf_audiomuseAlchemySubtractDist');
+      if (amSubDistEl) {
+        var sd = parseFloat(String(amSubDistEl.value).replace(',', '.'));
+        p.audiomuseAlchemySubtractDist = isFinite(sd) ? Math.round(Math.max(0.05, Math.min(1.0, sd)) * 100) / 100 : 0.2;
+      }
 
       syncHidden();
     }
@@ -3572,7 +3679,7 @@
       if (tid === 'pf_name') renderTabs();
       if (tid === 'pf_tasteSource') updateTasteWarning();
       if (tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_artistTrackFocus' || tid === 'pf_playbackMode') updatePopularityWarning();
-      if (tid === 'pf_mixSource') updateMixSourceControls();
+      if (tid === 'pf_mixSource' || tid === 'pf_audiomuseEngine' || tid === 'pf_audiomuseAlchemySubtractExcluded') updateMixSourceControls();
       if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_artistTrackFocus' || tid === 'pf_artistTopLimit' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney' || tid === 'pf_ratingBiasPct' || tid === 'pf_lastPlayedBiasMode' || tid === 'pf_playCountBiasMode' || tid === 'pf_addedBiasMode' || tid === 'pf_lastPlayedBiasStrength' || tid === 'pf_playCountBiasStrength' || tid === 'pf_addedBiasStrength' || tid === 'pf_playbackMode') {
         updateYearSourceWarning();
         updateDependentRowStates();
@@ -3590,7 +3697,7 @@
     }
 
     // Direct bindings on mode/toggle controls cover skins or browsers that only fire non-bubbling or deferred updates.
-    ['pf_journeyMode', 'pf_mixSource', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_artistTrackFocus', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_lastPlayedBiasStrength', 'pf_playCountBiasStrength', 'pf_addedBiasStrength', 'pf_playbackMode'].forEach(function (ctrlId) {
+    ['pf_journeyMode', 'pf_mixSource', 'pf_audiomuseEngine', 'pf_audiomuseAlchemySubtractExcluded', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_artistTrackFocus', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_lastPlayedBiasStrength', 'pf_playCountBiasStrength', 'pf_addedBiasStrength', 'pf_playbackMode'].forEach(function (ctrlId) {
       var ctrl = document.getElementById(ctrlId);
       if (!ctrl) return;
       var syncCtrl = function () {

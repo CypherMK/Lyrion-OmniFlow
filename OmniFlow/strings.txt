@@ -7,12 +7,12 @@ PLUGIN_OMNIFLOW
 	IT	OmniFlow
 
 PLUGIN_OMNIFLOW_DESC
-	EN	Don't Stop The Music provider using MusicIP or Bliss Mixer mix logic with a configurable minimum track rating filter, exclusions, and duration bounds.
-	NL	Don't Stop The Music-provider op basis van MusicIP- of Bliss Mixer-logica met instelbaar ratingfilter, uitsluitlijst en trackduurfilter.
-	DE	Don't Stop The Music-Anbieter mit MusicIP- oder Bliss Mixer-Mixlogik, einstellbarem Bewertungsfilter, Ausschlussliste und Titellängenfilter.
-	FR	Fournisseur Don't Stop The Music basé sur MusicIP ou Bliss Mixer avec filtre de notes, liste d'exclusion et limites de durée.
-	ES	Proveedor Don't Stop The Music basado en MusicIP o Bliss Mixer con filtro de puntuación, exclusiones y límites de duración.
-	IT	Provider Don't Stop The Music basato su MusicIP o Bliss Mixer con filtro valutazione, esclusioni e limiti di durata.
+	EN	Don't Stop The Music provider using MusicIP, Bliss Mixer, or AudioMuse-AI mix logic with configurable rating filters, exclusions, and duration bounds.
+	NL	Don't Stop The Music-provider op basis van MusicIP-, Bliss Mixer- of AudioMuse-AI-logica met instelbaar ratingfilter, uitsluitlijst en trackduurfilter.
+	DE	Don't Stop The Music-Anbieter mit MusicIP-, Bliss Mixer- oder AudioMuse-AI-Mixlogik, einstellbarem Bewertungsfilter, Ausschlussliste und Titellängenfilter.
+	FR	Fournisseur Don't Stop The Music basé sur MusicIP, Bliss Mixer ou AudioMuse-AI avec filtre de notes, liste d'exclusion et limites de durée.
+	ES	Proveedor Don't Stop The Music basado en MusicIP, Bliss Mixer o AudioMuse-AI con filtro de puntuación, exclusiones y límites de duración.
+	IT	Provider Don't Stop The Music basato su MusicIP, Bliss Mixer o AudioMuse-AI con filtro valutazione, esclusioni e limiti di durata.
 
 PLUGIN_OMNIFLOW_DSTM
 	EN	OmniFlow
@@ -119,12 +119,12 @@ PLUGIN_OMNIFLOW_MIX_SOURCE
 	IT	Sorgente mix
 
 PLUGIN_OMNIFLOW_MIX_SOURCE_DESC
-	EN	Choose whether candidate tracks come from MusicIP or Bliss Mixer. All OmniFlow filters (rating, unrated ratio, cooldowns, Library View, exclusions, taste weighting) work identically for both.
-	NL	Kies of kandidaat-tracks uit MusicIP of Bliss Mixer komen. Alle OmniFlow-filters (rating, ongerate ratio, cooldowns, bibliotheekweergave, uitsluitingen en smaakweging) werken voor beide precies hetzelfde.
-	DE	Wählen Sie, ob Mix-Kandidaten von MusicIP oder Bliss Mixer stammen. Alle OmniFlow-Filter gelten für beide Quellen identisch.
-	FR	Choisissez si les pistes candidates proviennent de MusicIP ou de Bliss Mixer. Tous les filtres OmniFlow s'appliquent à l'identique.
-	ES	Elige si las pistas candidatas provienen de MusicIP o Bliss Mixer. Todos los filtros de OmniFlow se aplican igual a ambos.
-	IT	Scegli se i brani candidati provengono da MusicIP o Bliss Mixer. Tutti i filtri OmniFlow si applicano allo stesso modo.
+	EN	Choose whether candidate tracks come from MusicIP, Bliss Mixer, or AudioMuse-AI. All OmniFlow filters (rating, unrated ratio, cooldowns, Library View, exclusions, taste weighting) work identically for all sources.
+	NL	Kies of kandidaat-tracks uit MusicIP, Bliss Mixer of AudioMuse-AI komen. Alle OmniFlow-filters (rating, ongerate ratio, cooldowns, bibliotheekweergave, uitsluitingen en smaakweging) werken voor alle bronnen hetzelfde.
+	DE	Wählen Sie, ob Mix-Kandidaten von MusicIP, Bliss Mixer oder AudioMuse-AI stammen. Alle OmniFlow-Filter gelten für alle Quellen identisch.
+	FR	Choisissez si les pistes candidates proviennent de MusicIP, Bliss Mixer ou AudioMuse-AI. Tous les filtres OmniFlow s'appliquent à l'identique.
+	ES	Elige si las pistas candidatas provienen de MusicIP, Bliss Mixer o AudioMuse-AI. Todos los filtros de OmniFlow se aplican igual a todas las fuentes.
+	IT	Scegli se i brani candidati provengono da MusicIP, Bliss Mixer o AudioMuse-AI. Tutti i filtri OmniFlow si applicano allo stesso modo.
 
 PLUGIN_OMNIFLOW_MIX_SOURCE_MUSICIP
 	EN	MusicIP
@@ -141,6 +141,238 @@ PLUGIN_OMNIFLOW_MIX_SOURCE_BLISS
 	FR	Bliss Mixer
 	ES	Bliss Mixer
 	IT	Bliss Mixer
+
+PLUGIN_OMNIFLOW_MIX_SOURCE_AUDIOMUSE
+	EN	AudioMuse-AI
+	NL	AudioMuse-AI
+	DE	AudioMuse-AI
+	FR	AudioMuse-AI
+	ES	AudioMuse-AI
+	IT	AudioMuse-AI
+
+PLUGIN_OMNIFLOW_AM_ENGINE
+	EN	AudioMuse-AI engine
+	NL	AudioMuse-AI-engine
+	DE	AudioMuse-AI-Engine
+	FR	Moteur AudioMuse-AI
+	ES	Motor AudioMuse-AI
+	IT	Motore AudioMuse-AI
+
+PLUGIN_OMNIFLOW_AM_ENGINE_DESC
+	EN	Select which AudioMuse-AI similarity engine generates candidates.
+	NL	Kies welke AudioMuse-AI-engine kandidaten genereert.
+	DE	Wählen Sie die AudioMuse-AI-Ähnlichkeitsengine.
+	FR	Choisissez le moteur de similarité AudioMuse-AI.
+	ES	Elige qué motor de similitud AudioMuse-AI genera candidatos.
+	IT	Scegli quale motore di similarità AudioMuse-AI genera candidati.
+
+PLUGIN_OMNIFLOW_AM_ENG_MUSICNN
+	EN	MusiCNN (acoustic)
+	NL	MusiCNN (akoestisch)
+	DE	MusiCNN (akustisch)
+	FR	MusiCNN (acoustique)
+	ES	MusiCNN (acústico)
+	IT	MusiCNN (acustico)
+
+PLUGIN_OMNIFLOW_AM_ENG_CLAP
+	EN	CLAP (semantic audio)
+	NL	CLAP (semantisch audio)
+	DE	CLAP (semantisches Audio)
+	FR	CLAP (audio sémantique)
+	ES	CLAP (audio semántico)
+	IT	CLAP (audio semantico)
+
+PLUGIN_OMNIFLOW_AM_ENG_SEM_GROVE
+	EN	Semantic Grove
+	NL	Semantic Grove
+	DE	Semantic Grove
+	FR	Semantic Grove
+	ES	Semantic Grove
+	IT	Semantic Grove
+
+PLUGIN_OMNIFLOW_AM_ENG_HYP_SIMILAR
+	EN	Hyperbolic (similar)
+	NL	Hyperbolic (vergelijkbaar)
+	DE	Hyperbolic (ähnlich)
+	FR	Hyperbolic (similaire)
+	ES	Hyperbolic (similar)
+	IT	Hyperbolic (simile)
+
+PLUGIN_OMNIFLOW_AM_ENG_HYP_ROOTS
+	EN	Hyperbolic (roots)
+	NL	Hyperbolic (roots)
+	DE	Hyperbolic (Wurzeln)
+	FR	Hyperbolic (racines)
+	ES	Hyperbolic (raíces)
+	IT	Hyperbolic (radici)
+
+PLUGIN_OMNIFLOW_AM_ENG_HYP_NICHE
+	EN	Hyperbolic (niche)
+	NL	Hyperbolic (niche)
+	DE	Hyperbolic (Nische)
+	FR	Hyperbolic (niche)
+	ES	Hyperbolic (nicho)
+	IT	Hyperbolic (nicchia)
+
+PLUGIN_OMNIFLOW_AM_ENG_ALCHEMY
+	EN	Alchemy (multi-seed blend)
+	NL	Alchemy (multi-seed mix)
+	DE	Alchemy (Multi-Seed-Mix)
+	FR	Alchemy (mélange multi-graines)
+	ES	Alchemy (mezcla multi-semilla)
+	IT	Alchemy (mix multi-seed)
+
+PLUGIN_OMNIFLOW_AM_MOOD_SIM
+	EN	Mood similarity
+	NL	Stemming-gelijkenis
+	DE	Stimmungsähnlichkeit
+	FR	Similarité d'humeur
+	ES	Similitud de ánimo
+	IT	Similarità d'umore
+
+PLUGIN_OMNIFLOW_AM_MOOD_SIM_DESC
+	EN	Include mood embeddings when querying AudioMuse-AI MusiCNN similar tracks.
+	NL	Neem stemming-embeddings mee bij MusiCNN-aanvragen.
+	DE	Stimmungs-Embeddings bei MusiCNN-Abfragen einbeziehen.
+	FR	Inclure les embeddings d'humeur pour MusiCNN.
+	ES	Incluir embeddings de ánimo en consultas MusiCNN.
+	IT	Includi embedding dell'umore nelle richieste MusiCNN.
+
+PLUGIN_OMNIFLOW_AM_VOCAL_MODE
+	EN	Vocal mode
+	NL	Zangmodus
+	DE	Gesangsmodus
+	FR	Mode vocal
+	ES	Modo vocal
+	IT	Modalità vocale
+
+PLUGIN_OMNIFLOW_AM_VOCAL_MODE_DESC
+	EN	Filter AudioMuse-AI MusiCNN / Alchemy mixes by instrumental or vocal content.
+	NL	Filter MusiCNN- / Alchemy-mixen op instrumentaal of zang.
+	DE	MusiCNN- / Alchemy-Mixe nach instrumental oder Gesang filtern.
+	FR	Filtrer les mixes MusiCNN / Alchemy par contenu vocal ou instrumental.
+	ES	Filtrar mezclas MusiCNN / Alchemy por instrumental o vocal.
+	IT	Filtra mix MusiCNN / Alchemy per strumentale o vocale.
+
+PLUGIN_OMNIFLOW_AM_VOCAL_MIXED
+	EN	Mixed (all tracks)
+	NL	Gemengd (alle nummers)
+	DE	Gemischt (alle Titel)
+	FR	Mixte (tous les titres)
+	ES	Mixto (todas las pistas)
+	IT	Misto (tutti i brani)
+
+PLUGIN_OMNIFLOW_AM_VOCAL_INSTR
+	EN	Instrumental only
+	NL	Alleen instrumentaal
+	DE	Nur instrumental
+	FR	Instrumental uniquement
+	ES	Solo instrumental
+	IT	Solo strumentale
+
+PLUGIN_OMNIFLOW_AM_VOCAL_VOCALS
+	EN	Vocals only
+	NL	Alleen met zang
+	DE	Nur mit Gesang
+	FR	Avec voix uniquement
+	ES	Solo con voz
+	IT	Solo con voce
+
+PLUGIN_OMNIFLOW_AM_RADIUS_SIM
+	EN	CLAP radius similarity
+	NL	CLAP radius-gelijkenis
+	DE	CLAP-Radius-Ähnlichkeit
+	FR	Similarité par rayon CLAP
+	ES	Similitud por radio CLAP
+	IT	Similarità per raggio CLAP
+
+PLUGIN_OMNIFLOW_AM_RADIUS_SIM_DESC
+	EN	Enable broader radius matching for CLAP song similarity searches.
+	NL	Schakel bredere radius-matching in voor CLAP-zoekopdrachten.
+	DE	Breitere Radius-Suche für CLAP-Ähnlichkeitssuche aktivieren.
+	FR	Activer la recherche élargie par rayon pour CLAP.
+	ES	Activar búsqueda amplia por radio en CLAP.
+	IT	Attiva ricerca per raggio più ampia per CLAP.
+
+PLUGIN_OMNIFLOW_AM_RADIAL_SPREAD
+	EN	Hyperbolic radial spread
+	NL	Hyperbolic radiële spreiding
+	DE	Hyperbolic radiale Streuung
+	FR	Dispersion radiale Hyperbolic
+	ES	Dispersión radial Hyperbolic
+	IT	Dispersione radiale Hyperbolic
+
+PLUGIN_OMNIFLOW_AM_RADIAL_SPREAD_DESC
+	EN	Spread factor (0.05-0.95) controlling exploration distance in Hyperbolic space.
+	NL	Spreidingsfactor (0.05-0.95) voor afstand in de Hyperbolic-ruimte.
+	DE	Streufaktor (0.05-0.95) für die Suchdistanz im Hyperbolic-Raum.
+	FR	Facteur de dispersion (0.05-0.95) dans l'espace Hyperbolic.
+	ES	Factor de dispersión (0.05-0.95) en espacio Hyperbolic.
+	IT	Fattore di dispersione (0.05-0.95) nello spazio Hyperbolic.
+
+PLUGIN_OMNIFLOW_AM_TEXT_QUERY
+	EN	CLAP text prompt (optional)
+	NL	CLAP-tekstprompt (optioneel)
+	DE	CLAP-Textprompt (optional)
+	FR	Invite texte CLAP (optionnel)
+	ES	Prompt de texto CLAP (opcional)
+	IT	Prompt di testo CLAP (opzionale)
+
+PLUGIN_OMNIFLOW_AM_TEXT_QUERY_DESC
+	EN	Optional mood/style description (e.g. "warm late night jazz") used with the CLAP engine.
+	NL	Optionele sfeerbeschrijving (bijv. "warm late night jazz") voor de CLAP-engine.
+	DE	Optionale Stimmungsbeschreibung (z. B. "warm late night jazz") für CLAP.
+	FR	Description optionnelle (ex. "warm late night jazz") pour le moteur CLAP.
+	ES	Descripción opcional (ej. "warm late night jazz") para el motor CLAP.
+	IT	Descrizione opzionale (es. "warm late night jazz") per il motore CLAP.
+
+PLUGIN_OMNIFLOW_AM_ALCHEMY_TEMP
+	EN	Alchemy sampling temperature
+	NL	Alchemy sampling-temperatuur
+	DE	Alchemy Sampling-Temperatur
+	FR	Température Alchemy
+	ES	Temperatura de muestreo Alchemy
+	IT	Temperatura di campionamento Alchemy
+
+PLUGIN_OMNIFLOW_AM_ALCHEMY_TEMP_DESC
+	EN	Sampling temperature (0.1-2.0, default 1.0) for Alchemy blends. Lower is more deterministic; higher is more adventurous.
+	NL	Sampling-temperatuur (0.1-2.0, standaard 1.0) voor Alchemy. Lager is voorspelbaarder, hoger is avontuurlijker.
+	DE	Sampling-Temperatur (0.1-2.0, Standard 1.0) für Alchemy. Niedriger = vorhersehbarer, höher = zufälliger.
+	FR	Température d'échantillonnage (0.1-2.0, défaut 1.0) pour Alchemy. Plus bas = déterministe, plus haut = aléatoire.
+	ES	Temperatura de muestreo (0.1-2.0, defecto 1.0) para Alchemy. Menor = más predecible; mayor = más variado.
+	IT	Temperatura di campionamento (0.1-2.0, default 1.0) per Alchemy. Più bassa = prevedibile, più alta = varia.
+
+PLUGIN_OMNIFLOW_AM_ALCHEMY_SUBTRACT_EXCLUDED
+	EN	Subtract excluded artists in Alchemy
+	NL	Uitgesloten artiesten aftrekken in Alchemy
+	DE	Ausgeschlossene Künstler in Alchemy abziehen
+	FR	Soustraire les artistes exclus (Alchemy)
+	ES	Restar artistas excluidos en Alchemy
+	IT	Sottrai artisti esclusi in Alchemy
+
+PLUGIN_OMNIFLOW_AM_ALCHEMY_SUBTRACT_EXCLUDED_DESC
+	EN	Send this profile's Excluded artists as Alchemy SUBTRACT items so mixes also steer away from similar sounds.
+	NL	Stuur de uitgesloten artiesten van dit profiel als SUBTRACT mee naar Alchemy om ook vergelijkbare klanken te vermijden.
+	DE	Ausgeschlossene Künstler als Alchemy-SUBTRACT senden, um auch ähnlich klingende Titel zu meiden.
+	FR	Envoyer les artistes exclus en tant que SUBTRACT à Alchemy pour s'éloigner aussi de leur style sonore.
+	ES	Enviar los artistas excluidos como SUBTRACT en Alchemy para alejarse también de sonidos parecidos.
+	IT	Invia gli artisti esclusi come SUBTRACT ad Alchemy per evitare anche suoni simili.
+
+PLUGIN_OMNIFLOW_AM_ALCHEMY_SUBTRACT_DIST
+	EN	Alchemy subtract distance
+	NL	Alchemy subtract-afstand
+	DE	Alchemy Subtract-Distanz
+	FR	Distance de soustraction Alchemy
+	ES	Distancia de resta Alchemy
+	IT	Distanza di sottrazione Alchemy
+
+PLUGIN_OMNIFLOW_AM_ALCHEMY_SUBTRACT_DIST_DESC
+	EN	Exclusion radius (0.05-1.0, default 0.20) when subtracting excluded artists in Alchemy.
+	NL	Uitsluitingsstraal (0.05-1.0, standaard 0.20) bij het aftrekken van uitgesloten artiesten in Alchemy.
+	DE	Ausschlussradius (0.05-1.0, Standard 0.20) für Alchemy-SUBTRACT.
+	FR	Rayon d'exclusion (0.05-1.0, défaut 0.20) lors de la soustraction d'artistes dans Alchemy.
+	ES	Radio de exclusión (0.05-1.0, defecto 0.20) al restar artistas en Alchemy.
+	IT	Raggio di esclusione (0.05-1.0, default 0.20) per la sottrazione artisti in Alchemy.
 
 PLUGIN_OMNIFLOW_MUSICIP_HOST
 	EN	MusicIP host
@@ -205,6 +437,126 @@ PLUGIN_OMNIFLOW_BLISS_PORT_DESC
 	FR	Port HTTP d'un serveur bliss-mixer autonome (12000 par défaut).
 	ES	Puerto HTTP de un servidor bliss-mixer independiente (por defecto 12000).
 	IT	Porta HTTP di un server bliss-mixer autonomo (predefinito 12000).
+
+PLUGIN_OMNIFLOW_AM_HOST
+	EN	AudioMuse-AI host
+	NL	AudioMuse-AI-host
+	DE	AudioMuse-AI-Host
+	FR	Hôte AudioMuse-AI
+	ES	Host de AudioMuse-AI
+	IT	Host AudioMuse-AI
+
+PLUGIN_OMNIFLOW_AM_HOST_DESC
+	EN	Hostname or IP address of your AudioMuse-AI server (default 127.0.0.1).
+	NL	Hostnaam of IP-adres van je AudioMuse-AI-server (standaard 127.0.0.1).
+	DE	Hostname oder IP-Adresse Ihres AudioMuse-AI-Servers (Standard 127.0.0.1).
+	FR	Nom d'hôte ou adresse IP du serveur AudioMuse-AI (127.0.0.1 par défaut).
+	ES	Host o IP de tu servidor AudioMuse-AI (por defecto 127.0.0.1).
+	IT	Hostname o IP del server AudioMuse-AI (predefinito 127.0.0.1).
+
+PLUGIN_OMNIFLOW_AM_PORT
+	EN	AudioMuse-AI port
+	NL	AudioMuse-AI-poort
+	DE	AudioMuse-AI-Port
+	FR	Port AudioMuse-AI
+	ES	Puerto de AudioMuse-AI
+	IT	Porta AudioMuse-AI
+
+PLUGIN_OMNIFLOW_AM_PORT_DESC
+	EN	HTTP(S) port of your AudioMuse-AI server (default 8000).
+	NL	HTTP(S)-poort van je AudioMuse-AI-server (standaard 8000).
+	DE	HTTP(S)-Port Ihres AudioMuse-AI-Servers (Standard 8000).
+	FR	Port HTTP(S) de votre serveur AudioMuse-AI (8000 par défaut).
+	ES	Puerto HTTP(S) de tu servidor AudioMuse-AI (por defecto 8000).
+	IT	Porta HTTP(S) del server AudioMuse-AI (predefinito 8000).
+
+PLUGIN_OMNIFLOW_AM_HTTPS
+	EN	AudioMuse-AI use HTTPS
+	NL	AudioMuse-AI via HTTPS
+	DE	AudioMuse-AI HTTPS nutzen
+	FR	AudioMuse-AI utiliser HTTPS
+	ES	AudioMuse-AI usar HTTPS
+	IT	AudioMuse-AI usa HTTPS
+
+PLUGIN_OMNIFLOW_AM_HTTPS_DESC
+	EN	Enable when AudioMuse-AI is served behind an HTTPS reverse proxy.
+	NL	Zet aan als AudioMuse-AI achter een HTTPS reverse proxy draait.
+	DE	Aktivieren, wenn AudioMuse-AI hinter einem HTTPS-Proxy läuft.
+	FR	Activer si AudioMuse-AI est accessible via HTTPS.
+	ES	Activar si AudioMuse-AI usa un proxy HTTPS.
+	IT	Attiva se AudioMuse-AI è dietro un proxy HTTPS.
+
+PLUGIN_OMNIFLOW_AM_TOKEN
+	EN	AudioMuse-AI API token
+	NL	AudioMuse-AI API-token
+	DE	AudioMuse-AI API-Token
+	FR	Jeton API AudioMuse-AI
+	ES	Token API de AudioMuse-AI
+	IT	Token API AudioMuse-AI
+
+PLUGIN_OMNIFLOW_AM_TOKEN_DESC
+	EN	Optional Bearer token (never logged or exported in backups).
+	NL	Optioneel Bearer-token (nooit gelogd of geëxporteerd in back-ups).
+	DE	Optionales Bearer-Token (nie protokolliert oder in Backups exportiert).
+	FR	Jeton Bearer optionnel (jamais journalisé ni exporté).
+	ES	Token Bearer opcional (nunca se registra ni se exporta).
+	IT	Token Bearer opzionale (mai registrato o esportato).
+
+PLUGIN_OMNIFLOW_AM_SERVER
+	EN	AudioMuse-AI server ID
+	NL	AudioMuse-AI server-ID
+	DE	AudioMuse-AI Server-ID
+	FR	ID serveur AudioMuse-AI
+	ES	ID de servidor AudioMuse-AI
+	IT	ID server AudioMuse-AI
+
+PLUGIN_OMNIFLOW_AM_SERVER_DESC
+	EN	Optional server selector for multi-server AudioMuse-AI setups.
+	NL	Optionele serverkeuze voor multi-server AudioMuse-AI-installaties.
+	DE	Optionale Serverauswahl für Multi-Server-Setups.
+	FR	Sélecteur optionnel pour installations multi-serveurs.
+	ES	Selector opcional para entornos multi-servidor.
+	IT	Selettore opzionale per configurazioni multi-server.
+
+PLUGIN_OMNIFLOW_AM_TEST_BTN
+	EN	Test AudioMuse-AI connection
+	NL	Test AudioMuse-AI-verbinding
+	DE	AudioMuse-AI-Verbindung testen
+	FR	Tester la connexion AudioMuse-AI
+	ES	Probar conexión AudioMuse-AI
+	IT	Testa connessione AudioMuse-AI
+
+PLUGIN_OMNIFLOW_AM_TEST_TESTING
+	EN	Testing...
+	NL	Testen...
+	DE	Teste...
+	FR	Test en cours...
+	ES	Probando...
+	IT	Verifica in corso...
+
+PLUGIN_OMNIFLOW_AM_TEST_OK
+	EN	Connected
+	NL	Verbonden
+	DE	Verbunden
+	FR	Connecté
+	ES	Conectado
+	IT	Connesso
+
+PLUGIN_OMNIFLOW_AM_TEST_AUTH_FAIL
+	EN	Authentication failed (check API token).
+	NL	Authenticatie mislukt (controleer API-token).
+	DE	Authentifizierung fehlgeschlagen (Token prüfen).
+	FR	Échec authentification (vérifiez le jeton).
+	ES	Error de autenticación (revisa el token).
+	IT	Autenticazione fallita (controlla il token).
+
+PLUGIN_OMNIFLOW_AM_TEST_UNREACHABLE
+	EN	Server unreachable
+	NL	Server onbereikbaar
+	DE	Server nicht erreichbar
+	FR	Serveur inaccessible
+	ES	Servidor inaccesible
+	IT	Server non raggiungibile
 
 PLUGIN_OMNIFLOW_MIN_RATING
 	EN	Minimum rating
