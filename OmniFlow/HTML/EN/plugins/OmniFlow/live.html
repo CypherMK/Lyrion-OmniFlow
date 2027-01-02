@@ -43,6 +43,23 @@
   .of-ez-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(128,128,128,0.22); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; }
   .of-ez-range { width: 150px; margin: 0; accent-color: #1f5c99; cursor: pointer; }
   .of-ez-val { font-weight: 600; }
+  .of-hits-card { border: 1px solid rgba(128,128,128,0.28); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; background: rgba(128,128,128,0.04); }
+  .of-hits-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin-bottom: 6px; }
+  .of-hits-title { font-size: 13px; font-weight: 600; margin: 0; }
+  .of-hits-desc { font-size: 11px; opacity: 0.78; margin: 0 0 8px; }
+  .of-hits-add-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .of-hits-input { padding: 4px 8px; border: 1px solid rgba(128,128,128,0.45); border-radius: 4px; font-size: 12px; min-width: 190px; flex: 1 1 200px; max-width: 300px; box-sizing: border-box; background: transparent; color: inherit; }
+  .of-hits-num { padding: 4px 6px; border: 1px solid rgba(128,128,128,0.45); border-radius: 4px; font-size: 12px; width: 64px; box-sizing: border-box; background: transparent; color: inherit; }
+  .of-hits-basket { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 26px; margin-bottom: 8px; }
+  .of-hits-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(31,92,153,0.45); background: rgba(31,92,153,0.12); font-size: 12px; font-weight: 500; }
+  .of-hits-chip button { border: none; background: transparent; color: inherit; cursor: pointer; font-weight: 700; padding: 0 2px; line-height: 1; font-size: 13px; opacity: 0.8; }
+  .of-hits-chip button:hover { opacity: 1; }
+  .of-hits-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .of-hits-status { margin-top: 6px; font-size: 12px; font-weight: 600; min-height: 16px; }
+  .of-hits-status:empty { display: none; }
+  .of-hits-pool { margin-top: 4px; font-size: 11px; opacity: 0.8; line-height: 1.4; }
+  .of-hits-pool:empty { display: none; }
+  .of-hits-card .of-live-select { color-scheme: light dark; }
 </style>
 
 <div class="of-live-page">
@@ -77,6 +94,45 @@
       <button type="button" id="ofExtraEzEnableBtn" class="of-mini-btn" style="display:none;">[% "PLUGIN_OMNIFLOW_EZ_TURN_ON" | string | html %]</button>
     </div>
     <div id="ofExtraActionStatus" class="of-live-status"></div>
+  </div>
+
+  <div class="of-hits-card" id="ofHitsMixCard">
+    <div class="of-hits-head">
+      <h3 class="of-hits-title">[% "PLUGIN_OMNIFLOW_HITSMIX_TITLE" | string | html %]</h3>
+      <span id="ofHitsBasketCount" class="of-live-meta"></span>
+    </div>
+    <p class="of-hits-desc">[% "PLUGIN_OMNIFLOW_HITSMIX_DESC" | string | html %]</p>
+    <div class="of-hits-add-row">
+      <input type="text" id="ofHitsArtistInput" class="of-hits-input" list="ofHitsArtistDatalist" placeholder="[% "PLUGIN_OMNIFLOW_HITSMIX_SEARCH_PH" | string | html %]" aria-label="[% "PLUGIN_OMNIFLOW_HITSMIX_SEARCH_PH" | string | html %]" />
+      <datalist id="ofHitsArtistDatalist"></datalist>
+      <button type="button" id="ofHitsAddBtn" class="of-live-btn">[% "PLUGIN_OMNIFLOW_HITSMIX_ADD_BTN" | string | html %]</button>
+      <button type="button" id="ofHitsAddCurBtn" class="of-live-btn">[% "PLUGIN_OMNIFLOW_HITSMIX_ADD_CURRENT" | string | html %]</button>
+      <button type="button" id="ofHitsClearBtn" class="of-mini-btn">[% "PLUGIN_OMNIFLOW_HITSMIX_CLEAR_BTN" | string | html %]</button>
+    </div>
+    <div id="ofHitsBasketList" class="of-hits-basket"></div>
+    <div class="of-hits-opts">
+      <div class="of-live-field">
+        <label for="ofHitsSimCount">[% "PLUGIN_OMNIFLOW_HITSMIX_SIM_SHORT" | string | html %]:</label>
+        <input type="number" id="ofHitsSimCount" class="of-hits-num" min="0" max="100" step="1" value="12" />
+      </div>
+      <div class="of-live-field">
+        <label for="ofHitsPlLen">[% "PLUGIN_OMNIFLOW_HITSMIX_LEN_SHORT" | string | html %]:</label>
+        <input type="number" id="ofHitsPlLen" class="of-hits-num" min="5" max="500" step="1" value="40" />
+      </div>
+      <div class="of-live-field">
+        <label for="ofHitsVerPref">[% "PLUGIN_OMNIFLOW_HITSMIX_PREF_SHORT" | string | html %]:</label>
+        <select id="ofHitsVerPref" class="of-live-select">
+          <option value="none">[% "PLUGIN_OMNIFLOW_SVP_NONE" | string | html %]</option>
+          <option value="greatest_hits">[% "PLUGIN_OMNIFLOW_SVP_GREATEST_HITS" | string | html %]</option>
+          <option value="studio">[% "PLUGIN_OMNIFLOW_SVP_STUDIO" | string | html %]</option>
+          <option value="highest_rated">[% "PLUGIN_OMNIFLOW_SVP_HIGHEST_RATED" | string | html %]</option>
+          <option value="earliest">[% "PLUGIN_OMNIFLOW_SVP_EARLIEST" | string | html %]</option>
+        </select>
+      </div>
+      <button type="button" id="ofHitsBuildBtn" class="of-live-btn of-live-btn-primary">[% "PLUGIN_OMNIFLOW_HITSMIX_BUILD_BTN" | string | html %]</button>
+    </div>
+    <div id="ofHitsStatus" class="of-hits-status"></div>
+    <div id="ofHitsPoolList" class="of-hits-pool"></div>
   </div>
 
   <div class="of-live-bar">
@@ -169,6 +225,13 @@
   data-ez-lvl-5="[% "PLUGIN_OMNIFLOW_EZ_LVL_5" | string | html %]"
   data-ez-lvl-6="[% "PLUGIN_OMNIFLOW_EZ_LVL_6" | string | html %]"
   data-ez-lvl-7="[% "PLUGIN_OMNIFLOW_EZ_LVL_7" | string | html %]"
+  data-hits-empty="[% "PLUGIN_OMNIFLOW_HITSMIX_BASKET_EMPTY" | string | html %]"
+  data-hits-built="[% "PLUGIN_OMNIFLOW_HITSMIX_BUILT_OK" | string | html %]"
+  data-hits-no-seed="[% "PLUGIN_OMNIFLOW_HITSMIX_NO_SEED" | string | html %]"
+  data-hits-tracks="[% "PLUGIN_OMNIFLOW_HITSMIX_TRACKS_LABEL" | string | html %]"
+  data-hits-artists="[% "PLUGIN_OMNIFLOW_HITSMIX_ARTISTS_LABEL" | string | html %]"
+  data-hits-remove="[% "PLUGIN_OMNIFLOW_HITSMIX_REMOVE_LABEL" | string | html %]"
+  data-hits-pending="[% "PLUGIN_OMNIFLOW_HITSMIX_PENDING_SIMILAR" | string | html %]"
   data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]"></div>
 
 <script type="text/javascript">
@@ -254,7 +317,14 @@
       5: t('data-ez-lvl-5') || '5/7 Curated Discovery',
       6: t('data-ez-lvl-6') || '6/7 Crate Digger',
       7: t('data-ez-lvl-7') || '7/7 Deep Exploration'
-    }
+    },
+    hitsEmpty: t('data-hits-empty') || 'Basket empty (uses currently playing artist).',
+    hitsBuilt: t('data-hits-built') || 'Hits Mix ready',
+    hitsNoSeed: t('data-hits-no-seed') || 'Add at least one artist or start playing a track first.',
+    hitsTracks: t('data-hits-tracks') || 'tracks',
+    hitsArtists: t('data-hits-artists') || 'artists',
+    hitsRemove: t('data-hits-remove') || 'Remove',
+    hitsPending: t('data-hits-pending') || 'Similar artists are loading in the background; click Build Hits Playlist again in a moment for a richer mix.'
   };
 
   var profiles = [];
@@ -645,6 +715,7 @@
     if (!listEl) return;
 
     syncExtraEzBar(data);
+    syncHitsMixCard(data);
     var sig = buildSig(data);
     if (!force && sig === lastSig && listEl.childNodes.length > 0) return;
     lastSig = sig;
@@ -1039,6 +1110,175 @@
     var autoEl = document.getElementById('ofExtraAutoToggle');
     if (!document.hidden && autoEl && autoEl.checked) fetchFeed(false);
   });
+
+  var hitsOptsInitialized = false;
+  var hitsSuggestTimer = null;
+
+  function setHitsStatus(msg) {
+    var el = document.getElementById('ofHitsStatus');
+    if (el) el.textContent = msg || '';
+  }
+
+  function renderHitsBasket(list) {
+    var box = document.getElementById('ofHitsBasketList');
+    var cnt = document.getElementById('ofHitsBasketCount');
+    if (!box) return;
+    var arr = Array.isArray(list) ? list : [];
+    if (cnt) cnt.textContent = arr.length + ' ' + i18n.hitsArtists;
+    box.innerHTML = '';
+    if (!arr.length) {
+      var empty = document.createElement('span');
+      empty.className = 'of-live-meta';
+      empty.textContent = i18n.hitsEmpty;
+      box.appendChild(empty);
+      return;
+    }
+    arr.forEach(function (artistName) {
+      var chip = document.createElement('span');
+      chip.className = 'of-hits-chip';
+      chip.appendChild(document.createTextNode(artistName));
+      var rm = document.createElement('button');
+      rm.type = 'button';
+      rm.textContent = '\u00d7';
+      rm.setAttribute('aria-label', i18n.hitsRemove + ' ' + artistName);
+      rm.onclick = function () { mutateHitsBasket('remove', artistName); };
+      chip.appendChild(rm);
+      box.appendChild(chip);
+    });
+  }
+
+  function syncHitsMixCard(data) {
+    if (!data) return;
+    renderHitsBasket(data.hitsBasket || []);
+    if (!hitsOptsInitialized) {
+      var simEl = document.getElementById('ofHitsSimCount');
+      var lenEl = document.getElementById('ofHitsPlLen');
+      var prefEl = document.getElementById('ofHitsVerPref');
+      if (simEl && typeof data.hitsSimilarCount === 'number') simEl.value = String(data.hitsSimilarCount);
+      if (lenEl && typeof data.hitsPlaylistLength === 'number') lenEl.value = String(data.hitsPlaylistLength);
+      if (prefEl && data.songVersionPreference) prefEl.value = data.songVersionPreference;
+      hitsOptsInitialized = true;
+    }
+  }
+
+  function currentHitsPid() {
+    var playerSel = document.getElementById('ofExtraPlayerSelect');
+    return (playerSel && playerSel.value) || preferredPlayer || '';
+  }
+
+  function mutateHitsBasket(action, artist) {
+    var pid = currentHitsPid();
+    postForm('/plugins/OmniFlow/hitsmix/basket.json', {
+      player: pid,
+      action: action,
+      artist: artist || ''
+    }).then(function (res) {
+      if (res && res.status === 'ok') {
+        renderHitsBasket(res.basket || []);
+        if (lastLiveData) lastLiveData.hitsBasket = res.basket || [];
+        if (action === 'add' && !artist && (!res.basket || !res.basket.length)) {
+          setHitsStatus(i18n.hitsNoSeed);
+        } else {
+          setHitsStatus('');
+        }
+      } else {
+        setHitsStatus(i18n.errGeneric);
+      }
+    }).catch(function () {
+      setHitsStatus(i18n.errGeneric);
+    });
+  }
+
+  var hitsInput = document.getElementById('ofHitsArtistInput');
+  if (hitsInput) {
+    hitsInput.addEventListener('input', function () {
+      var q = (hitsInput.value || '').trim();
+      if (hitsSuggestTimer) clearTimeout(hitsSuggestTimer);
+      hitsSuggestTimer = setTimeout(function () {
+        if (q.length < 2) return;
+        fetch('/plugins/OmniFlow/hitsmix/artists.json?q=' + encodeURIComponent(q) + '&limit=12', { credentials: 'same-origin' })
+          .then(parseJsonSafe)
+          .then(function (res) {
+            var dl = document.getElementById('ofHitsArtistDatalist');
+            if (!dl || !res || !Array.isArray(res.artists)) return;
+            dl.innerHTML = '';
+            res.artists.forEach(function (nm) {
+              var opt = document.createElement('option');
+              opt.value = nm;
+              dl.appendChild(opt);
+            });
+          })
+          .catch(function () {});
+      }, 220);
+    });
+    hitsInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var nm = (hitsInput.value || '').trim();
+        if (nm) {
+          hitsInput.value = '';
+          mutateHitsBasket('add', nm);
+        }
+      }
+    });
+  }
+
+  var hitsAddBtn = document.getElementById('ofHitsAddBtn');
+  if (hitsAddBtn) {
+    hitsAddBtn.onclick = function () {
+      var nm = hitsInput ? (hitsInput.value || '').trim() : '';
+      if (!nm) return;
+      hitsInput.value = '';
+      mutateHitsBasket('add', nm);
+    };
+  }
+  var hitsAddCurBtn = document.getElementById('ofHitsAddCurBtn');
+  if (hitsAddCurBtn) hitsAddCurBtn.onclick = function () { mutateHitsBasket('add', ''); };
+  var hitsClearBtn = document.getElementById('ofHitsClearBtn');
+  if (hitsClearBtn) hitsClearBtn.onclick = function () { mutateHitsBasket('clear', ''); };
+
+  var hitsBuildBtn = document.getElementById('ofHitsBuildBtn');
+  if (hitsBuildBtn) {
+    hitsBuildBtn.onclick = function () {
+      var pid = currentHitsPid();
+      if (!pid) { setHitsStatus(i18n.noPlayer); return; }
+      var simEl = document.getElementById('ofHitsSimCount');
+      var lenEl = document.getElementById('ofHitsPlLen');
+      var prefEl = document.getElementById('ofHitsVerPref');
+      hitsBuildBtn.disabled = true;
+      postForm('/plugins/OmniFlow/hitsmix/build.json', {
+        player: pid,
+        profileId: (lastLiveData && lastLiveData.activeProfileId) || '',
+        similarCount: simEl ? simEl.value : '12',
+        playlistLength: lenEl ? lenEl.value : '40',
+        versionPreference: prefEl ? prefEl.value : 'none',
+        replace: '1',
+        play: '1'
+      }).then(function (res) {
+        hitsBuildBtn.disabled = false;
+        var poolEl = document.getElementById('ofHitsPoolList');
+        if (poolEl) poolEl.textContent = '';
+        if (res && res.status === 'ok') {
+          var poolArr = Array.isArray(res.poolArtists) ? res.poolArtists : [];
+          var msg = i18n.hitsBuilt + ': ' + (res.count || 0) + ' ' + i18n.hitsTracks + ' (' + poolArr.length + ' ' + i18n.hitsArtists + ')';
+          if ((res.pendingSimilar || 0) > 0) msg += ' - ' + i18n.hitsPending;
+          setHitsStatus(msg);
+          if (poolEl && poolArr.length) poolEl.textContent = i18n.hitsArtists + ': ' + poolArr.join(', ');
+        } else if (res && res.error === 'no_seed_artists') {
+          setHitsStatus(i18n.hitsNoSeed);
+        } else if (res && res.error === 'filtered_out') {
+          setHitsStatus(i18n.errGeneric + ' (filtered out by active profile)');
+        } else if (res && res.status === 'empty') {
+          setHitsStatus(i18n.errGeneric + ' (no matching local tracks found)');
+        } else {
+          setHitsStatus(i18n.errGeneric);
+        }
+      }).catch(function () {
+        hitsBuildBtn.disabled = false;
+        setHitsStatus(i18n.errGeneric);
+      });
+    };
+  }
 
   syncProfileDropdown(null);
   fetchFeed(true);

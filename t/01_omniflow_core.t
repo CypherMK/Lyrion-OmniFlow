@@ -1465,7 +1465,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"focus","name":"Focus","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludedTracks":"","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"discovery","name":"Discovery","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":2,"journeyMode":"drift","driftStrength":45,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","hitsSimilarCount":12,"hitsPlaylistLength":40,"songVersionPreference":"none","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"focus","name":"Focus","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludedTracks":"","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","hitsSimilarCount":12,"hitsPlaylistLength":40,"songVersionPreference":"none","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"discovery","name":"Discovery","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":2,"journeyMode":"drift","driftStrength":45,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","hitsSimilarCount":12,"hitsPlaylistLength":40,"songVersionPreference":"none","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -6654,6 +6654,221 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my $pStrict = { %$pMan, fallbackBehavior => 'stop_strict' };
         my ($stStrict) = $runUnrCase->($pStrict, 0, 0);
         is(scalar(@{$stStrict->{selected}}), 0, 'v1.8.0 manual artist_hits+ratio under stop_strict stays at 0 tracks');
+    }
+}
+
+# --- v1.9.0 Hits Mix: 0-100 similar artists, multi-artist basket, consensus boost, version preference, DSTM & one-shot playlist ---
+{
+    ok(defined &Plugins::OmniFlow::HitsMix::clampHitsSimilarCount, 'v1.9.0 HitsMix::clampHitsSimilarCount exists');
+    is(Plugins::OmniFlow::HitsMix::clampHitsSimilarCount(undef), 12, 'v1.9.0 clampHitsSimilarCount(undef) defaults to 12');
+    is(Plugins::OmniFlow::HitsMix::clampHitsSimilarCount(0), 0, 'v1.9.0 clampHitsSimilarCount(0) allows basket-only');
+    is(Plugins::OmniFlow::HitsMix::clampHitsSimilarCount(35), 35, 'v1.9.0 clampHitsSimilarCount(35) supports values higher than 12');
+    is(Plugins::OmniFlow::HitsMix::clampHitsSimilarCount(250), 100, 'v1.9.0 clampHitsSimilarCount(250) clamps to 100');
+    is(Plugins::OmniFlow::HitsMix::clampHitsPlaylistLength(40), 40, 'v1.9.0 clampHitsPlaylistLength(40) keeps 40');
+    is(Plugins::OmniFlow::HitsMix::clampHitsPlaylistLength(2), 5, 'v1.9.0 clampHitsPlaylistLength(2) clamps to 5');
+    is(Plugins::OmniFlow::HitsMix::clampHitsPlaylistLength(999), 500, 'v1.9.0 clampHitsPlaylistLength(999) clamps to 500');
+    is(Plugins::OmniFlow::HitsMix::normalizeSongVersionPreference('greatest_hits'), 'greatest_hits', 'v1.9.0 normalizeSongVersionPreference greatest_hits');
+    is(Plugins::OmniFlow::HitsMix::normalizeSongVersionPreference('STUDIO'), 'studio', 'v1.9.0 normalizeSongVersionPreference case-insensitive studio');
+    is(Plugins::OmniFlow::HitsMix::normalizeSongVersionPreference('bogus'), 'none', 'v1.9.0 normalizeSongVersionPreference bogus -> none');
+
+    # Song version preference selection across 4 copies of the same song
+    my $vStudio = MockTrack->new(id => 9101, url => 'file:///music/V/studio.flac', title => 'Blue Monday', artist => 'New Order', album => 'Power Corruption & Lies', year => 1983, secs => 440, compilation => 0);
+    my $vGH     = MockTrack->new(id => 9102, url => 'file:///music/V/gh.flac',     title => 'Blue Monday', artist => 'New Order', album => 'Greatest Hits', year => 1995, secs => 440, compilation => 1);
+    my $vLive   = MockTrack->new(id => 9103, url => 'file:///music/V/live.flac',   title => 'Blue Monday (Live)', artist => 'New Order', album => 'Live in London', year => 1999, secs => 450, compilation => 0);
+    my $vDeluxe = MockTrack->new(id => 9104, url => 'file:///music/V/deluxe.flac', title => 'Blue Monday (2009 Remaster)', artist => 'New Order', album => 'Substance Deluxe', year => 2009, secs => 445, compilation => 0);
+    my $vMeta = {
+        $vStudio->url => { rating => 75 },
+        $vGH->url     => { rating => 70 },
+        $vLive->url   => { rating => 60 },
+        $vDeluxe->url => { rating => 100 },
+    };
+    my $allV = [$vLive, $vDeluxe, $vGH, $vStudio];
+    is(Plugins::OmniFlow::HitsMix::selectPreferredVersionTracks($allV, 'greatest_hits', $vMeta)->[0]->url, $vGH->url, 'v1.9.0 greatest_hits prefers Greatest Hits compilation copy');
+    is(Plugins::OmniFlow::HitsMix::selectPreferredVersionTracks($allV, 'studio', $vMeta)->[0]->url, $vStudio->url, 'v1.9.0 studio prefers original non-compilation studio album copy');
+    is(Plugins::OmniFlow::HitsMix::selectPreferredVersionTracks($allV, 'highest_rated', $vMeta)->[0]->url, $vDeluxe->url, 'v1.9.0 highest_rated prefers 100-rated copy');
+    is(Plugins::OmniFlow::HitsMix::selectPreferredVersionTracks($allV, 'earliest', $vMeta)->[0]->url, $vStudio->url, 'v1.9.0 earliest prefers 1983 release');
+
+    # Track Mode sortResolvedByVersionPref bubbles preferred copy first
+    my $sortedRes = Plugins::OmniFlow::HitsMix::sortResolvedByVersionPref(
+        [{ url => $vLive->url, track => $vLive }, { url => $vGH->url, track => $vGH }, { url => $vStudio->url, track => $vStudio }],
+        { songVersionPreference => 'greatest_hits' }
+    );
+    is($sortedRes->[0]{url}, $vGH->url, 'v1.9.0 sortResolvedByVersionPref bubbles Greatest Hits copy ahead in Track Mode');
+
+    # Basket CRUD + dedupe + persistence
+    my $hmClient = MockClient->new('player:hitsmix');
+    Plugins::OmniFlow::HitsMix::clearBasket($hmClient);
+    is(scalar(@{Plugins::OmniFlow::HitsMix::getBasket($hmClient)}), 0, 'v1.9.0 clearBasket empties player basket');
+    Plugins::OmniFlow::HitsMix::addToBasket($hmClient, 'Radiohead');
+    Plugins::OmniFlow::HitsMix::addToBasket($hmClient, 'radiohead');
+    Plugins::OmniFlow::HitsMix::addToBasket($hmClient, 'Interpol');
+    my $bList = Plugins::OmniFlow::HitsMix::getBasket($hmClient);
+    is(scalar(@$bList), 2, 'v1.9.0 basket deduplicates artists case-insensitively');
+    Plugins::OmniFlow::HitsMix::removeFromBasket($hmClient, 'RADIOHEAD');
+    $bList = Plugins::OmniFlow::HitsMix::getBasket($hmClient);
+    is(scalar(@$bList), 1, 'v1.9.0 removeFromBasket removes matching artist');
+    is($bList->[0], 'Interpol', 'v1.9.0 remaining basket artist is Interpol');
+
+    # Multi-seed similar artist consensus boost + count > 12 (20)
+    my @simA = ('Shared Star', map { "SimA $_" } (1 .. 15));
+    my @simB = ('Shared Star', map { "SimB $_" } (1 .. 15));
+    my $hmSimStore = {
+        'sim_artists_lastfm_radiohead' => \@simA,
+        'sim_artists_lastfm_interpol'  => \@simB,
+    };
+    no warnings 'redefine';
+    local *Plugins::OmniFlow::ExternalData::_cacheGet = sub {
+        my ($k) = @_;
+        return $hmSimStore->{$k};
+    };
+    my $pool20 = Plugins::OmniFlow::HitsMix::buildSimilarArtistPool(['Radiohead', 'Interpol'], 20, { dryRun => 1 });
+    is(scalar(@$pool20), 22, 'v1.9.0 buildSimilarArtistPool returns 2 seeds + 20 similar artists (> 12)');
+    is($pool20->[2]{artistName}, 'Shared Star', 'v1.9.0 multi-seed consensus ranks shared similar artist first');
+    is($pool20->[2]{sharedVotes}, 2, 'v1.9.0 shared similar artist records 2 seed votes');
+    my $pool0 = Plugins::OmniFlow::HitsMix::buildSimilarArtistPool(['Radiohead', 'Interpol'], 0, { dryRun => 1 });
+    is(scalar(@$pool0), 2, 'v1.9.0 buildSimilarArtistPool with similarCount=0 returns basket artists only');
+
+    # DSTM continuous hits_mix + one-shot buildOneShotHitsPlaylist with version preference
+    {
+        my $tR1 = MockTrack->new(id => 9201, url => 'file:///music/HM/r1.flac', title => 'Creep', artist => 'Radiohead', album => 'Pablo Honey', year => 1993, secs => 230, compilation => 0);
+        my $tR1gh = MockTrack->new(id => 9202, url => 'file:///music/HM/r1gh.flac', title => 'Creep', artist => 'Radiohead', album => 'Best Of', year => 2008, secs => 230, compilation => 1);
+        my $tI1 = MockTrack->new(id => 9203, url => 'file:///music/HM/i1.flac', title => 'Evil', artist => 'Interpol', album => 'Antics', year => 2004, secs => 215, compilation => 0);
+        my $tS1 = MockTrack->new(id => 9204, url => 'file:///music/HM/s1.flac', title => 'Starlight', artist => 'Shared Star', album => 'First LP', year => 2006, secs => 220, compilation => 0);
+        my @hmLib = ($tR1, $tR1gh, $tI1, $tS1);
+        no warnings 'redefine';
+        local *Slim::Schema::search = sub {
+            my ($pkg, $entity) = @_;
+            return undef if defined $entity && $entity eq 'Contributor';
+            my $idx = 0;
+            return bless { next_cb => sub { return $idx < @hmLib ? $hmLib[$idx++] : undef } }, 'MockResultSetFn';
+        };
+        local *Plugins::OmniFlow::Albums::_getLocalTracksForArtist = sub {
+            my ($art) = @_;
+            my $k = Plugins::OmniFlow::Plugin::_normalizeArtistKey($art);
+            my @matched = grep { Plugins::OmniFlow::Plugin::_normalizeArtistKey($_->artistName || '') eq $k } @hmLib;
+            return \@matched;
+        };
+        local $main::MOCK_PERSISTENT{$tR1->url}   = { rating => 80 };
+        local $main::MOCK_PERSISTENT{$tR1gh->url} = { rating => 80 };
+        local $main::MOCK_PERSISTENT{$tI1->url}   = { rating => 80 };
+        local $main::MOCK_PERSISTENT{$tS1->url}   = { rating => 80 };
+
+        Plugins::OmniFlow::HitsMix::setBasket($hmClient, ['Radiohead', 'Interpol']);
+        my $osRes = Plugins::OmniFlow::HitsMix::buildOneShotHitsPlaylist({
+            client            => $hmClient,
+            similarCount      => 5,
+            playlistLength    => 10,
+            versionPreference => 'greatest_hits',
+            dryRun            => 1,
+        });
+        is($osRes->{status}, 'ok', 'v1.9.0 buildOneShotHitsPlaylist succeeds from player basket');
+        is($osRes->{count}, 3, 'v1.9.0 buildOneShotHitsPlaylist deduplicates song copies and returns 3 unique tracks');
+        ok((scalar(grep { $_->{url} eq $tR1gh->url } @{$osRes->{tracks}}) == 1), 'v1.9.0 one-shot playlist picks Greatest Hits copy when preferred');
+
+        my @dstmOut;
+        my $hmState = {
+            client       => $hmClient,
+            cb           => sub { my ($c, $urls) = @_; push @dstmOut, @$urls if $urls; },
+            finalized    => 0,
+            dryRun       => 1,
+            wanted       => 2,
+            unratedSlots => 0,
+            profile      => { %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()}, mixSource => 'hits_mix', hitsSimilarCount => 5, songVersionPreference => 'studio', artistCooldown => 1 },
+            seedTracks   => [$tR1],
+            cooldownSnap => { seen => {}, songKeys => {}, combined => [] },
+            selected     => [],
+            skipStats    => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, artistFocus => 0, cooldown => 0 },
+        };
+        Plugins::OmniFlow::HitsMix::finalizeHitsMixSelection($hmState);
+        is(scalar(@{$hmState->{selected}}), 2, 'v1.9.0 continuous DSTM hits_mix selects 2 interleaved tracks');
+        ok((scalar(@{$hmState->{selected}}) == 2 && $hmState->{selected}[0]->artistName ne $hmState->{selected}[1]->artistName), 'v1.9.0 continuous DSTM hits_mix interleaves different artists');
+    }
+
+    # Web handler POST enforcement
+    my $hmGetRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebHitsBuild(
+        $hmClient, { player => 'player:hitsmix' },
+        undef,
+        MockHttpConn->new('GET'), $hmGetRes
+    );
+    is($hmGetRes->code, 405, 'v1.9.0 _handleWebHitsBuild rejects GET with HTTP 405');
+    my $bGetRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebHitsBasket(
+        $hmClient, { player => 'player:hitsmix', action => 'clear' },
+        undef,
+        MockHttpConn->new('GET'), $bGetRes
+    );
+    is($bGetRes->code, 405, 'v1.9.0 _handleWebHitsBasket rejects non-POST mutation with HTTP 405');
+    my $bReadRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebHitsBasket(
+        $hmClient, { player => 'player:hitsmix', action => 'get' },
+        undef,
+        MockHttpConn->new('GET'), $bReadRes
+    );
+    is($bReadRes->code, 200, 'v1.9.0 _handleWebHitsBasket allows GET read with HTTP 200');
+
+    # v1.9.1 regressions: Deezer keyless similar artists, proven playlist play order, and dynamic TrackInfo full-basket OPML menu
+    {
+        my $dzRel = Plugins::OmniFlow::ExternalData::_extractDeezerRelatedArtists({
+            data => [{ id => 1, name => 'Wilco' }, { id => 2, name => 'Sturgill Simpson' }, { id => 3, name => 'wilco' }],
+        });
+        is(scalar(@$dzRel), 2, 'v1.9.1 _extractDeezerRelatedArtists extracts and deduplicates Deezer related artists');
+        is($dzRel->[0], 'Wilco', 'v1.9.1 _extractDeezerRelatedArtists keeps first artist name');
+
+        my @playCmds;
+        local $main::EXECUTED_COMMANDS_OVERRIDE;
+        {
+            no warnings 'redefine';
+            local *MockClient::execute = sub {
+                my ($self, $cmd) = @_;
+                push @playCmds, $cmd;
+                return 1;
+            };
+            my $pTrack1 = MockTrack->new(id => 991, url => 'file:///music/JI/track1.flac', title => 'Cover Me Up', artist => 'Jason Isbell', album => 'Southeastern', year => 2013);
+            my $pTrack2 = MockTrack->new(id => 992, url => 'file:///music/JI/track2.flac', title => '24 Frames', artist => 'Jason Isbell', album => 'Something More', year => 2015);
+            my @pLib = ($pTrack1, $pTrack2);
+            local *Slim::Schema::search = sub {
+                my ($pkg, $entity) = @_;
+                return undef if defined $entity && $entity eq 'Contributor';
+                my $idx = 0;
+                return bless { next_cb => sub { return $idx < @pLib ? $pLib[$idx++] : undef } }, 'MockResultSetFn';
+            };
+            local *Plugins::OmniFlow::Albums::_getLocalTracksForArtist = sub {
+                my ($art) = @_;
+                my $k = Plugins::OmniFlow::Plugin::_normalizeArtistKey($art);
+                my @matched = grep { Plugins::OmniFlow::Plugin::_normalizeArtistKey($_->artistName || '') eq $k } @pLib;
+                return \@matched;
+            };
+            local *Plugins::OmniFlow::ExternalData::_cacheGet = sub { return undef; };
+            local $main::MOCK_PERSISTENT{$pTrack1->url} = { rating => 80 };
+            local $main::MOCK_PERSISTENT{$pTrack2->url} = { rating => 80 };
+
+            my $liveRes = Plugins::OmniFlow::HitsMix::buildOneShotHitsPlaylist({
+                client         => $hmClient,
+                artists        => ['Jason Isbell'],
+                similarCount   => 12,
+                playlistLength => 10,
+                replace        => 1,
+                play           => 1,
+            });
+            is($liveRes->{status}, 'ok', 'v1.9.1 buildOneShotHitsPlaylist starts playback cleanly');
+            is($liveRes->{pendingSimilar}, 1, 'v1.9.1 buildOneShotHitsPlaylist flags pendingSimilar when cache is cold');
+            is($playCmds[0][1], 'clear', 'v1.9.1 playback clears queue first');
+            is($playCmds[1][1], 'play', 'v1.9.1 playback uses proven playlist play for track 0');
+            is($playCmds[2][1], 'add', 'v1.9.1 playback uses playlist add for remaining tracks');
+
+            Plugins::OmniFlow::HitsMix::setBasket($hmClient, ['Jason Isbell', 'Genesis']);
+            my $ti = Plugins::OmniFlow::HitsMix::buildTrackInfoMenuItem($hmClient, $pTrack1->url, $pTrack1);
+            is(ref $ti->{url}, 'CODE', 'v1.9.1 TrackInfo Hits Mix menu uses dynamic url callback');
+            my $menuFeed = $ti->{url}->($hmClient, undef);
+            is($menuFeed->{type}, 'opml', 'v1.9.1 TrackInfo Hits Mix callback returns OPML submenu');
+            ok((scalar(grep { ($_->{name} || '') =~ /Basket \(2/ } @{$menuFeed->{items}}) == 1), 'v1.9.1 TrackInfo Hits Mix submenu exposes full Basket (2) entry');
+            ok((scalar(grep { ($_->{name} || '') =~ /Add Hits Mix to playlist/i || ($_->{name} || '') =~ /wachtrij/i } @{$menuFeed->{items}}) >= 1), 'v1.9.1 TrackInfo Hits Mix submenu offers non-destructive queue option');
+            my ($basketItem) = grep { ($_->{name} || '') =~ /Basket \(2/ } @{$menuFeed->{items}};
+            my $basketFeed = $basketItem->{url}->($hmClient, undef);
+            ok((scalar(@{$basketFeed->{items}}) >= 3), 'v1.9.1 Basket submenu lists all artists plus Clear basket');
+            ok((scalar(grep { ($_->{name} || '') =~ /Genesis/ } @{$basketFeed->{items}}) == 1), 'v1.9.1 Basket submenu displays Genesis');
+        }
     }
 }
 

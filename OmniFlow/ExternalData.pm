@@ -1339,6 +1339,7 @@ sub _queueDeezerArtistTopFetch {
             }
         }
         Plugins::OmniFlow::Plugin::_cacheSet($ck, $best->{ranks}, $ttlSec);
+        Plugins::OmniFlow::Plugin::_cacheSet("deezer_artist_id_${normArtist}", $best->{id}, 30 * 86400) if defined $best->{id} && $best->{id} =~ /^\d+$/;
         delete $popularityFetchInFlight{$ck};
         Plugins::OmniFlow::Plugin::_log()->debug(sprintf(
             'Cached %d Deezer artist top tracks for "%s" (cand=%d, overlap=%d)',
@@ -1466,7 +1467,7 @@ sub _queueListenBrainzArtistTopFetch {
     my $localCount   = scalar(keys %{$localSample->{titles} || {}}) + scalar(keys %{$localSample->{albums} || {}});
     my $hasLocalHint = $localCount > 0 ? 1 : 0;
     my $ttlSec       = _getPopularityCacheTtlSec();
-    my $ua           = 'Lyrion-OmniFlow/1.8.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua           = 'Lyrion-OmniFlow/1.9.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $finalizeLbProbe = sub {
         my ($best) = @_;
@@ -2012,7 +2013,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.8.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.9.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -2136,7 +2137,7 @@ sub _resolveEffectiveTrackYear {
     return { year => 0, source => '', pending => 1 };
 }
 
-# v1.6.0: Cached non-blocking similar-artist lookups for Album Mode fallback (Last.fm & ListenBrainz).
+# v1.6.0 / v1.9.1: Cached non-blocking similar-artist lookups (Last.fm, Deezer keyless, & ListenBrainz).
 
 sub _getCachedSimilarArtists {
     my ($mode, $artistName, $cacheOnly) = @_;
@@ -2150,11 +2151,14 @@ sub _getCachedSimilarArtists {
     if ($mode eq 'lastfm_then_genre') {
         @sources = ('lastfm');
     }
+    elsif ($mode eq 'deezer_then_genre') {
+        @sources = ('deezer');
+    }
     elsif ($mode eq 'listenbrainz_then_genre') {
         @sources = ('listenbrainz');
     }
     else {
-        @sources = ('lastfm', 'listenbrainz');
+        @sources = ('lastfm', 'deezer', 'listenbrainz');
     }
 
     my @out;
@@ -2187,13 +2191,30 @@ sub _extractMusicBrainzArtistMbid {
     return ($id =~ /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) ? lc($id) : '';
 }
 
+sub _extractDeezerRelatedArtists {
+    my ($data) = @_;
+    return undef unless ref $data eq 'HASH' && ref $data->{data} eq 'ARRAY';
+    my @names;
+    my %seen;
+    for my $row (@{$data->{data}}) {
+        last if scalar(@names) >= 100;
+        next unless ref $row eq 'HASH';
+        my $nm = defined $row->{name} ? "$row->{name}" : '';
+        next unless length $nm;
+        my $k = lc($nm);
+        next if $seen{$k}++;
+        push @names, $nm;
+    }
+    return \@names;
+}
+
 sub _extractListenBrainzSimilarArtists {
     my ($sdata) = @_;
     return undef unless ref $sdata eq 'ARRAY';
     my @names;
     my %seen;
     for my $row (@$sdata) {
-        last if scalar(@names) >= 25;
+        last if scalar(@names) >= 100;
         next unless ref $row eq 'HASH';
         my $nm = defined $row->{name} ? $row->{name}
             : (defined $row->{artist_name} ? $row->{artist_name} : $row->{artist_credit_name});
@@ -2203,6 +2224,66 @@ sub _extractListenBrainzSimilarArtists {
         push @names, "$nm";
     }
     return \@names;
+}
+
+sub _queueListenBrainzSimilarByMbid {
+    my ($ck, $artistName, $mbid, $ua) = @_;
+    my $algo = 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
+    my $simUrl = 'https://labs.api.listenbrainz.org/similar-artists/json?artist_mbids='
+        . uri_escape_utf8($mbid)
+        . '&algorithm=' . $algo;
+    my $simHttp = Slim::Networking::SimpleAsyncHTTP->new(
+        sub {
+            my $sres = shift;
+            Plugins::OmniFlow::Plugin::_runGuarded(undef, 'ListenBrainz labs similar artists response', sub {
+                my $sdata = eval { Plugins::OmniFlow::Plugin::from_json($sres->content) };
+                my $namesRef = _extractListenBrainzSimilarArtists($sdata);
+                if (ref $namesRef eq 'ARRAY') {
+                    _cacheSet($ck, $namesRef, 30 * 86400);
+                }
+                delete $similarFetchInFlight{$ck};
+            });
+        },
+        sub {
+            delete $similarFetchInFlight{$ck};
+            Plugins::OmniFlow::Plugin::_log()->debug("ListenBrainz similar artists fetch failed for '$artistName'");
+        },
+        { timeout => 5 }
+    );
+    $simHttp->get($simUrl, 'User-Agent' => $ua);
+    return 1;
+}
+
+sub _queueDeezerRelatedById {
+    my ($ck, $artistName, $artistId) = @_;
+    my $relUrl = sprintf('https://api.deezer.com/artist/%d/related', int($artistId));
+    my $subCk = "deezer_rel_${artistId}";
+    $deezerPopInFlight{$subCk} = time();
+    push @deezerPopQueue, {
+        cacheKey => $subCk,
+        url      => $relUrl,
+        label    => "Deezer related:$artistName (#$artistId)",
+        onFail   => sub {
+            delete $similarFetchInFlight{$ck};
+        },
+        onData   => sub {
+            my ($rdata) = @_;
+            my $namesRef = _extractDeezerRelatedArtists($rdata);
+            if (ref $namesRef eq 'ARRAY') {
+                _cacheSet($ck, $namesRef, 30 * 86400);
+            }
+            delete $similarFetchInFlight{$ck};
+        },
+    };
+    if (!$deezerPopTimerActive && !$deezerPopRequestActive) {
+        my $qNow = Time::HiRes::time();
+        my $wait = 0.05;
+        my $bw = $deezerPopBackoffUntil - $qNow;
+        $wait = $bw if $bw > $wait;
+        $deezerPopTimerActive = 1;
+        Slim::Utils::Timers::setTimer(undef, $qNow + $wait, \&_processDeezerPopQueue);
+    }
+    return 1;
 }
 
 sub _queueSimilarArtistsFetch {
@@ -2226,7 +2307,7 @@ sub _queueSimilarArtistsFetch {
         $similarFetchInFlight{$ck} = $now;
         my $url = 'https://ws.audioscrobbler.com/2.0/';
         my $formBody = sprintf(
-            'method=artist.getsimilar&artist=%s&limit=25&autocorrect=1&api_key=%s&format=json',
+            'method=artist.getsimilar&artist=%s&limit=100&autocorrect=1&api_key=%s&format=json',
             uri_escape_utf8($artistName),
             uri_escape_utf8($lfmKey)
         );
@@ -2265,7 +2346,65 @@ sub _queueSimilarArtistsFetch {
         return 1;
     }
 
+    if ($src eq 'deezer') {
+        return 0 if scalar(@deezerPopQueue) >= 60;
+        my $idCk = "deezer_artist_id_${norm}";
+        my $cachedId = _cacheGet($idCk);
+        if (defined $cachedId && "$cachedId" =~ /^\d+$/) {
+            $similarFetchInFlight{$ck} = $now;
+            return _queueDeezerRelatedById($ck, $artistName, int($cachedId));
+        }
+        $similarFetchInFlight{$ck} = $now;
+        (my $qArtist = $artistName) =~ s/"/ /g;
+        $qArtist =~ s/^\s+|\s+$//g;
+        my $searchUrl = 'https://api.deezer.com/search/artist?q=' . uri_escape_utf8($qArtist) . '&limit=10';
+        $deezerPopInFlight{$ck} = $now;
+        push @deezerPopQueue, {
+            cacheKey => $ck,
+            url      => $searchUrl,
+            label    => "Deezer sim-search:$artistName",
+            onFail   => sub {
+                delete $similarFetchInFlight{$ck};
+            },
+            onData   => sub {
+                my ($sdata) = @_;
+                my $cands = _extractDeezerArtistCandidates($sdata, $norm);
+                if (!@$cands) {
+                    _cacheSet($ck, [], 7 * 86400);
+                    delete $similarFetchInFlight{$ck};
+                    return;
+                }
+                my $aid = $cands->[0]{id};
+                _cacheSet($idCk, $aid, 30 * 86400) if defined $aid && "$aid" =~ /^\d+$/;
+                _queueDeezerRelatedById($ck, $artistName, $aid);
+            },
+        };
+        if (!$deezerPopTimerActive && !$deezerPopRequestActive) {
+            my $qNow = Time::HiRes::time();
+            my $wait = 0.05;
+            my $bw = $deezerPopBackoffUntil - $qNow;
+            $wait = $bw if $bw > $wait;
+            $deezerPopTimerActive = 1;
+            Slim::Utils::Timers::setTimer(undef, $qNow + $wait, \&_processDeezerPopQueue);
+        }
+        return 1;
+    }
+
     if ($src eq 'listenbrainz') {
+        my $ua = 'Lyrion-OmniFlow/1.9.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+        my $mbidCk = "mb_artist_mbid_${norm}";
+        my $knownMbid = _cacheGet($mbidCk);
+        if (!defined $knownMbid || $knownMbid !~ /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) {
+            my $localSample = _getLocalArtistSampleData($artistName);
+            my $lm = ($localSample && $localSample->{mbid}) ? $localSample->{mbid} : '';
+            $knownMbid = $lm if $lm =~ /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        }
+        if (defined $knownMbid && $knownMbid =~ /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) {
+            $similarFetchInFlight{$ck} = $now;
+            return _queueListenBrainzSimilarByMbid($ck, $artistName, lc($knownMbid), $ua);
+        }
+
+        return 0 if $musicbrainzBackoffUntil > Time::HiRes::time();
         return 0 if $musicbrainzYearInFlight{$ck};
         return 0 if scalar(@musicbrainzYearQueue) >= 40;
         $similarFetchInFlight{$ck} = $now;
@@ -2274,16 +2413,16 @@ sub _queueSimilarArtistsFetch {
         my $mbUrl = 'https://musicbrainz.org/ws/2/artist/?query='
             . uri_escape_utf8('artist:"' . $qArtist . '"')
             . '&fmt=json&limit=1';
-        my $ua = 'Lyrion-OmniFlow/1.8.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
         push @musicbrainzYearQueue, {
-            cacheKey => $ck,
-            url      => $mbUrl,
-            label    => "artist:$artistName",
-            retries  => 0,
-            onFail   => sub {
+            cacheKey   => $ck,
+            url        => $mbUrl,
+            label      => "artist:$artistName",
+            retries    => 0,
+            maxRetries => 0,
+            onFail     => sub {
                 delete $similarFetchInFlight{$ck};
             },
-            onData   => sub {
+            onData     => sub {
                 my ($data) = @_;
                 if (ref $data ne 'HASH' || ref $data->{artists} ne 'ARRAY') {
                     delete $similarFetchInFlight{$ck};
@@ -2296,29 +2435,8 @@ sub _queueSimilarArtistsFetch {
                     delete $similarFetchInFlight{$ck};
                     return;
                 }
-                my $algo = 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
-                my $simUrl = 'https://labs.api.listenbrainz.org/similar-artists/json?artist_mbids='
-                    . uri_escape_utf8($mbid)
-                    . '&algorithm=' . $algo;
-                my $simHttp = Slim::Networking::SimpleAsyncHTTP->new(
-                    sub {
-                        my $sres = shift;
-                        Plugins::OmniFlow::Plugin::_runGuarded(undef, 'ListenBrainz labs similar artists response', sub {
-                            my $sdata = eval { Plugins::OmniFlow::Plugin::from_json($sres->content) };
-                            my $namesRef = _extractListenBrainzSimilarArtists($sdata);
-                            if (ref $namesRef eq 'ARRAY') {
-                                _cacheSet($ck, $namesRef, 30 * 86400);
-                            }
-                            delete $similarFetchInFlight{$ck};
-                        });
-                    },
-                    sub {
-                        delete $similarFetchInFlight{$ck};
-                        Plugins::OmniFlow::Plugin::_log()->debug("ListenBrainz similar artists fetch failed for '$artistName'");
-                    },
-                    { timeout => 5 }
-                );
-                $simHttp->get($simUrl, 'User-Agent' => $ua);
+                _cacheSet($mbidCk, $mbid, 30 * 86400);
+                _queueListenBrainzSimilarByMbid($ck, $artistName, $mbid, $ua);
             },
         };
         if (!$musicbrainzTimerActive && !$musicbrainzRequestActive) {

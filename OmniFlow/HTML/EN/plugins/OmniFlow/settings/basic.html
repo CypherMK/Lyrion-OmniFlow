@@ -935,6 +935,7 @@
         <option value="musicip">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_MUSICIP" | string %]</option>
         <option value="bliss">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_BLISS" | string %]</option>
         <option value="audiomuse">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_AUDIOMUSE" | string %]</option>
+        <option value="hits_mix">[% "PLUGIN_OMNIFLOW_MIX_SOURCE_HITS_MIX" | string %]</option>
       </select>
     [% END %]
 
@@ -1107,6 +1108,16 @@
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_DEDUPE_SONG_VERSIONS" desc="PLUGIN_OMNIFLOW_DEDUPE_SONG_VERSIONS_DESC" %]
       <input type="checkbox" id="pf_dedupeSongVersions" value="1">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_SONG_VERSION_PREF" desc="PLUGIN_OMNIFLOW_SONG_VERSION_PREF_DESC" %]
+      <select class="stdedit" id="pf_songVersionPreference">
+        <option value="none">[% "PLUGIN_OMNIFLOW_SVP_NONE" | string %]</option>
+        <option value="greatest_hits">[% "PLUGIN_OMNIFLOW_SVP_GREATEST_HITS" | string %]</option>
+        <option value="studio">[% "PLUGIN_OMNIFLOW_SVP_STUDIO" | string %]</option>
+        <option value="highest_rated">[% "PLUGIN_OMNIFLOW_SVP_HIGHEST_RATED" | string %]</option>
+        <option value="earliest">[% "PLUGIN_OMNIFLOW_SVP_EARLIEST" | string %]</option>
+      </select>
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN" desc="PLUGIN_OMNIFLOW_ARTIST_COOLDOWN_DESC" %]
@@ -1306,6 +1317,14 @@
         <option value="album_highlights">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_HIGHLIGHTS" | string %]</option>
         <option value="artist_highlights">[% "PLUGIN_OMNIFLOW_PLAYBACK_MODE_ARTIST_HIGHLIGHTS" | string %]</option>
       </select>
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_HITS_SIMILAR_COUNT" desc="PLUGIN_OMNIFLOW_HITS_SIMILAR_COUNT_DESC" %]
+      <input type="number" class="stdedit" id="pf_hitsSimilarCount" min="0" max="100" step="1" size="5">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_HITS_PLAYLIST_LEN" desc="PLUGIN_OMNIFLOW_HITS_PLAYLIST_LEN_DESC" %]
+      <input type="number" class="stdedit" id="pf_hitsPlaylistLength" min="5" max="500" step="1" size="5">
     [% END %]
 
     [% WRAPPER setting title="PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS" desc="PLUGIN_OMNIFLOW_ARTIST_TRACK_FOCUS_DESC" %]
@@ -1796,6 +1815,9 @@
       albumsToAdd: 1,
       albumHighlightsCount: 4,
       albumHighlightsOrder: 'album_order',
+      hitsSimilarCount: 12,
+      hitsPlaylistLength: 40,
+      songVersionPreference: 'none',
       audiomuseEngine: 'musicnn',
       audiomuseMoodSimilarity: true,
       audiomuseVocalMode: 'mixed',
@@ -1896,7 +1918,9 @@
       ['albumRepeatMaxPct', 0, 0, 100],
       ['albumsToAdd', 1, 1, 5],
       ['albumHighlightsCount', 4, 1, 12],
-      ['artistTopLimit', 5, 1, 100]
+      ['artistTopLimit', 5, 1, 100],
+      ['hitsSimilarCount', 12, 0, 100],
+      ['hitsPlaylistLength', 40, 5, 500]
     ];
 
     var stringFields = [
@@ -1931,6 +1955,7 @@
       'albumLibraryViewMode',
       'albumFallbackMode',
       'albumHighlightsOrder',
+      'songVersionPreference',
       'audiomuseEngine',
       'audiomuseVocalMode',
       'audiomuseTextQuery'
@@ -2195,6 +2220,7 @@
       var src = srcEl ? srcEl.value : 'musicip';
       var isMusicIp = src === 'musicip';
       var isAudioMuse = src === 'audiomuse';
+      var isHitsMix = src === 'hits_mix';
       setRowDisabled(['pf_style', 'pf_variety', 'pf_rejectSize', 'pf_rejectType'], !isMusicIp);
       var engEl = document.getElementById('pf_audiomuseEngine');
       var eng = engEl ? engEl.value : 'musicnn';
@@ -2208,6 +2234,7 @@
       setRowDisabled(['pf_audiomuseRadialSpread'], !isAudioMuse || !isHyp);
       setRowDisabled(['pf_audiomuseAlchemyTemp', 'pf_audiomuseAlchemySubtractExcluded'], !isAudioMuse || eng !== 'alchemy');
       setRowDisabled(['pf_audiomuseAlchemySubtractDist'], !isAlchemySub);
+      setRowDisabled(['pf_hitsSimilarCount', 'pf_hitsPlaylistLength'], !isHitsMix);
     }
 
     function updateDependentRowStates() {
@@ -2228,6 +2255,7 @@
 
       // Track-Mode-only settings are explicitly disabled when Full Albums or Album Highlights is selected.
       setRowDisabled(['pf_minDurationSec', 'pf_maxDurationSec', 'pf_dedupeSongVersions', 'pf_trackCooldown'], albumsOn);
+      setRowDisabled(['pf_songVersionPreference'], albumsOn);
       var trackOnlyNotes = document.querySelectorAll('.of-track-only-note, .of-track-only-inline');
       for (var tni = 0; tni < trackOnlyNotes.length; tni++) {
         trackOnlyNotes[tni].style.display = albumsOn ? 'block' : 'none';
@@ -3038,8 +3066,9 @@
       if (data.playbackMode === 'albums') modeTag = ' | Albums';
       else if (data.playbackMode === 'album_highlights') modeTag = ' | Album Highlights';
       else if (data.playbackMode === 'artist_highlights') modeTag = ' | Artist Highlights';
+      else if (data.mixSource === 'hits_mix') modeTag = ' | Hits Mix';
       line1.appendChild(document.createTextNode(
-        (data.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') +
+        (data.mixSource === 'bliss' ? 'Bliss Mixer' : data.mixSource === 'hits_mix' ? 'Hits Mix' : data.mixSource === 'audiomuse' ? 'AudioMuse-AI' : 'MusicIP') +
         modeTag +
         ' | Seed: ' + seedLabel + ' (' + (data.seedOrigin || 'frequent') + ')' +
         ' | ' + (data.foundCount || 0) + '/' + (data.targetCount || 50) +
