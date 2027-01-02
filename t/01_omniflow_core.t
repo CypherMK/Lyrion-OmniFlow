@@ -1465,7 +1465,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         my @missingRt = grep { !exists $rtAfter->{$_} } @legacyKeys;
         is(scalar(@missingRt), 0, 'round-trip preserves all ' . scalar(@legacyKeys) . ' _buildLegacyProfile keys (missing: ' . join(',', @missingRt) . ')');
 
-        my $shippedJson = '[{"id":"default","name":"Default Flow","mixSource":"musicip","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.5,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2,"minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2}]';
+        my $shippedJson = '[{"id":"default","name":"Default Flow","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"focus","name":"Focus","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludedTracks":"","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"discovery","name":"Discovery","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":2,"journeyMode":"drift","driftStrength":45,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2}]';
         my $shippedRaw = eval { Plugins::OmniFlow::Plugin::from_json($shippedJson) } || [];
         my %shippedKeySet;
         for my $sp (@$shippedRaw) {
@@ -6161,7 +6161,7 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     my $unrDenyState = {
         client          => MockClient->new('unr_deny_cli', 'UnrDeny'),
         cb              => sub { $unrDenyUrls = $_[1]; },
-        profile         => { playbackMode => 'albums', albumsToAdd => 1, albumMinTracks => 3, albumMaxTracks => 25, albumFallbackMode => 'off', minRating => 60, unratedMode => 'ratio', unratedRatioCount => 1, unratedRatioInterval => 4, popularityMode => 'off', tasteSource => 'off' },
+        profile         => { playbackMode => 'albums', albumsToAdd => 1, albumMinTracks => 3, albumMaxTracks => 25, albumFallbackMode => 'off', fallbackBehavior => 'stop_strict', minRating => 60, unratedMode => 'ratio', unratedRatioCount => 1, unratedRatioInterval => 4, popularityMode => 'off', tasteSource => 'off' },
         seeds           => [$fbSeed],
         seedAlbumKey    => Plugins::OmniFlow::Albums::_albumIdentity($fbSeed),
         albumMode       => 1,
@@ -6172,7 +6172,43 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
         selected        => [],
     };
     Plugins::OmniFlow::Albums::_finalizeAlbumSelection($unrDenyState);
-    is(scalar(@{$unrDenyUrls || []}), 0, 'v1.6.3 unratedMode=ratio ignores unratedSlots on disallowed albumRoundIndex');
+    is(scalar(@{$unrDenyUrls || []}), 0, 'v1.6.3 unratedMode=ratio ignores unratedSlots on disallowed albumRoundIndex under stop_strict');
+
+    # 7b. Album Mode non-strict unratedMode=ratio falls back to unrated album when round would otherwise be empty (never picks low-rated album)
+    my @lowOnly = map { MockTrack->new(id => 9955 + $_, url => "file:///music/LowR/$_.flac", title => "LR$_", artist => 'LowArt', album => 'LowLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200, rating => 40) } (1 .. 3);
+    local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub {
+        my ($tr) = @_;
+        return ($tr && $tr->albumname eq 'UnrLP') ? \@unrOnly : (($tr && $tr->albumname eq 'LowLP') ? \@lowOnly : []);
+    };
+    local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub {
+        my ($urls) = @_;
+        return { map { $_ => ($_ =~ /LowR/ ? { rating => 40 } : {}) } @{$urls || []} };
+    };
+    my $unrFbUrls;
+    my $unrFbState = {
+        client          => MockClient->new('unr_fb_cli', 'UnrFb'),
+        cb              => sub { $unrFbUrls = $_[1]; },
+        profile         => { playbackMode => 'albums', albumsToAdd => 1, albumMinTracks => 3, albumMaxTracks => 25, albumFallbackMode => 'off', fallbackBehavior => 'retry_next_seed', minRating => 60, unratedMode => 'ratio', unratedRatioCount => 1, unratedRatioInterval => 10, popularityMode => 'off', tasteSource => 'off' },
+        seeds           => [$fbSeed],
+        seedAlbumKey    => Plugins::OmniFlow::Albums::_albumIdentity($fbSeed),
+        albumMode       => 1,
+        albumRoundIndex => 0,
+        albumVotes      => {
+            'id:9950' => { albumKey => 'id:9950', title => 'UnrLP', artist => 'UnrArt', repTrack => $unrOnly[0], votes => 3, scoreSum => 270, maxScore => 92, seedHits => { 0 => 1 }, voteByUrl => {} },
+            'id:9955' => { albumKey => 'id:9955', title => 'LowLP', artist => 'LowArt', repTrack => $lowOnly[0], votes => 3, scoreSum => 290, maxScore => 98, seedHits => { 0 => 1 }, voteByUrl => {} },
+        },
+        skipStats       => {},
+        selected        => [],
+    };
+    Plugins::OmniFlow::Albums::_finalizeAlbumSelection($unrFbState);
+    my @unrFbAlbs = map { $_->{title} } @{$unrFbState->{selectedAlbumBlocks} || []};
+    is(scalar(@unrFbAlbs), 1, 'v1.8.0 Album Mode unratedMode=ratio falls back to unrated album when round would be empty');
+    is($unrFbAlbs[0], 'UnrLP', 'v1.8.0 Album Mode ratio fallback selects unrated album and never low-rated album');
+    local *Plugins::OmniFlow::Albums::_getAlbumTracks = sub {
+        my ($tr) = @_;
+        return ($tr && $tr->albumname eq 'UnrLP') ? \@unrOnly : [];
+    };
+    local *Plugins::OmniFlow::Filters::_batchFetchPersistentMeta = sub { return {}; };
 
     # 8. Multi-album unratedMode=ratio caps unrated albums per batch (max 1 for 1-in-4 with albumsToAdd=3)
     my @mUnr1 = map { MockTrack->new(id => 9960 + $_, url => "file:///music/MUnr1/$_.flac", title => "MU1_$_", artist => 'UnrOne', album => 'UnrOneLP', disc => 1, tracknum => $_, genre => 'Rock', secs => 200) } (1 .. 2);
@@ -6378,6 +6414,247 @@ is($dedupe_state->{skipStats}{cooldown}, 0, 'dedupeSongVersions does not inflate
     );
     Plugins::OmniFlow::Albums::_reorderAlbumsByRatingBias(\@mixMet, 80, { ratedTotal => 10, ratedHigh => 5 }, 30);
     is(join(',', map { $_->{title} } @mixMet), 'LowTop,Fav2nd', 'v1.6.4 rating quota met preserves higher-ranked lower-rated album without forcing swap');
+}
+
+# --- v1.8.0 EZ Mode: 7-level Popular <-> Adventurous presets, MusiCNN baseline, upgrade safety, and Live DSTM endpoint ---
+{
+    ok(defined &Plugins::OmniFlow::EzMode::clampLevel, 'v1.8.0 EzMode::clampLevel exists');
+    is(Plugins::OmniFlow::EzMode::clampLevel(undef), 4, 'v1.8.0 clampLevel(undef) defaults to 4');
+    is(Plugins::OmniFlow::EzMode::clampLevel(''), 4, 'v1.8.0 clampLevel("") defaults to 4');
+    is(Plugins::OmniFlow::EzMode::clampLevel(0), 1, 'v1.8.0 clampLevel(0) clamps to 1');
+    is(Plugins::OmniFlow::EzMode::clampLevel(9), 7, 'v1.8.0 clampLevel(9) clamps to 7');
+
+    my $presets = Plugins::OmniFlow::EzMode::getPresets();
+    is(scalar(keys %$presets), 7, 'v1.8.0 EzMode exposes all 7 preset levels');
+    for my $lvl (1 .. 7) {
+        is($presets->{$lvl}{audiomuseEngine}, 'musicnn', "v1.8.0 EZ level $lvl keeps AudioMuse MusiCNN baseline");
+        is($presets->{$lvl}{audiomuseVocalMode}, 'mixed', "v1.8.0 EZ level $lvl keeps mixed vocal mode");
+    }
+    is($presets->{1}{minRating}, 60, 'v1.8.0 EZ level 1 enforces 3* (60) minimum rating floor');
+    is($presets->{1}{unratedMode}, 'ratio', 'v1.8.0 EZ level 1 uses ratio unrated mode so unrated libraries still play');
+    is($presets->{1}{unratedRatioInterval}, 10, 'v1.8.0 EZ level 1 mixes 1/10 unrated tracks');
+    is($presets->{1}{popularityMode}, 'only', 'v1.8.0 EZ level 1 uses hits only');
+    is($presets->{1}{audiomuseMoodSimilarity}, 1, 'v1.8.0 EZ level 1 enables mood similarity');
+    is($presets->{2}{minRating}, 60, 'v1.8.0 EZ level 2 enforces 3* (60) minimum rating floor');
+    is($presets->{2}{unratedMode}, 'ratio', 'v1.8.0 EZ level 2 uses ratio unrated mode');
+    is($presets->{4}{minRating}, 60, 'v1.8.0 EZ level 4 uses 3* rating floor');
+    is($presets->{4}{unratedRatioInterval}, 5, 'v1.8.0 EZ level 4 mixes 1/5 unrated tracks');
+    is($presets->{4}{journeyMode}, 'drift', 'v1.8.0 EZ level 4 uses gradual drift');
+    is($presets->{7}{minRating}, 0, 'v1.8.0 EZ level 7 removes minimum rating floor');
+    is($presets->{7}{unratedMode}, 'allow', 'v1.8.0 EZ level 7 allows all unrated tracks');
+    is($presets->{7}{artistTrackFocus}, 'deep_cuts', 'v1.8.0 EZ level 7 focuses on deep cuts');
+    is($presets->{7}{audiomuseMoodSimilarity}, 0, 'v1.8.0 EZ level 7 disables strict mood similarity');
+    for my $lvl (1 .. 7) {
+        ok($presets->{$lvl}{unratedMode} ne 'exclude', "v1.8.0 EZ level $lvl never excludes all unrated tracks");
+    }
+
+    # Existing/legacy profiles upgrading from <=1.7.0 never force EZ Mode on
+    my $legacy = Plugins::OmniFlow::Plugin::_buildLegacyProfile();
+    is($legacy->{ezMode}, 0, 'v1.8.0 legacy profile keeps ezMode disabled on upgrade');
+    is($legacy->{ezLevel}, 4, 'v1.8.0 legacy profile defaults ezLevel to 4');
+
+    # Sanitizing a profile with ezMode enabled reapplies the preset
+    my $sanEz = Plugins::OmniFlow::Plugin::_sanitizeProfile({
+        id        => 'ez_test',
+        name      => 'EZ Test',
+        ezMode    => 1,
+        ezLevel   => 6,
+        minRating => 80,
+        mixSource => 'audiomuse',
+    });
+    is($sanEz->{ezMode}, 1, 'v1.8.0 sanitized EZ profile preserves ezMode=1');
+    is($sanEz->{ezLevel}, 6, 'v1.8.0 sanitized EZ profile keeps level 6');
+    is($sanEz->{minRating}, 40, 'v1.8.0 sanitized EZ profile overwrites minRating with level 6 preset');
+    is($sanEz->{mixSource}, 'audiomuse', 'v1.8.0 sanitized EZ profile preserves user mixSource');
+    is($sanEz->{audiomuseEngine}, 'musicnn', 'v1.8.0 sanitized EZ profile applies MusiCNN baseline');
+
+    # Disabling EZ Mode keeps the EZ-populated values intact
+    my $sanOff = Plugins::OmniFlow::Plugin::_sanitizeProfile({
+        id        => 'ez_test',
+        name      => 'EZ Test',
+        ezMode    => 0,
+        ezLevel   => 6,
+        minRating => 40,
+        artistTrackFocus => 'deep_cuts',
+    });
+    is($sanOff->{ezMode}, 0, 'v1.8.0 turning off EZ Mode stores ezMode=0');
+    is($sanOff->{minRating}, 40, 'v1.8.0 turning off EZ Mode preserves populated minRating');
+    is($sanOff->{artistTrackFocus}, 'deep_cuts', 'v1.8.0 turning off EZ Mode preserves populated focus');
+
+    # Live DSTM endpoint: GET returns 405, POST updates player active profile + top-level default prefs
+    my $ezClient = MockClient->new('aa:bb:cc:11:22:99', 'Office');
+    local @main::CLIENTS = ($ezClient);
+    local $main::PREFS{defaultProfileId} = 'default';
+    local $main::PREFS{playerProfilesJson} = '{"aa:bb:cc:11:22:99":"default"}';
+    local $main::PREFS{profilesJson} = '[{"id":"default","name":"Default Flow","mixSource":"audiomuse","ezMode":0,"ezLevel":4,"minRating":60}]';
+
+    my $ezGetRes = MockWebResponse->new;
+    Plugins::OmniFlow::Plugin::_handleWebProfileEz($ezClient, {}, undef, MockHttpConn->new('GET'), $ezGetRes);
+    is($ezGetRes->code, 405, 'v1.8.0 _handleWebProfileEz rejects GET with HTTP 405');
+
+    my $ezPostRes = MockWebResponse->new;
+    my $ezPostBody = Plugins::OmniFlow::Plugin::_handleWebProfileEz(
+        $ezClient,
+        { player => 'aa:bb:cc:11:22:99', ezMode => '1', ezLevel => '7' },
+        undef,
+        MockHttpConn->new('POST'),
+        $ezPostRes
+    );
+    is($ezPostRes->code, 200, 'v1.8.0 _handleWebProfileEz POST succeeds with HTTP 200');
+    ok(ref $ezPostBody eq 'SCALAR' && $$ezPostBody =~ /"status":"ok"/ && $$ezPostBody =~ /"ezMode":(?:1|true)/ && $$ezPostBody =~ /"ezLevel":7/,
+        'v1.8.0 _handleWebProfileEz returns updated ezMode and ezLevel');
+
+    my $feedAfterEz = Plugins::OmniFlow::Plugin::getLiveDstmFeed('aa:bb:cc:11:22:99');
+    is($feedAfterEz->{activeEzMode}, 1, 'v1.8.0 getLiveDstmFeed reports updated activeEzMode');
+    is($feedAfterEz->{activeEzLevel}, 7, 'v1.8.0 getLiveDstmFeed reports updated activeEzLevel');
+    is($feedAfterEz->{activeMixSource}, 'audiomuse', 'v1.8.0 getLiveDstmFeed reports activeMixSource');
+    is($main::PREFS{minRating}, 0, 'v1.8.0 updating default profile via Live EZ syncs top-level minRating');
+
+    # ezBackup preserves manual settings (e.g. AudioMuse CLAP engine + prompt + minRating) across EZ ON -> level change -> EZ OFF
+    {
+        local $main::PREFS{defaultProfileId} = 'default';
+        local $main::PREFS{playerProfilesJson} = '{"aa:bb:cc:11:22:99":"default"}';
+        local $main::PREFS{profilesJson} = '[{"id":"default","name":"Default Flow","mixSource":"audiomuse","ezMode":0,"ezLevel":4,"minRating":70,"audiomuseEngine":"clap","audiomuseTextQuery":"warm late night jazz"}]';
+
+        my $onRes = Plugins::OmniFlow::EzMode::setProfileEzSettings({
+            player  => 'aa:bb:cc:11:22:99',
+            ezMode  => 1,
+            ezLevel => 4,
+        });
+        is($onRes->{ezMode}, 1, 'v1.8.0 ezBackup test enables EZ Mode');
+        is($main::PREFS{audiomuseEngine}, 'musicnn', 'v1.8.0 enabling EZ applies MusiCNN to default prefs');
+        is($main::PREFS{audiomuseTextQuery}, '', 'v1.8.0 enabling EZ clears CLAP prompt on active profile');
+
+        # Switching level while EZ is active preserves original ezBackup & survives _sanitizeProfile
+        Plugins::OmniFlow::EzMode::setProfileEzSettings({
+            player  => 'aa:bb:cc:11:22:99',
+            ezMode  => 1,
+            ezLevel => 6,
+        });
+        my $midProfiles = Plugins::OmniFlow::Plugin::_getProfiles();
+        is($midProfiles->[0]{ezBackup}{audiomuseEngine}, 'clap', 'v1.8.0 _sanitizeProfile retains ezBackup AudioMuse engine across level changes');
+        is($midProfiles->[0]{ezBackup}{audiomuseTextQuery}, 'warm late night jazz', 'v1.8.0 _sanitizeProfile retains ezBackup CLAP text query');
+
+        my $offRes = Plugins::OmniFlow::EzMode::setProfileEzSettings({
+            player => 'aa:bb:cc:11:22:99',
+            ezMode => 0,
+        });
+        is($offRes->{ezMode}, 0, 'v1.8.0 disabling EZ Mode succeeds');
+        is($offRes->{restored}, 1, 'v1.8.0 disabling EZ Mode reports restored=1');
+        is($offRes->{profile}{minRating}, 70, 'v1.8.0 disabling EZ Mode restores manual minRating');
+        is($offRes->{profile}{audiomuseEngine}, 'clap', 'v1.8.0 disabling EZ Mode restores manual AudioMuse engine');
+        is($offRes->{profile}{audiomuseTextQuery}, 'warm late night jazz', 'v1.8.0 disabling EZ Mode restores manual CLAP prompt');
+        is($main::PREFS{minRating}, 70, 'v1.8.0 disabling EZ Mode restores top-level minRating pref');
+        is($main::PREFS{audiomuseEngine}, 'clap', 'v1.8.0 disabling EZ Mode restores top-level AudioMuse engine pref');
+        is($main::PREFS{audiomuseTextQuery}, 'warm late night jazz', 'v1.8.0 disabling EZ Mode restores top-level CLAP prompt pref');
+    }
+
+    # Empty popularity cache: EZ Level 1 and Level 2 fail open during warmup instead of rejecting to 0 tracks
+    my $emptyPopCache = Slim::Utils::Cache->new('omniflow');
+    for my $lvl (1, 2) {
+        local $emptyPopCache->{store} = {};
+        local $main::NEXT_HTTP_BODY = '{"data":[]}';
+        my $ecSeed = MockTrack->new(url => 'file:///music/Jazz/SeedHit.flac', title => 'Seed Hit', artist => 'Bill Withers', genre => 'Jazz', secs => 220);
+        my $ecCand = MockTrack->new(url => 'file:///music/Jazz/WarmupCand.flac', title => 'Warmup Candidate', artist => 'Nina Simone', genre => 'Jazz', secs => 210);
+        local $main::MOCK_PERSISTENT{$ecCand->url} = { rating => 85 };
+        my $ecProf = Plugins::OmniFlow::EzMode::applyPreset(Plugins::OmniFlow::Plugin::_buildLegacyProfile(), $lvl);
+        my @ecDelivered;
+        my $ecState = {
+            client => $ezClient,
+            cb => sub { my ($c, $tracks) = @_; push @ecDelivered, @$tracks if $tracks; },
+            finalized => 0,
+            dryRun => 1,
+            profile => $ecProf,
+            libraryId => '',
+            seeds => [$ecSeed],
+            attempt => 0,
+            maxRetries => 0,
+            wanted => 2,
+            unratedSlots => 0,
+            selected => [],
+            fallbackUnrated => [],
+            seenUrls => { $ecSeed->url => 1 },
+            skipStats => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, artistFocus => 0, cooldown => 0 },
+        };
+        Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+            $ecState, $ecSeed,
+            [{ lmsPath => '/music/Jazz/WarmupCand.flac', url => $ecCand->url, track => $ecCand }],
+            'MusicIP'
+        );
+        Plugins::OmniFlow::Plugin::_finalizeSelection($ecState);
+        is($ecState->{skipStats}{notPopular}, 0, "v1.8.0 EZ level $lvl fails open with empty popularity cache (0 notPopular skips)");
+        is(scalar(@{$ecState->{selected}}), 1, "v1.8.0 EZ level $lvl selects eligible track even with empty popularity cache");
+    }
+
+    # Unrated-only library regression: EZ L1/L2 (artist_hits + ratio), L6 (deep_cuts + 1/2 ratio), and manual artist_hits + ratio
+    # must never deadlock at 0 (or short on L6), while stop_strict stays 0 and low-rated tracks (< minRating) stay blocked.
+    {
+        my $uSeed = MockTrack->new(url => 'file:///music/Pop/UnrSeed.flac', title => 'Unr Seed', artist => 'Unknown Seed', genre => 'Pop', secs => 200);
+        my $uC1   = MockTrack->new(url => 'file:///music/Pop/UnrC1.flac',   title => 'Unr Cand 1', artist => 'Unknown Artist One', genre => 'Pop', secs => 210);
+        my $uC2   = MockTrack->new(url => 'file:///music/Pop/UnrC2.flac',   title => 'Unr Cand 2', artist => 'Unknown Artist Two', genre => 'Pop', secs => 215);
+        my $uLow  = MockTrack->new(url => 'file:///music/Pop/LowCand.flac', title => 'Low Rated', artist => 'Unknown Artist Three', genre => 'Pop', secs => 205);
+        local $main::MOCK_PERSISTENT{$uLow->url} = { rating => 40 };
+        local $main::NEXT_HTTP_BODY = '{"data":[]}';
+        local $emptyPopCache->{store} = {};
+        my $runUnrCase = sub {
+            my ($prof, $slots, $dry) = @_;
+            my @deliv;
+            my $st = {
+                client                     => $ezClient,
+                cb                         => sub { my ($c, $tracks) = @_; push @deliv, @$tracks if $tracks; },
+                finalized                  => 0,
+                dryRun                     => ($dry ? 1 : 0),
+                profile                    => $prof,
+                libraryId                  => '',
+                seeds                      => [$uSeed],
+                attempt                    => 0,
+                maxRetries                 => 0,
+                wanted                     => 2,
+                unratedSlots               => $slots,
+                selected                   => [],
+                fallbackUnrated            => [],
+                deferredArtistFocusRated   => [],
+                deferredArtistFocusUnrated => [],
+                seenUrls                   => { $uSeed->url => 1 },
+                skipStats                  => { lines => 0, dups => 0, notInDb => 0, libraryView => 0, genre => 0, excluded => 0, duration => 0, repeatDays => 0, songVersion => 0, unrated => 0, unratedNoSlot => 0, ratingLow => 0, notPopular => 0, artistFocus => 0, cooldown => 0 },
+            };
+            Plugins::OmniFlow::Plugin::_evaluateCandidateTracks(
+                $st, $uSeed,
+                [
+                    { lmsPath => '/music/Pop/LowCand.flac', url => $uLow->url, track => $uLow },
+                    { lmsPath => '/music/Pop/UnrC1.flac',   url => $uC1->url,  track => $uC1 },
+                    { lmsPath => '/music/Pop/UnrC2.flac',   url => $uC2->url,  track => $uC2 },
+                ],
+                'MusicIP'
+            );
+            Plugins::OmniFlow::Plugin::_finalizeSelection($st);
+            return ($st, \@deliv);
+        };
+        for my $lvl (1, 2) {
+            my $p = Plugins::OmniFlow::EzMode::applyPreset(Plugins::OmniFlow::Plugin::_buildLegacyProfile(), $lvl);
+            $p->{artistCooldown} = 0; $p->{albumCooldown} = 0; $p->{trackCooldown} = 0; $p->{genreCooldown} = 0;
+            my ($st) = $runUnrCase->($p, 0, 0);
+            is(scalar(@{$st->{selected}}), 2, "v1.8.0 EZ level $lvl fills 2 tracks on unrated library (no artist_hits+ratio deadlock)");
+            ok(!(grep { $_->url eq $uLow->url } @{$st->{selected}}), "v1.8.0 EZ level $lvl never selects low-rated track during unrated fallback");
+        }
+        my $p6 = Plugins::OmniFlow::EzMode::applyPreset(Plugins::OmniFlow::Plugin::_buildLegacyProfile(), 6);
+        $p6->{artistCooldown} = 0; $p6->{albumCooldown} = 0; $p6->{trackCooldown} = 0; $p6->{genreCooldown} = 0;
+        my ($st6) = $runUnrCase->($p6, 1, 0);
+        is(scalar(@{$st6->{selected}}), 2, 'v1.8.0 EZ level 6 fills 2 tracks (not 1) on unrated library');
+
+        my $pMan = {
+            %{Plugins::OmniFlow::Plugin::_buildLegacyProfile()},
+            minRating => 60, unratedMode => 'ratio', unratedRatioCount => 1, unratedRatioInterval => 5,
+            artistTrackFocus => 'artist_hits', artistTopLimit => 5, popularityMode => 'off',
+            fallbackBehavior => 'retry_next_seed',
+            artistCooldown => 0, albumCooldown => 0, trackCooldown => 0, genreCooldown => 0,
+        };
+        my ($stMan) = $runUnrCase->($pMan, 0, 0);
+        is(scalar(@{$stMan->{selected}}), 2, 'v1.8.0 manual artist_hits+ratio fills 2 tracks on unrated library');
+        my $pStrict = { %$pMan, fallbackBehavior => 'stop_strict' };
+        my ($stStrict) = $runUnrCase->($pStrict, 0, 0);
+        is(scalar(@{$stStrict->{selected}}), 0, 'v1.8.0 manual artist_hits+ratio under stop_strict stays at 0 tracks');
+    }
 }
 
 print "1..$tests\n";

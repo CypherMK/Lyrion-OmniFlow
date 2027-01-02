@@ -262,39 +262,84 @@
     opacity: 1 !important;
   }
   .of-range-wrap {
-    max-width: 320px;
+    width: 100%;
+    max-width: 420px;
     display: block;
+    box-sizing: border-box;
+  }
+  .of-ez-range-wrap {
+    max-width: 520px;
   }
   .of-range-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
+    width: 100%;
+  }
+  .of-ez-range-wrap .of-range-row {
+    align-items: flex-start;
+  }
+  .of-range-track-col {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
   }
   .of-range {
     flex: 1 1 auto;
-    min-width: 140px;
+    display: block;
+    width: 100%;
+    min-width: 120px;
     margin: 0;
     padding: 0;
     accent-color: var(--active-color, #2563eb);
     background: transparent;
     cursor: pointer;
+    box-sizing: border-box;
   }
   .of-range-val {
     flex: 0 0 auto;
+    min-width: 36px;
+    text-align: right;
     font-size: 12px;
     font-weight: 600;
+    line-height: 1.4;
     color: var(--text-color, #0f172a);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  .of-range-scale {
-    display: flex;
-    justify-content: space-between;
-    font-size: 10px;
+  .of-settings .of-range-scale {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+    font-size: 11px;
+    line-height: 1.3;
     color: var(--text-color, #64748b);
-    opacity: 0.7;
-    margin-top: 2px;
-    max-width: 185px;
+    opacity: 0.78;
+    margin-top: 4px;
+    padding-right: 48px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .of-settings .of-range-track-col .of-range-scale {
+    padding-right: 0;
+  }
+  .of-settings .of-range-scale > span:first-child {
+    text-align: left;
+  }
+  .of-settings .of-range-scale > span:nth-child(2):not(:last-child) {
+    text-align: center;
+    white-space: nowrap;
+  }
+  .of-settings .of-range-scale > span:last-child {
+    grid-column: 3;
+    text-align: right;
+  }
+  .of-ez-summary {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    opacity: 0.86;
   }
   button.of-btn,
   .of-btn,
@@ -654,6 +699,42 @@
   .of-live-track-main {
     flex: 1 1 280px;
   }
+  .of-ez-note {
+    margin: 4px 0 8px 0;
+    padding: 7px 10px;
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    background: rgba(59, 130, 246, 0.08);
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-color, #1e293b);
+  }
+  .of-ez-banner {
+    display: none;
+    margin: 6px 0 10px 0;
+    padding: 7px 10px;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.12);
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-color, #065f46);
+  }
+  .of-live-ez-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 6px 0 10px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color, #cbd5e1);
+    border-radius: 5px;
+    background: var(--popup-background-color, #f8fafc);
+    font-size: 12px;
+  }
+  .of-live-ez-bar .of-range {
+    max-width: 170px;
+  }
 </style>
 
   <input type="hidden" name="pref_defaultProfileId" id="defaultProfileId" value="[% prefs.defaultProfileId | html %]">
@@ -767,6 +848,17 @@
     data-bias-rating-effect="[% "PLUGIN_OMNIFLOW_BIAS_RATING_EFFECT" | string | html %]"
     data-bias-rating-hint="[% "PLUGIN_OMNIFLOW_RATING_BIAS_PCT_HINT" | string | html %]"
     data-bias-weight-hint="[% "PLUGIN_OMNIFLOW_BIAS_WEIGHT_HINT" | string | html %]"
+    data-ez-off="[% "PLUGIN_OMNIFLOW_EZ_OFF" | string | html %]"
+    data-ez-turn-on="[% "PLUGIN_OMNIFLOW_EZ_TURN_ON" | string | html %]"
+    data-ez-turn-off="[% "PLUGIN_OMNIFLOW_EZ_TURN_OFF" | string | html %]"
+    data-ez-updated="[% "PLUGIN_OMNIFLOW_EZ_UPDATED" | string | html %]"
+    data-ez-lvl-1="[% "PLUGIN_OMNIFLOW_EZ_LVL_1" | string | html %]"
+    data-ez-lvl-2="[% "PLUGIN_OMNIFLOW_EZ_LVL_2" | string | html %]"
+    data-ez-lvl-3="[% "PLUGIN_OMNIFLOW_EZ_LVL_3" | string | html %]"
+    data-ez-lvl-4="[% "PLUGIN_OMNIFLOW_EZ_LVL_4" | string | html %]"
+    data-ez-lvl-5="[% "PLUGIN_OMNIFLOW_EZ_LVL_5" | string | html %]"
+    data-ez-lvl-6="[% "PLUGIN_OMNIFLOW_EZ_LVL_6" | string | html %]"
+    data-ez-lvl-7="[% "PLUGIN_OMNIFLOW_EZ_LVL_7" | string | html %]"
     data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]">
   </div>
 
@@ -787,6 +879,32 @@
         <button type="button" class="stdclick" id="ofDelProfileBtn">[% "PLUGIN_OMNIFLOW_PROFILES_DELETE" | string %]</button>
       </span>
     [% END %]
+
+    <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_EZ" | string %]</h2>
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EZ_ENABLE" desc="PLUGIN_OMNIFLOW_EZ_ENABLE_DESC" %]
+      <input type="checkbox" id="pf_ezMode" value="1">
+    [% END %]
+
+    [% WRAPPER setting title="PLUGIN_OMNIFLOW_EZ_LEVEL" desc="PLUGIN_OMNIFLOW_EZ_LEVEL_DESC" %]
+      <div class="of-range-wrap of-ez-range-wrap">
+        <div class="of-range-row">
+          <div class="of-range-track-col">
+            <input type="range" class="of-range" id="pf_ezLevel" min="1" max="7" step="1" value="4">
+            <div class="of-range-scale">
+              <span>1 &middot; [% "PLUGIN_OMNIFLOW_EZ_SCALE_POP" | string %]</span>
+              <span>4</span>
+              <span>7 &middot; [% "PLUGIN_OMNIFLOW_EZ_SCALE_ADV" | string %]</span>
+            </div>
+          </div>
+          <span class="of-range-val" id="ofEzLevelLabel">4/7</span>
+        </div>
+        <div class="of-hint of-ez-summary" id="ofEzLevelSummary"></div>
+      </div>
+    [% END %]
+
+    <div class="of-ez-note">[% "PLUGIN_OMNIFLOW_EZ_MIXER_NOTE" | string %]</div>
+    <div id="ofEzLockedBanner" class="of-ez-banner">[% "PLUGIN_OMNIFLOW_EZ_LOCKED_HINT" | string %]</div>
 
     <h2 class="of-section-title">[% "PLUGIN_OMNIFLOW_SEC_LIBRARY" | string %]</h2>
 
@@ -1428,6 +1546,15 @@
         </label>
         <span id="ofLiveStatus" class="of-hint" style="display:inline-block;margin-top:0;"></span>
       </div>
+      <div id="ofLiveEzBar" class="of-live-ez-bar">
+        <strong>[% "PLUGIN_OMNIFLOW_SEC_EZ" | string %]</strong>
+        <span id="ofLiveEzProfile" class="of-hint" style="display:inline-block;margin-top:0;"></span>
+        <span class="of-hint" style="display:inline-block;margin-top:0;">[% "PLUGIN_OMNIFLOW_EZ_SCALE_POP" | string %]</span>
+        <input type="range" class="of-range" id="ofLiveEzRange" min="1" max="7" step="1" value="4">
+        <span class="of-hint" style="display:inline-block;margin-top:0;">[% "PLUGIN_OMNIFLOW_EZ_SCALE_ADV" | string %]</span>
+        <span id="ofLiveEzLabel" class="of-range-val"></span>
+        <button type="button" class="of-mini-btn" id="ofLiveEzEnableBtn" style="display:none;">[% "PLUGIN_OMNIFLOW_EZ_TURN_ON" | string %]</button>
+      </div>
       <div id="ofLiveActionStatus" class="of-status-inline" style="display:none;"></div>
       <div id="ofLiveFeedList"></div>
     </div>
@@ -1546,6 +1673,19 @@
       biasRatingEffect: (i18nEl && i18nEl.getAttribute('data-bias-rating-effect')) || '~{step} in 10 rated tracks',
       biasRatingHint: (i18nEl && i18nEl.getAttribute('data-bias-rating-hint')) || 'Slide from None (off) to Strong.',
       biasWeightHint: (i18nEl && i18nEl.getAttribute('data-bias-weight-hint')) || '10 steps from None to Strong.',
+      ezOff: (i18nEl && i18nEl.getAttribute('data-ez-off')) || 'Manual / EZ Off',
+      ezTurnOn: (i18nEl && i18nEl.getAttribute('data-ez-turn-on')) || 'Enable EZ Mode (Balanced)',
+      ezTurnOff: (i18nEl && i18nEl.getAttribute('data-ez-turn-off')) || 'Turn off EZ Mode',
+      ezUpdated: (i18nEl && i18nEl.getAttribute('data-ez-updated')) || 'EZ Mode updated',
+      ezLvl: {
+        1: (i18nEl && i18nEl.getAttribute('data-ez-lvl-1')) || '1/7 Greatest Hits',
+        2: (i18nEl && i18nEl.getAttribute('data-ez-lvl-2')) || '2/7 Crowd Pleasers',
+        3: (i18nEl && i18nEl.getAttribute('data-ez-lvl-3')) || '3/7 Familiar Flow',
+        4: (i18nEl && i18nEl.getAttribute('data-ez-lvl-4')) || '4/7 Balanced',
+        5: (i18nEl && i18nEl.getAttribute('data-ez-lvl-5')) || '5/7 Curated Discovery',
+        6: (i18nEl && i18nEl.getAttribute('data-ez-lvl-6')) || '6/7 Crate Digger',
+        7: (i18nEl && i18nEl.getAttribute('data-ez-lvl-7')) || '7/7 Deep Exploration'
+      },
       reasonDups: (i18nEl && i18nEl.getAttribute('data-reason-dups')) || 'Duplicate candidate'
     };
     var testTabActive = false;
@@ -1565,9 +1705,28 @@
     var liveOpenTop5 = {};
     var lastLiveFeedSig = '';
 
+    var OF_EZ_PRESETS = {
+  1: {"minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":10,"popularityMode":"only","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"artist_hits","artistTopLimit":5,"ratingBiasTarget":80,"ratingBiasPct":80,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"higher","playCountBiasStrength":40,"addedBiasMode":"off","addedBiasStrength":0,"journeyMode":"off","driftStrength":10,"seedJumpInterval":15,"mixSize":40,"style":180,"variety":1,"mixGenre":1,"fallbackBehavior":"retry_next_seed","maxRetries":3,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":1,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":0,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":0,"audiomuseAlchemySubtractDist":0.2},
+  2: {"minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":8,"popularityMode":"only","popularityStrictness":"relaxed","popularitySource":"auto","artistTrackFocus":"artist_hits","artistTopLimit":10,"ratingBiasTarget":80,"ratingBiasPct":60,"lastPlayedBiasMode":"least_recent","lastPlayedBiasStrength":10,"playCountBiasMode":"higher","playCountBiasStrength":20,"addedBiasMode":"off","addedBiasStrength":0,"journeyMode":"off","driftStrength":15,"seedJumpInterval":12,"mixSize":45,"style":165,"variety":2,"mixGenre":0,"fallbackBehavior":"retry_next_seed","maxRetries":3,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":1,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":0,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":0,"audiomuseAlchemySubtractDist":0.2},
+  3: {"minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":6,"popularityMode":"prefer","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"ratingBiasTarget":80,"ratingBiasPct":40,"lastPlayedBiasMode":"least_recent","lastPlayedBiasStrength":20,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"journeyMode":"drift","driftStrength":20,"seedJumpInterval":10,"mixSize":50,"style":150,"variety":2,"mixGenre":0,"fallbackBehavior":"retry_next_seed","maxRetries":3,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":1,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":0,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":0,"audiomuseAlchemySubtractDist":0.2},
+  4: {"minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":5,"popularityMode":"prefer","popularityStrictness":"relaxed","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"ratingBiasTarget":80,"ratingBiasPct":20,"lastPlayedBiasMode":"least_recent","lastPlayedBiasStrength":30,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"journeyMode":"drift","driftStrength":40,"seedJumpInterval":8,"mixSize":50,"style":140,"variety":3,"mixGenre":0,"fallbackBehavior":"retry_next_seed","maxRetries":3,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":1,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":0,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":0,"audiomuseAlchemySubtractDist":0.2},
+  5: {"minRating":50,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":3,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"least_recent","lastPlayedBiasStrength":40,"playCountBiasMode":"lower","playCountBiasStrength":20,"addedBiasMode":"off","addedBiasStrength":0,"journeyMode":"drift","driftStrength":65,"seedJumpInterval":6,"mixSize":65,"style":120,"variety":5,"mixGenre":0,"fallbackBehavior":"widen_variety","maxRetries":4,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":1,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":0,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":0,"audiomuseAlchemySubtractDist":0.2},
+  6: {"minRating":40,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":2,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"deep_cuts","artistTopLimit":5,"ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"least_recent","lastPlayedBiasStrength":60,"playCountBiasMode":"lower","playCountBiasStrength":50,"addedBiasMode":"off","addedBiasStrength":0,"journeyMode":"seed_jump","driftStrength":75,"seedJumpInterval":6,"mixSize":80,"style":95,"variety":7,"mixGenre":0,"fallbackBehavior":"widen_variety","maxRetries":4,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":0,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":0,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":0,"audiomuseAlchemySubtractDist":0.2},
+  7: {"minRating":0,"unratedMode":"allow","unratedRatioCount":1,"unratedRatioInterval":10,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"deep_cuts","artistTopLimit":3,"ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"least_recent","lastPlayedBiasStrength":80,"playCountBiasMode":"lower","playCountBiasStrength":70,"addedBiasMode":"off","addedBiasStrength":0,"journeyMode":"seed_jump","driftStrength":90,"seedJumpInterval":4,"mixSize":100,"style":70,"variety":9,"mixGenre":0,"fallbackBehavior":"widen_variety","maxRetries":5,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":0,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":0,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":0,"audiomuseAlchemySubtractDist":0.2}
+};
+    var OF_EZ_CONTROLLED_KEYS = ["minRating","unratedMode","unratedRatioCount","unratedRatioInterval","popularityMode","popularityStrictness","popularitySource","artistTrackFocus","artistTopLimit","ratingBiasTarget","ratingBiasPct","lastPlayedBiasMode","lastPlayedBiasStrength","playCountBiasMode","playCountBiasStrength","addedBiasMode","addedBiasStrength","journeyMode","driftStrength","seedJumpInterval","mixSize","style","variety","mixGenre","fallbackBehavior","maxRetries","audiomuseEngine","audiomuseMoodSimilarity","audiomuseVocalMode","audiomuseRadiusSimilarity","audiomuseRadialSpread","audiomuseTextQuery","audiomuseAlchemyTemp","audiomuseAlchemySubtractExcluded","audiomuseAlchemySubtractDist"];
+    var OF_EZ_CONTROL_IDS = OF_EZ_CONTROLLED_KEYS.map(function (k) { return 'pf_' + k; }).concat([
+      'ofTopLimitPreset3',
+      'ofTopLimitPreset5',
+      'ofTopLimitPreset10',
+      'ofTopLimitPreset25'
+    ]);
+
     var defaults = {
       id: 'default',
       name: 'Default Flow',
+      ezMode: false,
+      ezLevel: 4,
       mixSource: 'musicip',
       minRating: 60,
       unratedMode: 'exclude',
@@ -1777,7 +1936,7 @@
       'audiomuseTextQuery'
     ];
 
-    var boolFields = ['excludeCompilations', 'mixGenre', 'dedupeSongVersions', 'genreFamilies', 'audiomuseMoodSimilarity', 'audiomuseRadiusSimilarity', 'audiomuseAlchemySubtractExcluded'];
+    var boolFields = ['ezMode', 'excludeCompilations', 'mixGenre', 'dedupeSongVersions', 'genreFamilies', 'audiomuseMoodSimilarity', 'audiomuseRadiusSimilarity', 'audiomuseAlchemySubtractExcluded'];
 
     function getActiveIndex() {
       for (var i = 0; i < profiles.length; i++) {
@@ -1820,9 +1979,79 @@
       pf_addedBiasMode: 'off'
     };
 
+    function clampEzLevel(v) {
+      if (v === null || v === undefined || typeof v === 'boolean' || v === '') return 4;
+      var n = parseInt(v, 10);
+      if (isNaN(n)) return 4;
+      return Math.max(1, Math.min(7, n));
+    }
+
+    function ezLevelSummaryText(lvl) {
+      var l = clampEzLevel(lvl);
+      return (i18n.ezLvl && i18n.ezLvl[l]) || (l + '/7');
+    }
+
+    function updateEzDisplay(lvl, ezOn) {
+      var l = clampEzLevel(lvl);
+      var el = document.getElementById('pf_ezLevel');
+      if (el) el.value = String(l);
+      var lbl = document.getElementById('ofEzLevelLabel');
+      if (lbl) lbl.textContent = l + '/7';
+      var sum = document.getElementById('ofEzLevelSummary');
+      if (sum) sum.textContent = ezLevelSummaryText(l);
+      var banner = document.getElementById('ofEzLockedBanner');
+      if (banner) banner.style.display = ezOn ? 'block' : 'none';
+    }
+
+    function snapshotEzControlled(p) {
+      if (!p) return null;
+      var ref = OF_EZ_PRESETS[4] || {};
+      var snap = {};
+      for (var k in ref) {
+        if (Object.prototype.hasOwnProperty.call(ref, k) && p[k] !== undefined) {
+          snap[k] = p[k];
+        }
+      }
+      return snap;
+    }
+
+    function restoreEzBackup(p) {
+      if (!p || !p.ezBackup || typeof p.ezBackup !== 'object') return false;
+      var ref = OF_EZ_PRESETS[4] || {};
+      var bak = p.ezBackup;
+      for (var k in ref) {
+        if (Object.prototype.hasOwnProperty.call(ref, k) && Object.prototype.hasOwnProperty.call(bak, k)) {
+          p[k] = bak[k];
+        }
+      }
+      delete p.ezBackup;
+      return true;
+    }
+
+    function applyEzPresetToObj(p, lvl) {
+      if (!p) return;
+      var l = clampEzLevel(lvl);
+      var preset = OF_EZ_PRESETS[l] || OF_EZ_PRESETS[4];
+      if (!preset) return;
+      for (var k in preset) {
+        if (Object.prototype.hasOwnProperty.call(preset, k)) {
+          p[k] = preset[k];
+        }
+      }
+      p.ezLevel = l;
+    }
+
     function loadActiveIntoForm() {
       var p = getActive();
       if (!p) return;
+
+      p.ezMode = !!p.ezMode;
+      p.ezLevel = clampEzLevel(p.ezLevel);
+      if (p.ezMode) {
+        applyEzPresetToObj(p, p.ezLevel);
+      } else if (p.ezBackup) {
+        delete p.ezBackup;
+      }
 
       stringFields.forEach(function (key) {
         var el = document.getElementById('pf_' + key);
@@ -1852,6 +2081,7 @@
         var el = document.getElementById('pf_' + key);
         if (el) el.checked = !!p[key];
       });
+      updateEzDisplay(p.ezLevel, !!p.ezMode);
 
       var amSpreadEl = document.getElementById('pf_audiomuseRadialSpread');
       if (amSpreadEl) {
@@ -1895,8 +2125,7 @@
       updateTasteWarning();
       updatePopularityWarning();
       updateYearSourceWarning();
-      updateMixSourceControls();
-      updateDependentRowStates();
+      syncAllConditionalStates();
     }
 
     function setRowDisabled(ids, isDisabled) {
@@ -2255,6 +2484,8 @@
         var el = document.getElementById('pf_' + key);
         if (el) p[key] = !!el.checked;
       });
+      var ezLvlEl = document.getElementById('pf_ezLevel');
+      p.ezLevel = clampEzLevel(ezLvlEl ? ezLvlEl.value : p.ezLevel);
 
       var amSpreadEl = document.getElementById('pf_audiomuseRadialSpread');
       if (amSpreadEl) {
@@ -2273,6 +2504,24 @@
       }
 
       syncHidden();
+    }
+
+    function applyEzModeLocks() {
+      var ezEl = document.getElementById('pf_ezMode');
+      var ezOn = !!(ezEl && ezEl.checked);
+      setRowDisabled(['pf_ezLevel'], !ezOn);
+      var banner = document.getElementById('ofEzLockedBanner');
+      if (banner) banner.style.display = ezOn ? 'block' : 'none';
+      if (ezOn) {
+        setRowDisabled(OF_EZ_CONTROL_IDS, true);
+      }
+    }
+
+    function syncAllConditionalStates() {
+      setRowDisabled(OF_EZ_CONTROL_IDS, false);
+      updateMixSourceControls();
+      updateDependentRowStates();
+      applyEzModeLocks();
     }
 
     function renderTabs() {
@@ -2319,6 +2568,8 @@
         var next = clone(defaults);
         next.name = 'Profile ' + num;
         next.id = uniqueId('profile_' + num, map);
+        next.ezMode = true;
+        applyEzPresetToObj(next, 4);
         next.tasteSource = i18n.defaultTasteSource || 'off';
         next.tasteRange = i18n.defaultTasteRange || 'year';
         next.tasteLevel = i18n.defaultTasteLevel || 'artist';
@@ -3293,10 +3544,13 @@
         });
     }
 
+    var lastLiveFeedData = null;
+
     function buildLiveFeedSignature(data) {
       var playersSig = (data && Array.isArray(data.players))
         ? data.players.map(function (p) { return p.id + ':' + (p.name || ''); }).join(',')
         : '';
+      var ezSig = (data ? ((data.activeProfileId || '') + ':' + (data.activeEzMode ? '1' : '0') + ':' + (data.activeEzLevel || 4) + ':' + (data.dstmEnabled ? '1' : '0')) : '');
       var roundsSig = (data && Array.isArray(data.rounds))
         ? data.rounds.map(function (r) {
           var selS = (r.selected || []).map(function (t) { return t.url || ''; }).join(',');
@@ -3307,7 +3561,100 @@
           return String(r.seq || 0) + '[' + selS + '][' + topS + '][' + albSelS + '][' + albTopS + '][' + rejS + ']';
         }).join(';')
         : '';
-      return (data && data.playerId ? data.playerId : '') + '|' + playersSig + '|' + roundsSig;
+      return (data && data.playerId ? data.playerId : '') + '|' + ezSig + '|' + playersSig + '|' + roundsSig;
+    }
+
+    function syncBasicLiveEzBar(data) {
+      lastLiveFeedData = data || lastLiveFeedData;
+      var bar = document.getElementById('ofLiveEzBar');
+      var profSpan = document.getElementById('ofLiveEzProfile');
+      var rangeEl = document.getElementById('ofLiveEzRange');
+      var lblEl = document.getElementById('ofLiveEzLabel');
+      var enBtn = document.getElementById('ofLiveEzEnableBtn');
+      if (!bar || !rangeEl || !lblEl) return;
+      var d = data || lastLiveFeedData;
+      var hasActive = !!(d && d.activeProfileId);
+      bar.style.display = hasActive ? 'flex' : 'none';
+      if (!hasActive) return;
+      if (profSpan) {
+        var profObj = findProfileById(d.activeProfileId);
+        profSpan.textContent = '(' + ((profObj && profObj.name) || d.activeProfileId) + ')';
+      }
+      var ezOn = !!d.activeEzMode;
+      var lvl = clampEzLevel(d.activeEzLevel);
+      rangeEl.value = String(lvl);
+      rangeEl.disabled = !ezOn;
+      lblEl.textContent = ezOn ? ezLevelSummaryText(lvl) : i18n.ezOff;
+      if (enBtn) {
+        enBtn.style.display = 'inline-block';
+        enBtn.textContent = ezOn ? i18n.ezTurnOff : i18n.ezTurnOn;
+      }
+    }
+
+    function postBasicLiveEzUpdate(ezModeFlag, ezLevelVal) {
+      var playerSel = document.getElementById('ofLivePlayerSelect');
+      var pid = (playerSel && playerSel.value) || (lastLiveFeedData && lastLiveFeedData.playerId) || '';
+      var targetProfId = (lastLiveFeedData && lastLiveFeedData.activeProfileId) || activeId || '';
+      var lvl = clampEzLevel(ezLevelVal);
+      var bodyParts = [
+        'player=' + encodeURIComponent(pid),
+        'profileId=' + encodeURIComponent(targetProfId),
+        'ezMode=' + (ezModeFlag ? '1' : '0'),
+        'ezLevel=' + encodeURIComponent(String(lvl))
+      ];
+      var csrfToken = getCsrfToken();
+      if (csrfToken) bodyParts.push('pageAntiCSRFToken=' + encodeURIComponent(csrfToken));
+      fetch('/plugins/OmniFlow/profile/ez.json', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: bodyParts.join('&')
+      })
+        .then(parseJsonSafe)
+        .then(function (res) {
+          if (res && res.status === 'ok') {
+            var localProf = findProfileById(res.profileId || targetProfId);
+            if (localProf) {
+              var wasLocalEz = !!localProf.ezMode;
+              if (res.profile && typeof res.profile === 'object') {
+                for (var pk in res.profile) {
+                  if (Object.prototype.hasOwnProperty.call(res.profile, pk)) {
+                    localProf[pk] = res.profile[pk];
+                  }
+                }
+                localProf.ezMode = !!res.ezMode;
+                localProf.ezLevel = clampEzLevel(res.ezLevel);
+                if (!localProf.ezMode) delete localProf.ezBackup;
+              } else {
+                if (res.ezMode && !wasLocalEz) {
+                  localProf.ezBackup = snapshotEzControlled(localProf);
+                } else if (!res.ezMode && wasLocalEz) {
+                  restoreEzBackup(localProf);
+                }
+                localProf.ezMode = !!res.ezMode;
+                localProf.ezLevel = clampEzLevel(res.ezLevel);
+                if (localProf.ezMode) applyEzPresetToObj(localProf, localProf.ezLevel);
+              }
+              syncHidden();
+              if (localProf.id === activeId) loadActiveIntoForm();
+            }
+            if (lastLiveFeedData) {
+              lastLiveFeedData.activeEzMode = !!res.ezMode;
+              lastLiveFeedData.activeEzLevel = clampEzLevel(res.ezLevel);
+              syncBasicLiveEzBar(lastLiveFeedData);
+            }
+            showLiveActionStatus(i18n.ezUpdated + ': ' + (res.ezMode ? ezLevelSummaryText(res.ezLevel) : i18n.ezOff));
+            fetchLiveFeed(true);
+          } else {
+            showLiveActionStatus(i18n.testError);
+          }
+        })
+        .catch(function () {
+          showLiveActionStatus(i18n.testError);
+        });
     }
 
     function renderLiveFeed(data, forceRender) {
@@ -3316,6 +3663,7 @@
       var liveStatusEl = document.getElementById('ofLiveStatus');
       if (!listEl) return;
 
+      syncBasicLiveEzBar(data);
       var nextSig = buildLiveFeedSignature(data);
       if (!forceRender && nextSig === lastLiveFeedSig && listEl.childNodes.length > 0) {
         return;
@@ -3385,7 +3733,8 @@
         var ts = r.timestamp ? new Date(r.timestamp * 1000).toLocaleTimeString() : '';
         var seedTxt = r.seedTitle ? ((r.seedArtist ? r.seedArtist + ' - ' : '') + r.seedTitle) : '-';
         var headLine = document.createElement('span');
-        headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') + ')' + (r.explorationNote ? ' | ' + r.explorationNote : '') + ' | ' + i18n.liveSeed + ': ' + seedTxt;
+        var srcName = r.source === 'audiomuse' ? 'AudioMuse-AI' : (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP');
+        headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + srcName + ')' + (r.explorationNote ? ' | ' + r.explorationNote : '') + ' | ' + i18n.liveSeed + ': ' + seedTxt;
         head.appendChild(headLine);
 
         var selTracks = r.selected || [];
@@ -3673,16 +4022,57 @@
         }
         prevBiasModes[tid] = nextMode;
       }
+      if (tid === 'pf_ezMode') {
+        var pEz = getActive();
+        var ezChecked = !!(target && target.checked);
+        if (pEz) {
+          var wasEz = !!pEz.ezMode;
+          pEz.ezLevel = clampEzLevel(pEz.ezLevel);
+          if (ezChecked) {
+            if (!wasEz) pEz.ezBackup = snapshotEzControlled(pEz);
+            pEz.ezMode = true;
+            applyEzPresetToObj(pEz, pEz.ezLevel);
+            loadActiveIntoForm();
+          } else {
+            pEz.ezMode = false;
+            var didRestore = wasEz && restoreEzBackup(pEz);
+            if (didRestore) {
+              loadActiveIntoForm();
+            } else {
+              delete pEz.ezBackup;
+              updateEzDisplay(pEz.ezLevel, false);
+              syncAllConditionalStates();
+            }
+          }
+          syncHidden();
+        }
+        return;
+      }
+      if (tid === 'pf_ezLevel') {
+        var pLvl = getActive();
+        var nextLvl = clampEzLevel(target && target.value);
+        if (pLvl) {
+          pLvl.ezLevel = nextLvl;
+          if (pLvl.ezMode) {
+            applyEzPresetToObj(pLvl, nextLvl);
+            loadActiveIntoForm();
+          } else {
+            updateEzDisplay(nextLvl, false);
+          }
+          syncHidden();
+        }
+        return;
+      }
       try {
         readFormIntoActive();
       } catch (err) {}
       if (tid === 'pf_name') renderTabs();
       if (tid === 'pf_tasteSource') updateTasteWarning();
       if (tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_artistTrackFocus' || tid === 'pf_playbackMode') updatePopularityWarning();
-      if (tid === 'pf_mixSource' || tid === 'pf_audiomuseEngine' || tid === 'pf_audiomuseAlchemySubtractExcluded') updateMixSourceControls();
+      if (tid === 'pf_mixSource' || tid === 'pf_audiomuseEngine' || tid === 'pf_audiomuseAlchemySubtractExcluded') syncAllConditionalStates();
       if (!tid || tid === 'pf_tasteSource' || tid === 'pf_popularityMode' || tid === 'pf_popularitySource' || tid === 'pf_artistTrackFocus' || tid === 'pf_artistTopLimit' || tid === 'pf_libraryViewMode' || tid === 'pf_unratedMode' || tid === 'pf_minYear' || tid === 'pf_maxYear' || tid === 'pf_yearSource' || tid === 'pf_mixGenre' || tid === 'pf_journeyMode' || tid === 'pf_genreJourney' || tid === 'pf_ratingBiasPct' || tid === 'pf_lastPlayedBiasMode' || tid === 'pf_playCountBiasMode' || tid === 'pf_addedBiasMode' || tid === 'pf_lastPlayedBiasStrength' || tid === 'pf_playCountBiasStrength' || tid === 'pf_addedBiasStrength' || tid === 'pf_playbackMode') {
         updateYearSourceWarning();
-        updateDependentRowStates();
+        syncAllConditionalStates();
       }
       if (tid === 'pf_excludedArtists' || tid === 'pf_excludedTracks' || tid === 'pf_excludedTitleKeywords') {
         refreshExclusionButtons();
@@ -3697,18 +4087,18 @@
     }
 
     // Direct bindings on mode/toggle controls cover skins or browsers that only fire non-bubbling or deferred updates.
-    ['pf_journeyMode', 'pf_mixSource', 'pf_audiomuseEngine', 'pf_audiomuseAlchemySubtractExcluded', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_artistTrackFocus', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_lastPlayedBiasStrength', 'pf_playCountBiasStrength', 'pf_addedBiasStrength', 'pf_playbackMode'].forEach(function (ctrlId) {
+    ['pf_ezMode', 'pf_ezLevel', 'pf_journeyMode', 'pf_mixSource', 'pf_audiomuseEngine', 'pf_audiomuseAlchemySubtractExcluded', 'pf_libraryViewMode', 'pf_unratedMode', 'pf_tasteSource', 'pf_popularityMode', 'pf_popularitySource', 'pf_artistTrackFocus', 'pf_yearSource', 'pf_mixGenre', 'pf_ratingBiasPct', 'pf_lastPlayedBiasMode', 'pf_playCountBiasMode', 'pf_addedBiasMode', 'pf_lastPlayedBiasStrength', 'pf_playCountBiasStrength', 'pf_addedBiasStrength', 'pf_playbackMode'].forEach(function (ctrlId) {
       var ctrl = document.getElementById(ctrlId);
       if (!ctrl) return;
       var syncCtrl = function () {
         handleFormControlChange({ target: ctrl });
+        if (ctrlId === 'pf_ezMode' || ctrlId === 'pf_ezLevel') return;
         setTimeout(function () {
           try { readFormIntoActive(); } catch (err) {}
-          updateMixSourceControls();
           updateTasteWarning();
           updatePopularityWarning();
           updateYearSourceWarning();
-          updateDependentRowStates();
+          syncAllConditionalStates();
         }, 0);
       };
       ctrl.addEventListener('change', syncCtrl);
@@ -3717,8 +4107,7 @@
 
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('pageshow', function () {
-        updateMixSourceControls();
-        updateDependentRowStates();
+        syncAllConditionalStates();
       });
     }
 
@@ -3756,7 +4145,7 @@
         }
         readFormIntoActive();
         updateYearSourceWarning();
-        updateDependentRowStates();
+        syncAllConditionalStates();
       });
     }
 
@@ -3868,6 +4257,26 @@
     var liveAutoToggle = document.getElementById('ofLiveAutoToggle');
     if (liveAutoToggle) {
       liveAutoToggle.onchange = syncLiveAutoTimer;
+    }
+
+    var liveEzRange = document.getElementById('ofLiveEzRange');
+    if (liveEzRange) {
+      liveEzRange.addEventListener('input', function () {
+        var lblEl = document.getElementById('ofLiveEzLabel');
+        if (lblEl) lblEl.textContent = ezLevelSummaryText(liveEzRange.value);
+      });
+      liveEzRange.addEventListener('change', function () {
+        postBasicLiveEzUpdate(true, liveEzRange.value);
+      });
+    }
+
+    var liveEzEnableBtn = document.getElementById('ofLiveEzEnableBtn');
+    if (liveEzEnableBtn) {
+      liveEzEnableBtn.onclick = function () {
+        var isOn = !!(lastLiveFeedData && lastLiveFeedData.activeEzMode);
+        var curLvl = clampEzLevel(lastLiveFeedData && lastLiveFeedData.activeEzLevel);
+        postBasicLiveEzUpdate(!isOn, isOn ? curLvl : 4);
+      };
     }
 
     document.addEventListener('visibilitychange', function () {

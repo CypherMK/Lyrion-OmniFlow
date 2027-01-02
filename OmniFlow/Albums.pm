@@ -1174,6 +1174,87 @@ sub _collectLocalFallbackAlbums {
     return (\@simCandidates, \@genreCandidates, \%simMap);
 }
 
+sub _buildEligibleAlbumEntry {
+    my ($res, $cand, $srcTag, $simRk, $metaMap, $denom, $seedGenresRef, $useFamilies, $profile, $ctx) = @_;
+    $ctx ||= {};
+    my $wantPop      = $ctx->{wantPop} ? 1 : 0;
+    my $wantTaste    = $ctx->{wantTaste} ? 1 : 0;
+    my $wantBiasMeta = $ctx->{wantBiasMeta} ? 1 : 0;
+    my $popMode      = $ctx->{popMode} || ($profile->{popularityMode} || 'off');
+    my $popThreshold = defined $ctx->{popThreshold} ? $ctx->{popThreshold} : 0;
+    my $nowTs        = defined $ctx->{nowTs} ? $ctx->{nowTs} : time();
+
+    my $popSum = $wantPop ? _getAlbumPopularitySummary($res->{tracks}, $profile) : undef;
+    if ($popMode eq 'only' && $popSum && $popSum->{allCached} && !$popSum->{anyPending} && ($popSum->{maxPop} || 0) < $popThreshold) {
+        return (undef, 'not_popular', sprintf('not_popular_album (max=%d < %d)', int($popSum->{maxPop} || 0), $popThreshold));
+    }
+    my $tasteSum = $wantTaste ? _getAlbumTasteSummary($res->{tracks}, $profile) : undef;
+    my $bMeta    = $wantBiasMeta ? _computeAlbumBiasMeta($res->{tracks}, $metaMap) : undef;
+    $res->{_metaMap}    = $metaMap;
+    $res->{_popSummary} = $popSum if $popSum;
+
+    my $synCand = $cand;
+    my $denomUse = $denom;
+    if (($srcTag || 'mix_engine') ne 'mix_engine') {
+        $denomUse = 1;
+        my $rk = defined $simRk ? $simRk : 999;
+        my $simBase = ($srcTag eq 'similar_artist')
+            ? ($rk <= 1 ? 92 : ($rk <= 5 ? 84 : ($rk <= 15 ? 74 : 62)))
+            : 55;
+        $synCand = {
+            votes     => scalar(@{$res->{tracks}}),
+            scoreSum  => scalar(@{$res->{tracks}}) * $simBase,
+            seedHits  => { 0 => 1 },
+            voteByUrl => {},
+        };
+    }
+    my $ms = _computeAlbumMatchScore(
+        $synCand, scalar(@{$res->{tracks}}), $res->{tracks}, $denomUse, $seedGenresRef, $useFamilies,
+        $profile, { popSummary => $popSum, tasteSummary => $tasteSum, biasMeta => $bMeta, now => $nowTs }
+    );
+    my $entry = {
+        cand        => $synCand,
+        res         => $res,
+        source      => ($srcTag || 'mix_engine'),
+        matchScore  => $ms->{matchScore},
+        avgAcoustic => $ms->{avgAcoustic},
+        seedHits    => (($srcTag || 'mix_engine') eq 'mix_engine' ? ($ms->{seedHits} || 0) : 1),
+        tasteScore  => $ms->{tasteScore} || 0,
+        tasteBasis  => $ms->{tasteBasis} || 'off',
+        albumPop    => $ms->{albumPop} || 0,
+        biasScore   => $ms->{biasScore},
+        popSummary  => $popSum,
+    };
+    $entry->{simRank} = defined $simRk ? $simRk : 999 if ($srcTag || 'mix_engine') ne 'mix_engine';
+    return ($entry, '', '');
+}
+
+sub _pickAlbumEntriesFromPool {
+    my ($poolRef, $selectedRef, $pickedAlbRef, $pickedArtRef, $albumsToAdd, $opts) = @_;
+    return unless $poolRef && @$poolRef && scalar(@$selectedRef) < $albumsToAdd;
+    $opts ||= {};
+    my $enforceRatioCap = $opts->{enforceRatioCap} ? 1 : 0;
+    my $maxUnr          = defined $opts->{maxUnratedAlbums} ? $opts->{maxUnratedAlbums} : $albumsToAdd;
+    my $unrPickedRef    = $opts->{unratedPickedRef};
+
+    for my $distinctArtist (1, 0) {
+        last if scalar(@$selectedRef) >= $albumsToAdd;
+        for my $entry (@$poolRef) {
+            last if scalar(@$selectedRef) >= $albumsToAdd;
+            my $ak = $entry->{res}{albumKey} || '';
+            next if length($ak) && $pickedAlbRef->{$ak};
+            my $isUnr = ($enforceRatioCap && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
+            next if $isUnr && $unrPickedRef && $$unrPickedRef >= $maxUnr;
+            my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
+            next if $distinctArtist && length($artKey) && $pickedArtRef->{$artKey};
+            push @$selectedRef, $entry;
+            $pickedAlbRef->{$ak} = 1 if length $ak;
+            $pickedArtRef->{$artKey} = 1 if length $artKey;
+            $$unrPickedRef++ if $isUnr && $unrPickedRef;
+        }
+    }
+}
+
 sub _finalizeAlbumSelection {
     my ($state) = @_;
     my $log       = Plugins::OmniFlow::Plugin::_log();
@@ -1198,11 +1279,13 @@ sub _finalizeAlbumSelection {
     my $unratedModeCur = $profile->{unratedMode} || 'exclude';
     my $allowUnratedAlbum = 1;
     my $maxUnratedAlbums = $albumsToAdd;
+    my $uCountRatio = 0;
     if ($unratedModeCur eq 'ratio') {
         my $uCount = defined $profile->{unratedRatioCount} ? int($profile->{unratedRatioCount}) : 0;
         my $uInterval = defined $profile->{unratedRatioInterval} ? int($profile->{unratedRatioInterval}) : 10;
         $uInterval = 1 if $uInterval < 1;
         $uCount = $uInterval if $uCount > $uInterval;
+        $uCountRatio = $uCount;
         if ($uCount <= 0) {
             $allowUnratedAlbum = 0;
             $maxUnratedAlbums = 0;
@@ -1388,45 +1471,45 @@ sub _finalizeAlbumSelection {
         $evalOpts->{libraryViewSet} = Plugins::OmniFlow::Plugin::_batchFetchLibraryViewTrackIds($libraryId, \@allBatchIds);
     }
 
+    my $scoreCtx = {
+        wantPop      => $wantPop,
+        wantTaste    => $wantTaste,
+        wantBiasMeta => $wantBiasMeta,
+        popMode      => $popMode,
+        popThreshold => $popThreshold,
+        nowTs        => $nowTs,
+    };
+
     my @eligiblePool;
+    my @deferredUnratedAlbums;
+    my @deferredFbUnratedAlbums;
     for my $item (@preFiltered) {
         last if scalar(@eligiblePool) >= 25;
         my $cand       = $item->{cand};
         my $fullTracks = $item->{tracks};
         my $res = _evaluateAlbumEligibility($cand->{albumKey}, $fullTracks, $sharedMetaMap, $profile, $evalOpts);
         if ($res->{ok}) {
-            my $popSum = $wantPop ? _getAlbumPopularitySummary($res->{tracks}, $profile) : undef;
-            if ($popMode eq 'only' && $popSum && $popSum->{allCached} && !$popSum->{anyPending} && ($popSum->{maxPop} || 0) < $popThreshold) {
-                my $rReason = sprintf('not_popular_album (max=%d < %d)', int($popSum->{maxPop} || 0), $popThreshold);
+            my ($entry, $rejCode, $rReason) = _buildEligibleAlbumEntry(
+                $res, $cand, 'mix_engine', undef, $sharedMetaMap, $consensusDenom, \@seedGenres, $useFamilies, $profile, $scoreCtx
+            );
+            if (!$entry) {
                 $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), $rReason));
                 $state->{skipStats}{notPopular} = ($state->{skipStats}{notPopular} || 0) + 1;
                 Plugins::OmniFlow::Plugin::_pushRejectedSample($state, { title => ($cand->{title} || ''), artist => ($cand->{artist} || '') }, 'notPopular', $rReason);
                 next;
             }
-            my $tasteSum = $wantTaste ? _getAlbumTasteSummary($res->{tracks}, $profile) : undef;
-            my $bMeta    = $wantBiasMeta ? _computeAlbumBiasMeta($res->{tracks}, $sharedMetaMap) : undef;
-            $res->{_metaMap}    = $sharedMetaMap;
-            $res->{_popSummary} = $popSum if $popSum;
-            my $ms = _computeAlbumMatchScore(
-                $cand, scalar(@{$res->{tracks}}), $res->{tracks}, $consensusDenom, \@seedGenres, $useFamilies,
-                $profile, { popSummary => $popSum, tasteSummary => $tasteSum, biasMeta => $bMeta, now => $nowTs }
-            );
-            push @eligiblePool, {
-                cand        => $cand,
-                res         => $res,
-                source      => 'mix_engine',
-                matchScore  => $ms->{matchScore},
-                avgAcoustic => $ms->{avgAcoustic},
-                seedHits    => $ms->{seedHits},
-                tasteScore  => $ms->{tasteScore} || 0,
-                tasteBasis  => $ms->{tasteBasis} || 'off',
-                albumPop    => $ms->{albumPop} || 0,
-                biasScore   => $ms->{biasScore},
-                popSummary  => $popSum,
-            };
+            push @eligiblePool, $entry;
             next;
         }
         my $rejReason = $res->{reason} || 'ineligible';
+        if (
+            $rejReason eq 'unrated_album'
+            && $unratedModeCur eq 'ratio'
+            && $uCountRatio > 0
+            && !$allowUnratedAlbum
+        ) {
+            push @deferredUnratedAlbums, { cand => $cand, tracks => $fullTracks };
+        }
         $log->debug(sprintf('Album rejected "%s": %s', ($cand->{title} || $cand->{albumKey}), $rejReason));
         my $skKey = $rejReason =~ /^outside_library_view/ ? 'libraryView'
             : ($rejReason =~ /^(?:excluded|compilation)/ ? 'excluded'
@@ -1454,35 +1537,10 @@ sub _finalizeAlbumSelection {
             _reorderAlbumsByRatingBias(\@eligiblePool, $profile->{ratingBiasTarget}, $biasCounters, $profile->{ratingBiasPct});
         }
 
-        # First pass: prefer distinct artists across albums inside the same batch
-        for my $entry (@eligiblePool) {
-            last if scalar(@selectedEntries) >= $albumsToAdd;
-            my $albKey = $entry->{res}{albumKey} || '';
-            next if length($albKey) && $pickedAlbumKeys{$albKey};
-            my $isUnr = ($unratedModeCur eq 'ratio' && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
-            next if $isUnr && $unratedPicked >= $maxUnratedAlbums;
-            my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
-            next if length($artKey) && $pickedArtistKeys{$artKey};
-            push @selectedEntries, $entry;
-            $pickedAlbumKeys{$albKey} = 1 if length $albKey;
-            $pickedArtistKeys{$artKey} = 1 if length $artKey;
-            $unratedPicked++ if $isUnr;
-        }
-        # Second pass: fill remaining slots with other albums if fewer unique artists were eligible
-        if (scalar(@selectedEntries) < $albumsToAdd) {
-            for my $entry (@eligiblePool) {
-                last if scalar(@selectedEntries) >= $albumsToAdd;
-                my $albKey = $entry->{res}{albumKey} || '';
-                next if length($albKey) && $pickedAlbumKeys{$albKey};
-                my $isUnr = ($unratedModeCur eq 'ratio' && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
-                next if $isUnr && $unratedPicked >= $maxUnratedAlbums;
-                push @selectedEntries, $entry;
-                $pickedAlbumKeys{$albKey} = 1 if length $albKey;
-                my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
-                $pickedArtistKeys{$artKey} = 1 if length $artKey;
-                $unratedPicked++ if $isUnr;
-            }
-        }
+        _pickAlbumEntriesFromPool(
+            \@eligiblePool, \@selectedEntries, \%pickedAlbumKeys, \%pickedArtistKeys, $albumsToAdd,
+            { enforceRatioCap => ($unratedModeCur eq 'ratio'), maxUnratedAlbums => $maxUnratedAlbums, unratedPickedRef => \$unratedPicked }
+        );
 
         if (@selectedEntries) {
             my $top = $selectedEntries[0];
@@ -1592,47 +1650,32 @@ sub _finalizeAlbumSelection {
                     next if length($fbAk) && ($pickedAlbumKeys{$fbAk} || $poolAlbumKeys{$fbAk});
                     my $res = _evaluateAlbumEligibility($fbAk, $fbCand->{tracks}, $sharedFbMeta, $profile, $fbEvalOpts);
                     if ($res->{ok}) {
-                        my $popSum = $wantPop ? _getAlbumPopularitySummary($res->{tracks}, $profile) : undef;
-                        if ($popMode eq 'only' && $popSum && $popSum->{allCached} && !$popSum->{anyPending} && ($popSum->{maxPop} || 0) < $popThreshold) {
-                            $state->{skipStats}{notPopular} = ($state->{skipStats}{notPopular} || 0) + 1;
+                        my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($res->{artist} || '');
+                        my $simRk  = ($srcTag eq 'similar_artist' && length $artKey) ? ($simRankMap->{$artKey} || $fbCand->{simRank} || 999) : 999;
+                        my ($entry, $rejCode) = _buildEligibleAlbumEntry(
+                            $res, $fbCand, $srcTag, $simRk, $sharedFbMeta, 1, \@seedGenres, $useFamilies, $profile, $scoreCtx
+                        );
+                        if (!$entry) {
+                            $state->{skipStats}{notPopular} = ($state->{skipStats}{notPopular} || 0) + 1 if ($rejCode || '') eq 'not_popular';
                             next;
                         }
-                        my $tasteSum = $wantTaste ? _getAlbumTasteSummary($res->{tracks}, $profile) : undef;
-                        my $artKey   = Plugins::OmniFlow::Plugin::_normalizeArtistKey($res->{artist} || '');
-                        my $simRk    = ($srcTag eq 'similar_artist' && length $artKey) ? ($simRankMap->{$artKey} || $fbCand->{simRank} || 999) : 999;
-                        my $simBase  = ($srcTag eq 'similar_artist')
-                            ? ($simRk <= 1 ? 92 : ($simRk <= 5 ? 84 : ($simRk <= 15 ? 74 : 62)))
-                            : 55;
-                        my $synCand = {
-                            votes    => scalar(@{$res->{tracks}}),
-                            scoreSum => scalar(@{$res->{tracks}}) * $simBase,
-                            seedHits => { 0 => 1 },
-                            voteByUrl => {},
-                        };
-                        my $ms = _computeAlbumMatchScore(
-                            $synCand, scalar(@{$res->{tracks}}), $res->{tracks}, 1, \@seedGenres, $useFamilies,
-                            $profile, {
-                                popSummary   => $popSum,
-                                tasteSummary => $tasteSum,
-                                biasMeta     => ($wantBiasMeta ? _computeAlbumBiasMeta($res->{tracks}, $sharedFbMeta) : undef),
-                                now          => $nowTs,
-                            }
-                        );
-                        $res->{_metaMap}    = $sharedFbMeta;
-                        $res->{_popSummary} = $popSum if $popSum;
-                        push @fbEligible, {
-                            cand        => $synCand,
-                            res         => $res,
-                            source      => $srcTag,
-                            simRank     => $simRk,
-                            matchScore  => $ms->{matchScore},
-                            avgAcoustic => $ms->{avgAcoustic},
-                            seedHits    => 1,
-                            tasteScore  => $ms->{tasteScore} || 0,
-                            tasteBasis  => $ms->{tasteBasis} || 'off',
-                            albumPop    => $ms->{albumPop} || 0,
-                            biasScore   => $ms->{biasScore},
-                            popSummary  => $popSum,
+                        push @fbEligible, $entry;
+                    }
+                    elsif (
+                        ($res->{reason} || '') eq 'unrated_album'
+                        && $unratedModeCur eq 'ratio'
+                        && $uCountRatio > 0
+                        && !$allowUnratedAlbum
+                    ) {
+                        my $fbArtKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($res->{artist} || '');
+                        my $fbSimRk  = ($srcTag eq 'similar_artist' && length $fbArtKey) ? ($simRankMap->{$fbArtKey} || $fbCand->{simRank} || 999) : 999;
+                        push @deferredFbUnratedAlbums, {
+                            cand           => $fbCand,
+                            tracks         => $fbCand->{tracks},
+                            source         => $srcTag,
+                            simRank        => $fbSimRk,
+                            metaMap        => $sharedFbMeta,
+                            libraryViewSet => $fbEvalOpts->{libraryViewSet},
                         };
                     }
                 }
@@ -1655,33 +1698,10 @@ sub _finalizeAlbumSelection {
                     $poolAlbumKeys{$fk} = 1 if length $fk;
                 }
                 my $hadWinner = $winner ? 1 : 0;
-                for my $entry (@fbEligible) {
-                    last if scalar(@selectedEntries) >= $albumsToAdd;
-                    my $ak = $entry->{res}{albumKey} || '';
-                    next if length($ak) && $pickedAlbumKeys{$ak};
-                    my $isUnr = ($unratedModeCur eq 'ratio' && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
-                    next if $isUnr && $unratedPicked >= $maxUnratedAlbums;
-                    my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
-                    next if length($artKey) && $pickedArtistKeys{$artKey};
-                    push @selectedEntries, $entry;
-                    $pickedAlbumKeys{$ak} = 1 if length $ak;
-                    $pickedArtistKeys{$artKey} = 1 if length $artKey;
-                    $unratedPicked++ if $isUnr;
-                }
-                if (scalar(@selectedEntries) < $albumsToAdd) {
-                    for my $entry (@fbEligible) {
-                        last if scalar(@selectedEntries) >= $albumsToAdd;
-                        my $ak = $entry->{res}{albumKey} || '';
-                        next if length($ak) && $pickedAlbumKeys{$ak};
-                        my $isUnr = ($unratedModeCur eq 'ratio' && !($entry->{res}{ratedCount} || 0)) ? 1 : 0;
-                        next if $isUnr && $unratedPicked >= $maxUnratedAlbums;
-                        push @selectedEntries, $entry;
-                        $pickedAlbumKeys{$ak} = 1 if length $ak;
-                        my $artKey = Plugins::OmniFlow::Plugin::_normalizeArtistKey($entry->{res}{artist} || '');
-                        $pickedArtistKeys{$artKey} = 1 if length $artKey;
-                        $unratedPicked++ if $isUnr;
-                    }
-                }
+                _pickAlbumEntriesFromPool(
+                    \@fbEligible, \@selectedEntries, \%pickedAlbumKeys, \%pickedArtistKeys, $albumsToAdd,
+                    { enforceRatioCap => ($unratedModeCur eq 'ratio'), maxUnratedAlbums => $maxUnratedAlbums, unratedPickedRef => \$unratedPicked }
+                );
                 if (!$hadWinner && @selectedEntries) {
                     my $topFb = $selectedEntries[0];
                     $winnerSource     = $srcTag;
@@ -1695,6 +1715,89 @@ sub _finalizeAlbumSelection {
                     $winnerPop        = $topFb->{albumPop} || 0;
                     $winnerPopSummary = $topFb->{popSummary};
                     $winnerVoteByUrl  = {};
+                }
+            }
+        }
+    }
+
+    # Ratio fallback for Album Mode: if the round would return 0 albums solely because
+    # unratedMode=ratio disallowed unrated albums on this round index (and fallbackBehavior != stop_strict),
+    # allow unrated albums through all other active hard filters so playback does not stop.
+    if (
+        !@selectedEntries
+        && $unratedModeCur eq 'ratio'
+        && $uCountRatio > 0
+        && !$allowUnratedAlbum
+        && (($profile->{fallbackBehavior} || 'retry_next_seed') ne 'stop_strict')
+        && (@deferredUnratedAlbums || @deferredFbUnratedAlbums)
+    ) {
+        my $unrEvalOpts = { %$evalOpts, allowUnratedAlbum => 1 };
+        my @fbUnrGroups = (
+            ['mix_engine',     \@deferredUnratedAlbums],
+            ['fb_unrated',     \@deferredFbUnratedAlbums],
+        );
+        for my $ug (@fbUnrGroups) {
+            last if @selectedEntries;
+            my ($ugType, $ugList) = @$ug;
+            next unless $ugList && @$ugList;
+            my @unrPool;
+            for my $item (@$ugList) {
+                last if scalar(@unrPool) >= 25;
+                my $c = $item->{cand};
+                my $trList = $item->{tracks} || [];
+                next unless @$trList;
+                my $ak = $c->{albumKey} || '';
+                my $metaUse = ($ugType eq 'mix_engine') ? $sharedMetaMap : ($item->{metaMap} || {});
+                my $optsUse = { %$unrEvalOpts };
+                if ($ugType ne 'mix_engine' && $item->{libraryViewSet}) {
+                    $optsUse->{libraryViewSet} = $item->{libraryViewSet};
+                }
+                my $res = _evaluateAlbumEligibility($ak, $trList, $metaUse, $profile, $optsUse);
+                next unless $res->{ok};
+                my $srcTag   = ($ugType eq 'mix_engine') ? 'mix_engine' : ($item->{source} || 'genre');
+                my $simRk    = ($ugType eq 'mix_engine') ? undef : ($item->{simRank} || 999);
+                my $denomUse = ($ugType eq 'mix_engine') ? $consensusDenom : 1;
+                my ($entry, $rejCode) = _buildEligibleAlbumEntry(
+                    $res, $c, $srcTag, $simRk, $metaUse, $denomUse, \@seedGenres, $useFamilies, $profile, $scoreCtx
+                );
+                if (!$entry) {
+                    $state->{skipStats}{notPopular} = ($state->{skipStats}{notPopular} || 0) + 1 if ($rejCode || '') eq 'not_popular';
+                    next;
+                }
+                push @unrPool, $entry;
+            }
+            next unless @unrPool;
+            @unrPool = sort {
+                ($b->{matchScore} <=> $a->{matchScore})
+                || ($b->{avgAcoustic} <=> $a->{avgAcoustic})
+                || (($a->{simRank} || 999) <=> ($b->{simRank} || 999))
+                || (lc($a->{res}{title} || '') cmp lc($b->{res}{title} || ''))
+            } @unrPool;
+            _pickAlbumEntriesFromPool(\@unrPool, \@selectedEntries, \%pickedAlbumKeys, \%pickedArtistKeys, $albumsToAdd);
+            if (@selectedEntries) {
+                push @eligiblePool, @unrPool;
+                my $top = $selectedEntries[0];
+                $winner           = $top->{res};
+                $winnerSource     = $top->{source} || 'mix_engine';
+                $winnerVotes      = ($winnerSource eq 'mix_engine') ? ($top->{cand}{votes} || 0) : 0;
+                $winnerAvg        = $top->{avgAcoustic} || 0;
+                $winnerMatch      = $top->{matchScore} || 0;
+                $winnerSeeds      = ($winnerSource eq 'mix_engine') ? ($top->{seedHits} || 0) : 0;
+                $winnerTaste      = $top->{tasteScore} || 0;
+                $winnerTasteBasis = $top->{tasteBasis} || 'off';
+                $winnerPop        = $top->{albumPop} || 0;
+                $winnerPopSummary = $top->{popSummary};
+                $winnerVoteByUrl  = ($winnerSource eq 'mix_engine') ? ($top->{cand}{voteByUrl} || {}) : {};
+                $log->info(sprintf(
+                    'Album ratio fallback: accepted unrated album "%s" by %s (source=%s) because round would otherwise be empty',
+                    ($winner->{title} || $winner->{albumKey} || 'Unknown'),
+                    ($winner->{artist} || 'Unknown'),
+                    $winnerSource
+                ));
+                if (($state->{skipStats}{unrated} || 0) > 0) {
+                    my $dec = scalar(@selectedEntries);
+                    $state->{skipStats}{unrated} -= $dec;
+                    $state->{skipStats}{unrated} = 0 if $state->{skipStats}{unrated} < 0;
                 }
             }
         }

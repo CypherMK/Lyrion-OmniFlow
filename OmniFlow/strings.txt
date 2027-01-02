@@ -3941,3 +3941,163 @@ PLUGIN_OMNIFLOW_TEST_TIME_LIMIT_DESC
 	FR	Augmentez si Saut de seed ou Parcours de genres crée beaucoup de petits tours.
 	ES	Aumenta si Salto de semilla o Recorrido de géneros crea muchas rondas pequeñas.
 	IT	Aumenta se Salto seed o Percorso generi genera molti piccoli round.
+
+PLUGIN_OMNIFLOW_SEC_EZ
+	EN	EZ Mode (Quick setup)
+	NL	EZ Mode (Snel instellen)
+	DE	EZ Mode (Schnellsetup)
+	FR	Mode EZ (Réglage rapide)
+	ES	Modo EZ (Ajuste rápido)
+	IT	Modalità EZ (Configurazione rapida)
+
+PLUGIN_OMNIFLOW_EZ_ENABLE
+	EN	Enable EZ Mode
+	NL	EZ Mode inschakelen
+	DE	EZ Mode aktivieren
+	FR	Activer le mode EZ
+	ES	Activar modo EZ
+	IT	Attiva modalità EZ
+
+PLUGIN_OMNIFLOW_EZ_ENABLE_DESC
+	EN	Automatically tunes ratings, popularity, variety, drift, and soft bias using a 7-step Popular-to-Adventurous slider (AudioMuse-AI uses MusiCNN baseline). Turn off anytime to unlock and tweak all settings while keeping these values.
+	NL	Stelt ratings, populariteit, variatie, drift en mixvoorkeur automatisch in via 7 standen van Populair naar Avontuurlijk (AudioMuse-AI gebruikt MusiCNN als basis). Zet altijd uit om alle instellingen vrij te geven met behoud van deze waarden.
+	DE	Stimmt Bewertungen, Popularität, Vielfalt, Drift und Bias per 7-Stufen-Regler von Beliebt bis Abenteuerlich ab (AudioMuse-AI nutzt MusiCNN als Basis). Jederzeit abschaltbar, um alle Felder mit aktuellen Werten freizugeben.
+	FR	Règle automatiquement notes, popularité, variété, dérive et biais via un curseur à 7 niveaux de Populaire à Aventurier (AudioMuse-AI utilise MusiCNN). Désactivez à tout moment pour tout modifier en gardant ces valeurs.
+	ES	Ajusta automáticamente valoraciones, popularidad, variedad, deriva y sesgo con un deslizador de 7 pasos de Popular a Aventurero (AudioMuse-AI usa MusiCNN). Desactívalo cuando quieras para editar todo conservando estos valores.
+	IT	Regola automaticamente voti, popolarità, varietà, deriva e bias con un cursore a 7 livelli da Popolare ad Avventuroso (AudioMuse-AI usa MusiCNN). Disattiva in qualsiasi momento per modificare tutto mantenendo questi valori.
+
+PLUGIN_OMNIFLOW_EZ_LEVEL
+	EN	Mix style (1 = Popular, 7 = Adventurous)
+	NL	Mixstijl (1 = Populair, 7 = Avontuurlijk)
+	DE	Mix-Stil (1 = Beliebt, 7 = Abenteuerlich)
+	FR	Style de mix (1 = Populaire, 7 = Aventurier)
+	ES	Estilo de mezcla (1 = Popular, 7 = Aventurero)
+	IT	Stile mix (1 = Popolare, 7 = Avventuroso)
+
+PLUGIN_OMNIFLOW_EZ_LEVEL_DESC
+	EN	Slide left for proven crowd-pleasing hits, middle (4) for a balanced mix, or right for deep cuts and crate-digging exploration.
+	NL	Schuif naar links voor bewezen hits, midden (4) voor een gebalanceerde mix, of rechts voor deep cuts en ontdekkingstocht.
+	DE	Nach links für bewährte Hits, Mitte (4) für einen ausgewogenen Mix oder rechts für Deep Cuts und Entdeckungen.
+	FR	Glissez à gauche pour les hits éprouvés, au milieu (4) pour l'équilibre, ou à droite pour les faces B et la découverte.
+	ES	Desliza a la izquierda para éxitos seguros, al centro (4) para equilibrio, o a la derecha para joyas ocultas.
+	IT	Scorri a sinistra per hit sicure, al centro (4) per equilibrio, o a destra per perle nascoste e scoperta.
+
+PLUGIN_OMNIFLOW_EZ_SCALE_POP
+	EN	Popular
+	NL	Populair
+	DE	Beliebt
+	FR	Populaire
+	ES	Popular
+	IT	Popolare
+
+PLUGIN_OMNIFLOW_EZ_SCALE_ADV
+	EN	Adventurous
+	NL	Avontuurlijk
+	DE	Abenteuerlich
+	FR	Aventurier
+	ES	Aventurero
+	IT	Avventuroso
+
+PLUGIN_OMNIFLOW_EZ_MIXER_NOTE
+	EN	Remember to choose your Mix source below (AudioMuse-AI uses MusiCNN in EZ Mode) and verify its server settings in General Settings.
+	NL	Vergeet niet hieronder je Mixbron te kiezen (AudioMuse-AI gebruikt MusiCNN in EZ Mode) en je serverinstellingen bij Algemene instellingen te controleren.
+	DE	Denke daran, unten deine Mix-Quelle zu wählen (AudioMuse-AI nutzt MusiCNN im EZ Mode) und den Server in den Allgemeinen Einstellungen zu prüfen.
+	FR	Pensez à choisir votre source ci-dessous (AudioMuse-AI utilise MusiCNN en mode EZ) et à vérifier le serveur dans les Paramètres généraux.
+	ES	Recuerda elegir tu fuente abajo (AudioMuse-AI usa MusiCNN en modo EZ) y comprobar su servidor en Configuración general.
+	IT	Ricorda di scegliere la sorgente qui sotto (AudioMuse-AI usa MusiCNN in modalità EZ) e verificare il server nelle Impostazioni generali.
+
+PLUGIN_OMNIFLOW_EZ_LOCKED_HINT
+	EN	EZ Mode is managing rating, popularity, variety, drift, soft bias, and AudioMuse engine settings. Uncheck EZ Mode above to unlock and edit manually.
+	NL	EZ Mode beheert nu rating, populariteit, variatie, drift, soft bias en de AudioMuse-engine. Vink EZ Mode hierboven uit om alles handmatig vrij te geven.
+	DE	EZ Mode steuert Bewertung, Popularität, Vielfalt, Drift, Bias und AudioMuse-Engine. Deaktiviere EZ Mode oben, um alles manuell freizugeben.
+	FR	Le mode EZ gère note, popularité, variété, dérive, biais et moteur AudioMuse. Décochez le mode EZ ci-dessus pour déverrouiller.
+	ES	El modo EZ controla puntuación, popularidad, variedad, deriva, sesgo y motor AudioMuse. Desmarca el modo EZ arriba para editar todo.
+	IT	La modalità EZ gestisce voto, popolarità, varietà, deriva, bias e motore AudioMuse. Deseleziona EZ Mode sopra per sbloccare tutto.
+
+PLUGIN_OMNIFLOW_EZ_OFF
+	EN	Manual / EZ Off
+	NL	Handmatig / EZ uit
+	DE	Manuell / EZ aus
+	FR	Manuel / EZ désact.
+	ES	Manual / EZ desact.
+	IT	Manuale / EZ off
+
+PLUGIN_OMNIFLOW_EZ_TURN_ON
+	EN	Enable EZ Mode (Balanced)
+	NL	EZ Mode aanzetten (Gebalanceerd)
+	DE	EZ Mode aktivieren (Ausgewogen)
+	FR	Activer mode EZ (Équilibré)
+	ES	Activar modo EZ (Equilibrado)
+	IT	Attiva modalità EZ (Bilanciato)
+
+PLUGIN_OMNIFLOW_EZ_TURN_OFF
+	EN	Turn off EZ Mode
+	NL	EZ Mode uitschakelen
+	DE	EZ Mode deaktivieren
+	FR	Désactiver mode EZ
+	ES	Desactivar modo EZ
+	IT	Disattiva modalità EZ
+
+PLUGIN_OMNIFLOW_EZ_UPDATED
+	EN	EZ Mode updated
+	NL	EZ Mode bijgewerkt
+	DE	EZ Mode aktualisiert
+	FR	Mode EZ mis à jour
+	ES	Modo EZ actualizado
+	IT	Modalità EZ aggiornata
+
+PLUGIN_OMNIFLOW_EZ_LVL_1
+	EN	1/7 Greatest Hits - 3*+ hits only, 1/10 unrated, tight match (MusiCNN + Mood)
+	NL	1/7 Greatest Hits - 3*+ alleen hits, 1/10 onbeoordeeld, strakke match (MusiCNN + Mood)
+	DE	1/7 Greatest Hits - 3*+ nur Hits, 1/10 unbewertet, enger Match (MusiCNN + Mood)
+	FR	1/7 Greatest Hits - Hits 3*+ uniquement, 1/10 non noté, match serré (MusiCNN + Mood)
+	ES	1/7 Grandes Éxitos - Solo hits 3*+, 1/10 sin puntuar, ajuste fino (MusiCNN + Mood)
+	IT	1/7 Grandi Successi - Solo hit 3*+, 1/10 senza voto, match stretto (MusiCNN + Mood)
+
+PLUGIN_OMNIFLOW_EZ_LVL_2
+	EN	2/7 Crowd Pleasers - 3*+ top-10 hits, 1/8 unrated, light variety
+	NL	2/7 Crowd Pleasers - 3*+ top-10 hits, 1/8 onbeoordeeld, lichte variatie
+	DE	2/7 Crowd Pleasers - 3*+-Top-10-Hits, 1/8 unbewertet, leichte Vielfalt
+	FR	2/7 Valeurs sûres - Top 10 3*+, 1/8 non noté, variété légère
+	ES	2/7 Éxitos Populares - Top 10 3*+, 1/8 sin puntuar, variedad ligera
+	IT	2/7 Preferiti dal Pubblico - Top 10 3*+, 1/8 senza voto, varietà leggera
+
+PLUGIN_OMNIFLOW_EZ_LVL_3
+	EN	3/7 Familiar Flow - 3*+ hit boost, 1/6 unrated, gentle drift
+	NL	3/7 Familiar Flow - 3*+ hit-voorkeur, 1/6 onbeoordeeld, lichte drift
+	DE	3/7 Familiar Flow - 3*+ Hit-Schub, 1/6 unbewertet, sanfter Drift
+	FR	3/7 Flux familier - Priorité hits 3*+, 1/6 non noté, dérive douce
+	ES	3/7 Flujo Familiar - Preferencia hits 3*+, 1/6 sin puntuar, deriva suave
+	IT	3/7 Flusso Familiare - Preferenza hit 3*+, 1/6 senza voto, deriva lieve
+
+PLUGIN_OMNIFLOW_EZ_LVL_4
+	EN	4/7 Balanced (Recommended) - 3*+ light hits, 1/5 unrated, steady drift
+	NL	4/7 Gebalanceerd (Aanbevolen) - 3*+ hits, 1/5 onbeoordeeld, stabiele drift
+	DE	4/7 Ausgewogen (Empfohlen) - 3*+ Hits, 1/5 unbewertet, stabiler Drift
+	FR	4/7 Équilibré (Recommandé) - Hits légers 3*+, 1/5 non noté, dérive régulière
+	ES	4/7 Equilibrado (Recomendado) - Hits leves 3*+, 1/5 sin puntuar, deriva estable
+	IT	4/7 Bilanciato (Consigliato) - Hit leggere 3*+, 1/5 senza voto, deriva costante
+
+PLUGIN_OMNIFLOW_EZ_LVL_5
+	EN	5/7 Curated Discovery - 2.5*+ wider pool, 1/3 unrated, 65% drift
+	NL	5/7 Curated Discovery - 2,5*+ bredere pool, 1/3 onbeoordeeld, 65% drift
+	DE	5/7 Kuratierte Entdeckung - 2,5*+ breiter, 1/3 unbewertet, 65% Drift
+	FR	5/7 Découverte guidée - Bassin 2,5*+, 1/3 non noté, dérive 65%
+	ES	5/7 Descubrimiento Guiado - 2,5*+ más amplio, 1/3 sin puntuar, deriva 65%
+	IT	5/7 Scoperta Curata - 2,5*+ più ampio, 1/3 senza voto, deriva 65%
+
+PLUGIN_OMNIFLOW_EZ_LVL_6
+	EN	6/7 Crate Digger - Deep cuts, 1/2 unrated, seed jumps every 6
+	NL	6/7 Crate Digger - Deep cuts, 1/2 onbeoordeeld, seed-sprong elke 6
+	DE	6/7 Crate Digger - Deep Cuts, 1/2 unbewertet, Seed-Sprung alle 6
+	FR	6/7 Chineur de pépites - Deep cuts, 1/2 non noté, saut tous les 6
+	ES	6/7 Buscador de Joyas - Deep cuts, 1/2 sin puntuar, salto cada 6
+	IT	6/7 Ricercatore di Perle - Deep cut, 1/2 senza voto, salto ogni 6
+
+PLUGIN_OMNIFLOW_EZ_LVL_7
+	EN	7/7 Deep Exploration - All unrated allowed, deep cuts, jump every 4
+	NL	7/7 Diepe Ontdekking - Alles toegestaan, deep cuts, sprong elke 4
+	DE	7/7 Tiefe Entdeckung - Alle unbewerteten, Deep Cuts, Sprung alle 4
+	FR	7/7 Exploration profonde - Tout non noté, deep cuts, saut tous les 4
+	ES	7/7 Exploración Profunda - Todo sin puntuar, deep cuts, salto cada 4
+	IT	7/7 Esplorazione Profonda - Tutti senza voto, deep cut, salto ogni 4

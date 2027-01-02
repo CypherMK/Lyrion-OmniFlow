@@ -9,7 +9,7 @@ use strict;
 use warnings;
 use base qw(Slim::Plugin::Base);
 
-our $VERSION = '1.7.0';
+our $VERSION = '1.8.0';
 
 use Encode ();
 use Scalar::Util qw(blessed refaddr weaken);
@@ -35,6 +35,7 @@ require Plugins::OmniFlow::Bias;
 require Plugins::OmniFlow::Albums;
 require Plugins::OmniFlow::ExternalData;
 require Plugins::OmniFlow::Backup;
+require Plugins::OmniFlow::EzMode;
 if (main::WEBUI) {
     require Plugins::OmniFlow::Settings;
     require Plugins::OmniFlow::GeneralSettings;
@@ -125,8 +126,8 @@ sub initPlugin {
         genreFamilies     => 1,
         maxRetries        => 3,
         fallbackBehavior  => 'retry_next_seed',
-        musicipPathPrefix    => '/mnt/music',
-        lmsPathPrefix        => '/music',
+        musicipPathPrefix    => '',
+        lmsPathPrefix        => '',
         debugLogging         => 1,
         tasteSource          => 'off',
         tasteWeight          => 25,
@@ -142,7 +143,9 @@ sub initPlugin {
         libraryViewMode      => 'all',
         libraryViewId        => '',
         defaultProfileId     => 'default',
-        profilesJson         => '[{"id":"default","name":"Default Flow","mixSource":"musicip","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.5,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2,"minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order"},{"id":"focus","name":"Focus","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"discovery","name":"Discovery","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","libraryViewMode":"all","libraryViewId":"","mixSource":"musicip","dedupeSongVersions":false,"popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","tasteLevel":"artist","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumHighlightsCount":4,"albumHighlightsOrder":"album_order","albumsToAdd":1,"audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2}]',
+        ezMode               => 0,
+        ezLevel              => 4,
+        profilesJson         => '[{"id":"default","name":"Default Flow","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":60,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":50,"tracksToAdd":2,"style":140,"variety":3,"mixGenre":false,"rejectSize":12,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":25,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"focus","name":"Focus","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":70,"unratedMode":"exclude","unratedRatioCount":1,"unratedRatioInterval":10,"trackRepeatDays":14,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"demo, live, interlude, soundcheck","excludedTracks":"","excludeCompilations":true,"minDurationSec":180,"maxDurationSec":600,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":60,"tracksToAdd":2,"style":170,"variety":2,"mixGenre":true,"rejectSize":14,"rejectType":"tracks","artistCooldown":8,"albumCooldown":5,"trackCooldown":25,"genreCooldown":0,"journeyMode":"off","driftStrength":40,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"retry_next_seed","tasteSource":"off","tasteWeight":20,"tasteRange":"year","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2},{"id":"discovery","name":"Discovery","ezMode":false,"ezLevel":4,"mixSource":"musicip","minRating":60,"unratedMode":"ratio","unratedRatioCount":1,"unratedRatioInterval":4,"trackRepeatDays":7,"dedupeSongVersions":false,"excludedGenres":"","excludedArtists":"","excludedPathPatterns":"","excludedTitleKeywords":"","excludedTracks":"","excludeCompilations":false,"minDurationSec":90,"maxDurationSec":720,"minYear":0,"maxYear":0,"unknownYearMode":"allow","yearSource":"tag_then_musicbrainz","mixSize":80,"tracksToAdd":2,"style":110,"variety":5,"mixGenre":false,"rejectSize":10,"rejectType":"tracks","artistCooldown":6,"albumCooldown":4,"trackCooldown":20,"genreCooldown":2,"journeyMode":"drift","driftStrength":45,"seedJumpInterval":5,"genreJourney":"","genreJourneySteps":3,"genreFamilies":true,"maxRetries":3,"fallbackBehavior":"widen_variety","tasteSource":"off","tasteWeight":30,"tasteRange":"month","tasteLevel":"artist","popularityMode":"off","popularityStrictness":"normal","popularitySource":"auto","artistTrackFocus":"off","artistTopLimit":5,"libraryViewMode":"all","libraryViewId":"","ratingBiasTarget":80,"ratingBiasPct":0,"lastPlayedBiasMode":"off","lastPlayedBiasStrength":0,"playCountBiasMode":"off","playCountBiasStrength":0,"addedBiasMode":"off","addedBiasStrength":0,"addedWindowValue":0,"addedWindowUnit":"years","playbackMode":"tracks","albumMinTracks":3,"albumMaxTracks":25,"albumMaxSeedTracks":20,"albumLibraryViewMode":"all","albumRepeatMaxPct":0,"albumFallbackMode":"auto_then_genre","albumsToAdd":1,"albumHighlightsCount":4,"albumHighlightsOrder":"album_order","audiomuseEngine":"musicnn","audiomuseMoodSimilarity":true,"audiomuseVocalMode":"mixed","audiomuseRadiusSimilarity":false,"audiomuseRadialSpread":0.35,"audiomuseTextQuery":"","audiomuseAlchemyTemp":1,"audiomuseAlchemySubtractExcluded":false,"audiomuseAlchemySubtractDist":0.2}]',
     });
 
     if (main::WEBUI) {
@@ -169,6 +172,7 @@ sub initPlugin {
             $registerPage->(qr{^plugins/OmniFlow/live/mixfromhere\.json$}, \&_handleWebLiveMixFromHere);
             $registerPage->(qr{^plugins/OmniFlow/profile/exclude\.json$}, \&_handleWebProfileExclude);
             $registerPage->(qr{^plugins/OmniFlow/profile/switch\.json$},  \&_handleWebProfileSwitch);
+            $registerPage->(qr{^plugins/OmniFlow/profile/ez\.json$},      \&_handleWebProfileEz);
             $registerPage->(qr{^plugins/OmniFlow/backup/export\.json$}, \&_handleWebBackupExport);
             $registerPage->(qr{^plugins/OmniFlow/backup/import\.json$}, \&_handleWebBackupImport);
             $registerPage->(qr{^plugins/OmniFlow/audiomuse/test\.json$}, \&_handleWebAudioMuseTest);
@@ -187,6 +191,7 @@ sub initPlugin {
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/live/mixfromhere.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/profile/exclude.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/profile/switch.json");
+                Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/profile/ez.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/export.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/backup/import.json");
                 Slim::Web::HTTP::CSRF->protectURI("plugins/OmniFlow/audiomuse/test.json");
@@ -448,6 +453,7 @@ sub _buildLegacyProfile {
         albumsToAdd          => 1,
         albumHighlightsCount => 4,
         albumHighlightsOrder => 'album_order',
+        ezMode => 0, ezLevel => 4,
         audiomuseEngine => 'musicnn', audiomuseMoodSimilarity => 1, audiomuseVocalMode => 'mixed',
         audiomuseRadiusSimilarity => 0, audiomuseRadialSpread => 0.35, audiomuseTextQuery => '',
         audiomuseAlchemyTemp => 1.0, audiomuseAlchemySubtractExcluded => 0, audiomuseAlchemySubtractDist => 0.2,
@@ -568,6 +574,18 @@ sub _sanitizeProfile {
     $merged{audiomuseAlchemyTemp} = Plugins::OmniFlow::MixSource::AudioMuse::_normalizeAlchemyTemp($merged{audiomuseAlchemyTemp});
     $merged{audiomuseAlchemySubtractExcluded} = $merged{audiomuseAlchemySubtractExcluded} ? 1 : 0;
     $merged{audiomuseAlchemySubtractDist} = Plugins::OmniFlow::MixSource::AudioMuse::_normalizeAlchemySubtractDist($merged{audiomuseAlchemySubtractDist});
+    $merged{ezMode}  = $merged{ezMode} ? 1 : 0;
+    $merged{ezLevel} = Plugins::OmniFlow::EzMode::clampLevel($merged{ezLevel});
+    if ($merged{ezMode}) {
+        if (ref $item->{ezBackup} eq 'HASH') {
+            my $bak = Plugins::OmniFlow::EzMode::sanitizeBackupHash($item->{ezBackup});
+            $merged{ezBackup} = $bak if $bak;
+        }
+        Plugins::OmniFlow::EzMode::applyPreset(\%merged, $merged{ezLevel});
+    }
+    else {
+        delete $merged{ezBackup};
+    }
     return \%merged;
 }
 
@@ -4109,7 +4127,7 @@ sub _collectTrackModeSimilarArtists {
 }
 
 sub _applyTrackModeFocusAndSimilarFallback {
-    my ($state) = @_;
+    my ($state, $opts) = @_;
     return unless $state && !$state->{albumMode} && !$state->{artistHighlightsMode};
     my $wanted = $state->{wanted} || 1;
     return if scalar(@{$state->{selected} || []}) >= $wanted;
@@ -4118,12 +4136,16 @@ sub _applyTrackModeFocusAndSimilarFallback {
     my $artistFocus = $profile->{artistTrackFocus} || 'off';
     return unless $artistFocus eq 'artist_hits' || $artistFocus eq 'deep_cuts';
 
-    my $fallback    = $profile->{fallbackBehavior} || 'retry_next_seed';
+    my $fallback = $profile->{fallbackBehavior} || 'retry_next_seed';
     return if $fallback eq 'stop_strict';
 
+    my $unratedFallbackOnly = ($opts && $opts->{unratedFallbackOnly}) ? 1 : 0;
+
     # 1. Try similar local artists adhering strictly to Artist Hits / Deep Cuts before relaxing focus
-    _collectTrackModeSimilarArtists($state);
-    return if scalar(@{$state->{selected} || []}) >= $wanted;
+    if (!$unratedFallbackOnly) {
+        _collectTrackModeSimilarArtists($state);
+        return if scalar(@{$state->{selected} || []}) >= $wanted;
+    }
 
     # 2. Safe fallback using deferred candidates from the mixer batches
     my $client      = $state->{client};
@@ -4167,7 +4189,7 @@ sub _applyTrackModeFocusAndSimilarFallback {
         for my $entry (@sorted) {
             my $needSelect = scalar(@{$state->{selected}}) < $wanted;
             last if !$needSelect && scalar(@{$state->{roundRunnerUps}}) >= 5;
-            if ($isUnratedList && $needSelect && $unratedMode eq 'ratio' && ($state->{unratedSlots} || 0) <= 0) {
+            if ($isUnratedList && $needSelect && !$unratedFallbackOnly && $unratedMode eq 'ratio' && ($state->{unratedSlots} || 0) <= 0) {
                 $needSelect = 0;
             }
             my $track = $entry->{track};
@@ -4213,12 +4235,13 @@ sub _applyTrackModeFocusAndSimilarFallback {
         }
     };
 
-    $consumeList->($state->{deferredArtistFocusRated}, 0) if $state->{deferredArtistFocusRated};
+    $consumeList->($state->{deferredArtistFocusRated}, 0)
+        if !$unratedFallbackOnly && $state->{deferredArtistFocusRated};
     if (
         scalar(@{$state->{selected}}) < $wanted
         && $state->{deferredArtistFocusUnrated}
         && @{$state->{deferredArtistFocusUnrated}}
-        && ($unratedMode eq 'allow' || ($unratedMode eq 'ratio' && ($state->{unratedSlots} || 0) > 0))
+        && ($unratedFallbackOnly || $unratedMode eq 'allow' || ($unratedMode eq 'ratio' && ($state->{unratedSlots} || 0) > 0))
     ) {
         $consumeList->($state->{deferredArtistFocusUnrated}, 1);
     }
@@ -4759,6 +4782,19 @@ sub _finalizeSelectionImpl {
                 }
             }
         }
+    }
+
+    # Deferred Artist Focus unrated fallback (ratio mode, non-strict): runs after rated
+    # Library View fallback so rated tracks inside a restricted view always take priority.
+    # Low-rated tracks (< minRating) stay blocked; stop_strict disables this relaxation.
+    if (
+        $unratedMode eq 'ratio'
+        && $fallback ne 'stop_strict'
+        && scalar(@{$state->{selected}}) < $state->{wanted}
+        && $state->{deferredArtistFocusUnrated}
+        && @{$state->{deferredArtistFocusUnrated}}
+    ) {
+        _applyTrackModeFocusAndSimilarFallback($state, { unratedFallbackOnly => 1 });
     }
 
     my $finalTasteSrc = $profile->{tasteSource} || 'off';
@@ -5750,8 +5786,12 @@ sub getLiveDstmFeed {
 
     my $targetClient = length $cid ? eval { Slim::Player::Client::getClient($cid) } : undef;
     my $profiles = _getProfiles();
-    my @profileOptions = map { { id => $_->{id}, name => ($_->{name} || $_->{id}) } } @$profiles;
+    my @profileOptions = map { { id => $_->{id}, name => ($_->{name} || $_->{id}), ezMode => ($_->{ezMode} ? 1 : 0), ezLevel => int($_->{ezLevel} || 4), mixSource => ($_->{mixSource} || 'musicip') } } @$profiles;
     my $pState = _getClientProfileState($targetClient);
+    my $activeProf;
+    my $lookupId = length($pState->{activeProfileId} || '') ? $pState->{activeProfileId} : ($pState->{defaultProfileId} || '');
+    for my $p (@$profiles) { if (($p->{id} || '') eq $lookupId) { $activeProf = $p; last; } }
+    $activeProf ||= $profiles->[0];
 
     my $shuffleEnabled = 0;
     if ($targetClient) {
@@ -5772,6 +5812,9 @@ sub getLiveDstmFeed {
         profiles          => \@profileOptions,
         activeProfileId   => $pState->{activeProfileId},
         activeProfileName => $pState->{activeProfileName},
+        activeEzMode      => ($activeProf && $activeProf->{ezMode}) ? 1 : 0,
+        activeEzLevel     => int(($activeProf && $activeProf->{ezLevel}) || 4),
+        activeMixSource   => ($activeProf && $activeProf->{mixSource}) || 'musicip',
         dstmEnabled       => $pState->{enabled},
         dstmProvider      => $pState->{provider},
         shuffleEnabled    => $shuffleEnabled,
@@ -6237,21 +6280,41 @@ sub _sendJsonResponse {
     return \$json;
 }
 
-sub _handleWebTestStart {
-    my ($client, $params, $callback, $httpClient, $response) = @_;
+sub _resolveWebPlayerId {
+    my ($client, $params) = @_;
+    return defined $params->{player} && length($params->{player})
+        ? $params->{player}
+        : (($client && $client->can('id')) ? $client->id : '');
+}
+
+sub _runWebPostAction {
+    my ($client, $params, $callback, $httpClient, $response, $errLabel, $mapHttpStatus, $fn) = @_;
     if (_isNonPostHttpRequest($httpClient, $response)) {
         return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
     }
-    my $payload;
-    my $ok = eval {
+    my $payload = eval { $fn->() };
+    my $httpCode;
+    if (!$payload) {
+        $log->error($errLabel . ': ' . ($@ || 'unknown'));
+        $payload = { status => 'error', error => 'internal_error' };
+        $httpCode = 500 if $mapHttpStatus;
+    }
+    elsif ($mapHttpStatus && $payload->{status} && $payload->{status} eq 'error') {
+        $httpCode = 400;
+    }
+    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
+}
+
+sub _handleWebTestStart {
+    my ($client, $params, $callback, $httpClient, $response) = @_;
+    return _runWebPostAction($client, $params, $callback, $httpClient, $response, 'Error starting profile test run', 0, sub {
         my $profile;
         if ($params->{profileJson}) {
             my $parsed = eval { from_json($params->{profileJson}) };
             $profile = _sanitizeProfile($parsed) if ref $parsed eq 'HASH';
         }
         if (!$profile && $params->{profileId}) {
-            my $profiles = _getProfiles();
-            for my $p (@$profiles) {
+            for my $p (@{ _getProfiles() }) {
                 if (($p->{id} || '') eq $params->{profileId}) {
                     $profile = $p;
                     last;
@@ -6259,7 +6322,6 @@ sub _handleWebTestStart {
             }
         }
         $profile ||= _buildLegacyProfile();
-
         my $startClient = (!exists $params->{player}) ? $client : undef;
         my $reqTimeLimit = (defined $params->{timeLimitSec} && $params->{timeLimitSec} =~ /^(\d+)$/) ? int($1) : 60;
         my $jobId = startProfileTestRun({
@@ -6271,14 +6333,8 @@ sub _handleWebTestStart {
             timeLimitSec => $reqTimeLimit,
             client       => $startClient,
         });
-        $payload = getProfileTestStatus($jobId);
-        return 1;
-    };
-    if (!$ok) {
-        $log->error('Error starting profile test run: ' . ($@ || 'unknown'));
-        $payload = { status => 'error', error => 'internal_error' };
-    }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+        return getProfileTestStatus($jobId);
+    });
 }
 
 sub _handleWebTestStatus {
@@ -6290,58 +6346,38 @@ sub _handleWebTestStatus {
 
 sub _handleWebTestMutate {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient, $response)) {
-        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
-    }
-    my $payload = eval {
-        mutateProfileTestRun({
+    return _runWebPostAction($client, $params, $callback, $httpClient, $response, 'Error mutating profile test run', 0, sub {
+        return mutateProfileTestRun({
             jobId  => $params->{jobId} || '',
             action => $params->{action} || '',
             index  => $params->{index},
         });
-    };
-    if (!$payload) {
-        $log->error('Error mutating profile test run: ' . ($@ || 'unknown'));
-        $payload = { status => 'error', error => 'internal_error' };
-    }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+    });
 }
 
 sub _handleWebTestPlay {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient, $response)) {
-        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
-    }
-    my $payload = eval {
-        playProfileTestRun({
+    return _runWebPostAction($client, $params, $callback, $httpClient, $response, 'Error queuing test playlist', 0, sub {
+        return playProfileTestRun({
             jobId  => $params->{jobId} || '',
             player => defined $params->{player} ? $params->{player} : '',
         });
-    };
-    if (!$payload) {
-        $log->error('Error queuing test playlist: ' . ($@ || 'unknown'));
-        $payload = { status => 'error', error => 'internal_error' };
-    }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
+    });
 }
 
 sub _handleWebLivePage {
     my ($client, $params, $callback, $httpClient, $response) = @_;
     $params ||= {};
     my $profiles = _getProfiles();
-    $params->{profilesJson}      = to_json($profiles);
-    $params->{defaultProfileId}  = $prefs->get('defaultProfileId') || ($profiles->[0]{id} || 'default');
-    $params->{selectedPlayer}    = defined $params->{player} && length($params->{player})
-        ? $params->{player}
-        : (($client && $client->can('id')) ? $client->id : '');
+    $params->{profilesJson}     = to_json($profiles);
+    $params->{defaultProfileId} = $prefs->get('defaultProfileId') || ($profiles->[0]{id} || 'default');
+    $params->{selectedPlayer}   = _resolveWebPlayerId($client, $params);
     return Slim::Web::HTTP::filltemplatefile('plugins/OmniFlow/live.html', $params);
 }
 
 sub _handleWebLiveFeed {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    my $pid = defined $params->{player} && length($params->{player})
-        ? $params->{player}
-        : (($client && $client->can('id')) ? $client->id : '');
+    my $pid = _resolveWebPlayerId($client, $params);
     my $payload = eval { getLiveDstmFeed($pid) }
         || { status => 'error', error => 'internal_error' };
     return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload);
@@ -6349,141 +6385,66 @@ sub _handleWebLiveFeed {
 
 sub _handleWebProfileSwitch {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient, $response)) {
-        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
-    }
-    my $pid = defined $params->{player} && length($params->{player})
-        ? $params->{player}
-        : (($client && $client->can('id')) ? $client->id : '');
-    my $payload = eval {
-        setPlayerProfile({
-            player    => $pid,
+    return _runWebPostAction($client, $params, $callback, $httpClient, $response, 'Error switching player profile', 1, sub {
+        return setPlayerProfile({
+            player    => _resolveWebPlayerId($client, $params),
             profileId => defined $params->{profileId} ? $params->{profileId} : '',
         });
-    };
-    my $httpCode;
-    if (!$payload) {
-        $log->error('Error switching player profile: ' . ($@ || 'unknown'));
-        $payload = { status => 'error', error => 'internal_error' };
-        $httpCode = 500;
-    }
-    elsif ($payload->{status} && $payload->{status} eq 'error') {
-        $httpCode = 400;
-    }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
+    });
 }
 
 sub _handleWebLiveMixFromHere {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient, $response)) {
-        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
-    }
-    my $pid = defined $params->{player} && length($params->{player})
-        ? $params->{player}
-        : (($client && $client->can('id')) ? $client->id : '');
-    my $payload = eval {
-        startMixFromHere({
-            player     => $pid,
+    return _runWebPostAction($client, $params, $callback, $httpClient, $response, 'Error starting mix from here', 1, sub {
+        return startMixFromHere({
+            player     => _resolveWebPlayerId($client, $params),
             track_id   => $params->{track_id},
             url        => $params->{url},
             profile_id => $params->{profileId},
         });
-    };
-    my $httpCode;
-    if (!$payload) {
-        $log->error('Error starting mix from here: ' . ($@ || 'unknown'));
-        $payload = { status => 'error', error => 'internal_error' };
-        $httpCode = 500;
-    }
-    elsif ($payload->{status} && $payload->{status} eq 'error') {
-        $httpCode = 400;
-    }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
+    });
 }
 
 sub _handleWebLiveReplace {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient, $response)) {
-        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
-    }
-    my $pid = defined $params->{player} && length($params->{player})
-        ? $params->{player}
-        : (($client && $client->can('id')) ? $client->id : '');
-    my $payload = eval {
-        replaceLiveDstmTrack({
-            player       => $pid,
-            seq          => defined $params->{seq}          ? $params->{seq}          : '',
+    return _runWebPostAction($client, $params, $callback, $httpClient, $response, 'Error replacing live DSTM track', 1, sub {
+        return replaceLiveDstmTrack({
+            player       => _resolveWebPlayerId($client, $params),
+            seq          => defined $params->{seq} ? $params->{seq} : '',
             replaceIndex => defined $params->{replaceIndex} ? $params->{replaceIndex} : '0',
             candidateUrl => defined $params->{candidateUrl} ? $params->{candidateUrl} : '',
         });
-    };
-    my $httpCode;
-    if (!$payload) {
-        $log->error('Error replacing live DSTM track: ' . ($@ || 'unknown'));
-        $payload = { status => 'error', error => 'internal_error' };
-        $httpCode = 500;
-    }
-    elsif ($payload->{status} && $payload->{status} eq 'error') {
-        $httpCode = 400;
-    }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
+    });
 }
 
 sub _handleWebLiveReplaceAlbum {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient, $response)) {
-        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
-    }
-    my $pid = defined $params->{player} && length($params->{player})
-        ? $params->{player}
-        : (($client && $client->can('id')) ? $client->id : '');
-    my $payload = eval {
-        replaceLiveDstmAlbum({
-            player            => $pid,
-            seq               => defined $params->{seq}               ? $params->{seq}               : '',
-            albumIndex        => defined $params->{albumIndex}        ? $params->{albumIndex}        : '0',
+    return _runWebPostAction($client, $params, $callback, $httpClient, $response, 'Error replacing live DSTM album', 1, sub {
+        return replaceLiveDstmAlbum({
+            player            => _resolveWebPlayerId($client, $params),
+            seq               => defined $params->{seq} ? $params->{seq} : '',
+            albumIndex        => defined $params->{albumIndex} ? $params->{albumIndex} : '0',
             candidateAlbumKey => defined $params->{candidateAlbumKey} ? $params->{candidateAlbumKey} : '',
-            candidateUrl      => defined $params->{candidateUrl}      ? $params->{candidateUrl}      : '',
+            candidateUrl      => defined $params->{candidateUrl} ? $params->{candidateUrl} : '',
         });
-    };
-    my $httpCode;
-    if (!$payload) {
-        $log->error('Error replacing live DSTM album: ' . ($@ || 'unknown'));
-        $payload = { status => 'error', error => 'internal_error' };
-        $httpCode = 500;
-    }
-    elsif ($payload->{status} && $payload->{status} eq 'error') {
-        $httpCode = 400;
-    }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
+    });
 }
 
 sub _handleWebProfileExclude {
     my ($client, $params, $callback, $httpClient, $response) = @_;
-    if (_isNonPostHttpRequest($httpClient, $response)) {
-        return _sendJsonResponse($client, $params, $callback, $httpClient, $response, { status => 'error', error => 'method_not_allowed' }, 405);
-    }
-    my $payload = eval {
-        excludeFromProfile({
+    return _runWebPostAction($client, $params, $callback, $httpClient, $response, 'Error excluding token from profile', 1, sub {
+        return excludeFromProfile({
             profileId => defined $params->{profileId} ? $params->{profileId} : '',
-            player    => defined $params->{player}    ? $params->{player}    : (($client && $client->can('id')) ? $client->id : ''),
-            field     => defined $params->{field}     ? $params->{field}     : '',
-            action    => defined $params->{action}    ? $params->{action}    : 'add',
-            value     => defined $params->{value}     ? $params->{value}     : '',
+            player    => _resolveWebPlayerId($client, $params),
+            field     => defined $params->{field} ? $params->{field} : '',
+            action    => defined $params->{action} ? $params->{action} : 'add',
+            value     => defined $params->{value} ? $params->{value} : '',
         });
-    };
-    my $httpCode;
-    if (!$payload) {
-        $log->error('Error excluding token from profile: ' . ($@ || 'unknown'));
-        $payload = { status => 'error', error => 'internal_error' };
-        $httpCode = 500;
-    }
-    elsif ($payload->{status} && $payload->{status} eq 'error') {
-        $httpCode = 400;
-    }
-    return _sendJsonResponse($client, $params, $callback, $httpClient, $response, $payload, $httpCode);
+    });
 }
 
+sub setProfileEzSettings { return Plugins::OmniFlow::EzMode::setProfileEzSettings(@_); }
+sub _handleWebProfileEz { return Plugins::OmniFlow::EzMode::handleWebProfileEz(@_); }
 sub exportBackupData { return Plugins::OmniFlow::Backup::exportBackupData(@_); }
 sub _clampBackupInt { return Plugins::OmniFlow::Backup::_clampBackupInt(@_); }
 sub importBackupData { return Plugins::OmniFlow::Backup::importBackupData(@_); }

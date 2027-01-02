@@ -852,6 +852,7 @@ require "OmniFlow/Bias.pm";
 require "OmniFlow/Albums.pm";
 require "OmniFlow/ExternalData.pm";
 require "OmniFlow/Backup.pm";
+require "OmniFlow/EzMode.pm";
 $INC{"Plugins/OmniFlow/MixSource/Bliss.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/MixSource/MusicIP.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/MixSource/AudioMuse.pm"} = __FILE__;
@@ -861,6 +862,7 @@ $INC{"Plugins/OmniFlow/Bias.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/Albums.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/ExternalData.pm"} = __FILE__;
 $INC{"Plugins/OmniFlow/Backup.pm"} = __FILE__;
+$INC{"Plugins/OmniFlow/EzMode.pm"} = __FILE__;
 require OmniFlow::Plugin;
 
 1;

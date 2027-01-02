@@ -6,7 +6,8 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 ## Key Features
 
 - Registers directly with LMS via `Slim::Plugin::DontStopTheMusic::Plugin->registerHandler`
-- **Selectable Mix Source per profile**: choose between **MusicIP** (`GET /api/mix`) and **Bliss Mixer** (`POST /api/mix` with automatic fallback to `Plugins::BlissMixer::Plugin` over LMS CLI when running with an ephemeral port)
+- **EZ Mode (v1.8.0)**: optional 7-step Popular <-> Adventurous slider (`1` Greatest Hits through `4` Balanced to `7` Deep Exploration). Uses at least `60` (3★) only on rated tracks and mixes unrated tracks by ratio (`1/10` to `1/2`, or `allow` at level 7) so libraries with few or no ratings keep playing. New profiles created with `+` start in EZ Mode; existing/upgraded/default profiles keep full manual control, and disabling EZ Mode automatically restores your previous manual settings (including rating floor, AudioMuse-AI engine, and CLAP prompt). AudioMuse-AI defaults to **MusiCNN** in EZ Mode, and EZ Mode can also be toggled and tuned directly from **Live DSTM** (`live.html` and Settings Live DSTM). Remember to pick your **Mix source** per profile and configure its server settings in **General Settings**.
+- **Selectable Mix Source per profile**: choose between **MusicIP** (`GET /api/mix`), **Bliss Mixer** (`POST /api/mix` with automatic fallback to `Plugins::BlissMixer::Plugin` over LMS CLI when running with an ephemeral port), or **AudioMuse-AI** (MusiCNN, CLAP, Semantic Grove, Hyperbolic, Alchemy)
 - Checks every candidate against the profile's configurable `minRating` threshold (`tracks_persistent.rating >= minRating`, Default Flow `60`, with optional RatingsLight / TrackStat fallback) and per-profile unrated policy (`exclude`, `ratio`, or `allow`)
 - Default Flow unrated policy: Strictly excludes unrated tracks. (Discovery uses ratio mode by default; every Mix Profile configures its own threshold and unrated policy)
 - Track repeat guard: minimum 7 day(s) via tracks_persistent.lastPlayed
@@ -34,7 +35,7 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
   - **CSRF note**: `protectCommand(['omniflow'])` is only active when LMS `csrfProtectionLevel > 0` (default `0`); when enabled, Jive/JSON-RPC or web clients without matching `X-Requested-With` or `Referer` headers receive HTTP 403.
 - **Test Profile tab (dry run, score breakdown, steering & Live DSTM Feed)**: preview up to **50 tracks** (configurable 30s-120s time limit, default 60s; runs a single pass per round without retries for fast previews) for any profile with per-track acoustic/taste/popularity score breakdowns, localized rejected candidate examples, one-click **Replace** / **Remove** / **Exclude artist or title** steering before clicking **Play now**, plus a **Live DSTM feed** showing recent real playback rounds per player, their **Top 5 alternative candidates** with one-click replacement directly into the active player playlist, and instant profile exclusions
 - **Separate General Settings page**: MusicIP and Bliss Mixer server hosts/ports, HTTP timeout, rating source, path mapping, taste cache & accounts, and debug logging live on their own **General Settings** page under **Settings -> Advanced** (also linked directly from the Mix Profiles tab bar)
-- Path mapping between MusicIP (`/mnt/music`) and LMS (`/music`)
+- Path mapping disabled by default (leave both prefixes empty when LMS and MusicIP share the same music path)
 - Retries with additional recent seeds / wider variety (retry_next_seed) without ever queuing lower-rated tracks
 - Localized LMS settings strings in EN (default), NL, DE, FR, ES, and IT
 
@@ -57,7 +58,7 @@ It supports both **MusicIP** and **Bliss Mixer** as acoustic mix sources and fil
 
 Before tagging a release, run `prove -q t/` locally so broken builds are never tagged (tip: add it to `.git/hooks/pre-push` for tag pushes).
 
-Pushing a version tag (e.g. `git tag v1.7.0 && git push origin v1.7.0`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.7.0.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
+Pushing a version tag (e.g. `git tag v1.8.0 && git push origin v1.8.0`) triggers `.github/workflows/release.yml`, which validates versions in `OmniFlow/Plugin.pm` and `OmniFlow/install.xml`, builds `OmniFlow.v1.8.0.zip`, publishes the GitHub Release asset, and updates `repo.xml` with the new download URL and SHA-1 checksum.
 
 # OmniFlow Quick Manual
 
@@ -84,10 +85,11 @@ Go to **Settings → Advanced → OmniFlow — General Settings**:
 
 Go to **Settings → Advanced → OmniFlow** (Mix Profiles):
 
-* **Tabs:** Switch profiles, click **`+`** to create one, or click **Duplicate** to copy an existing profile.
+* **Tabs:** Switch profiles, click **`+`** to create a new profile (starts in **EZ Mode** Level 4), or click **Duplicate** to copy an existing profile.
+* **EZ Mode (v1.8.0):** Enable **EZ Mode** to let the 7-step Popular <-> Adventurous slider manage ratings (`60`/3★ max floor, unrated mixed by target ratio so unrated libraries still play), popularity, variety, drift, soft bias, and AudioMuse-AI engine (**MusiCNN** baseline). Unchecking it restores your saved previous manual settings automatically. Choose your **Mix Engine** below and check **General Settings** for its server connection.
 * **Mix Engine:** Pick **MusicIP**, **Bliss Mixer**, or **AudioMuse-AI** (with engine selector for MusiCNN, CLAP + optional text prompt, Semantic Grove, Hyperbolic similar/roots/niche, or Alchemy blend, plus vocal mode, mood similarity, radius similarity, radial spread, Alchemy sampling temperature, and optional Excluded-artist SUBTRACT + distance), and configure cooldowns.
 * **Library View:** Restrict the profile to your full library, the player's active Library View, or one fixed view.
-* **Ratings & Unrated:** Set the minimum star rating (`0` = no minimum) and whether unrated tracks are excluded, allowed, or mixed in at a fixed ratio (`X per Y tracks`).
+* **Ratings & Unrated:** Set the minimum star rating (`0` = no minimum) and whether unrated tracks are excluded, allowed, or mixed in at a target ratio (`X per Y tracks`). When a round falls short under Artist Focus (`artist_hits`/`deep_cuts`) or would otherwise be empty in Album Mode, OmniFlow fills the gap with eligible unrated candidates instead of stalling playback (set **Fallback Behavior** to `stop_strict` to enforce the ratio strictly; low-rated tracks below `minRating` are never added).
 * **Exclusions & Duration:** Filter out genres, artists, folders, keywords, compilations, duplicate song versions (remasters/live/edits), and overly short or long tracks.
 * **Global Hits Filter (no API key needed):** Choose **Prefer hits** or **Hits only** (`Relaxed >= 35`, `Normal >= 60`, `Strict >= 80`). **Auto** mode uses free **Deezer** + **ListenBrainz** (plus optional Last.fm) and keeps the highest score.
 * **Artist Hits & Deep Cuts (Track Mode):** Choose **Prefer artist hits** or **Prefer Deep Cuts** with your preferred Top-N cutoff (`1–100`, presets Top 3 / 5 / 10 / 25). Combines ListenBrainz, Deezer, and optional Last.fm with local homonym checks and safe fallback across Track Mode and similar artists (unless Stop strict is selected).

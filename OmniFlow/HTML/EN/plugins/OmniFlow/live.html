@@ -40,6 +40,9 @@
   .of-rejected-list { margin: 6px 0 0; padding-left: 18px; font-size: 11px; opacity: 0.88; }
   .of-hint { font-size: 12px; opacity: 0.78; padding: 8px 0; }
   .of-live-sr-only { display: none; }
+  .of-ez-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(128,128,128,0.22); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; }
+  .of-ez-range { width: 150px; margin: 0; accent-color: #1f5c99; cursor: pointer; }
+  .of-ez-val { font-weight: 600; }
 </style>
 
 <div class="of-live-page">
@@ -63,6 +66,15 @@
         <button type="button" id="ofExtraSwitchBtn" class="of-live-btn of-live-btn-primary">[% "PLUGIN_OMNIFLOW_PROFILE_SWITCH_BTN" | string | html %]</button>
       </div>
       <button type="button" id="ofExtraMixBtn" class="of-live-btn">[% "PLUGIN_OMNIFLOW_MENU_MIX_FROM_PLAYING" | string | html %]</button>
+    </div>
+    <div id="ofExtraEzBox" class="of-ez-box" style="display:none;">
+      <strong>[% "PLUGIN_OMNIFLOW_SEC_EZ" | string | html %]:</strong>
+      <span id="ofExtraEzProfile" class="of-live-meta"></span>
+      <span class="of-live-meta">[% "PLUGIN_OMNIFLOW_EZ_SCALE_POP" | string | html %]</span>
+      <input type="range" id="ofExtraEzRange" class="of-ez-range" min="1" max="7" step="1" value="4" />
+      <span class="of-live-meta">[% "PLUGIN_OMNIFLOW_EZ_SCALE_ADV" | string | html %]</span>
+      <span id="ofExtraEzLabel" class="of-ez-val"></span>
+      <button type="button" id="ofExtraEzEnableBtn" class="of-mini-btn" style="display:none;">[% "PLUGIN_OMNIFLOW_EZ_TURN_ON" | string | html %]</button>
     </div>
     <div id="ofExtraActionStatus" class="of-live-status"></div>
   </div>
@@ -146,6 +158,17 @@
   data-reason-unrated="[% "PLUGIN_OMNIFLOW_REASON_UNRATED" | string | html %]"
   data-reason-cooldown="[% "PLUGIN_OMNIFLOW_REASON_COOLDOWN" | string | html %]"
   data-reason-genre-cooldown="[% "PLUGIN_OMNIFLOW_REASON_GENRE_COOLDOWN" | string | html %]"
+  data-ez-off="[% "PLUGIN_OMNIFLOW_EZ_OFF" | string | html %]"
+  data-ez-turn-on="[% "PLUGIN_OMNIFLOW_EZ_TURN_ON" | string | html %]"
+  data-ez-turn-off="[% "PLUGIN_OMNIFLOW_EZ_TURN_OFF" | string | html %]"
+  data-ez-updated="[% "PLUGIN_OMNIFLOW_EZ_UPDATED" | string | html %]"
+  data-ez-lvl-1="[% "PLUGIN_OMNIFLOW_EZ_LVL_1" | string | html %]"
+  data-ez-lvl-2="[% "PLUGIN_OMNIFLOW_EZ_LVL_2" | string | html %]"
+  data-ez-lvl-3="[% "PLUGIN_OMNIFLOW_EZ_LVL_3" | string | html %]"
+  data-ez-lvl-4="[% "PLUGIN_OMNIFLOW_EZ_LVL_4" | string | html %]"
+  data-ez-lvl-5="[% "PLUGIN_OMNIFLOW_EZ_LVL_5" | string | html %]"
+  data-ez-lvl-6="[% "PLUGIN_OMNIFLOW_EZ_LVL_6" | string | html %]"
+  data-ez-lvl-7="[% "PLUGIN_OMNIFLOW_EZ_LVL_7" | string | html %]"
   data-reason-dups="[% "PLUGIN_OMNIFLOW_REASON_DUPS" | string | html %]"></div>
 
 <script type="text/javascript">
@@ -218,6 +241,19 @@
       cooldown: t('data-reason-cooldown'),
       genreCooldown: t('data-reason-genre-cooldown'),
       dups: t('data-reason-dups')
+    },
+    ezOff: t('data-ez-off') || 'Manual / EZ Off',
+    ezTurnOn: t('data-ez-turn-on') || 'Enable EZ Mode (Balanced)',
+    ezTurnOff: t('data-ez-turn-off') || 'Turn off EZ Mode',
+    ezUpdated: t('data-ez-updated') || 'EZ Mode updated',
+    ezLvl: {
+      1: t('data-ez-lvl-1') || '1/7 Greatest Hits',
+      2: t('data-ez-lvl-2') || '2/7 Crowd Pleasers',
+      3: t('data-ez-lvl-3') || '3/7 Familiar Flow',
+      4: t('data-ez-lvl-4') || '4/7 Balanced',
+      5: t('data-ez-lvl-5') || '5/7 Curated Discovery',
+      6: t('data-ez-lvl-6') || '6/7 Crate Digger',
+      7: t('data-ez-lvl-7') || '7/7 Deep Exploration'
     }
   };
 
@@ -508,11 +544,88 @@
     });
   }
 
+  var lastLiveData = null;
+
+  function clampExtraEzLevel(v) {
+    if (v === null || v === undefined || typeof v === 'boolean' || v === '') return 4;
+    var n = parseInt(v, 10);
+    return isNaN(n) ? 4 : Math.max(1, Math.min(7, n));
+  }
+
+  function extraEzText(lvl) {
+    var l = clampExtraEzLevel(lvl);
+    return (i18n.ezLvl && i18n.ezLvl[l]) || (l + '/7');
+  }
+
+  function syncExtraEzBar(data) {
+    lastLiveData = data || lastLiveData;
+    var box = document.getElementById('ofExtraEzBox');
+    var pLbl = document.getElementById('ofExtraEzProfile');
+    var rng = document.getElementById('ofExtraEzRange');
+    var valEl = document.getElementById('ofExtraEzLabel');
+    var enBtn = document.getElementById('ofExtraEzEnableBtn');
+    if (!box || !rng || !valEl) return;
+    var d = data || lastLiveData;
+    var show = !!(d && d.activeProfileId);
+    box.style.display = show ? 'flex' : 'none';
+    if (!show) return;
+    if (pLbl) {
+      var po = getProfile(d.activeProfileId);
+      pLbl.textContent = '(' + ((po && po.name) || d.activeProfileId) + ')';
+    }
+    var ezOn = !!d.activeEzMode;
+    var lvl = clampExtraEzLevel(d.activeEzLevel);
+    rng.value = String(lvl);
+    rng.disabled = !ezOn;
+    valEl.textContent = ezOn ? extraEzText(lvl) : i18n.ezOff;
+    if (enBtn) {
+      enBtn.style.display = 'inline-block';
+      enBtn.textContent = ezOn ? i18n.ezTurnOff : i18n.ezTurnOn;
+    }
+  }
+
+  function postExtraEzUpdate(ezModeFlag, ezLevelVal) {
+    var playerSel = document.getElementById('ofExtraPlayerSelect');
+    var pid = (playerSel && playerSel.value) || preferredPlayer || '';
+    if (!pid) {
+      showStatus(i18n.noPlayer);
+      return;
+    }
+    var lvl = clampExtraEzLevel(ezLevelVal);
+    postForm('/plugins/OmniFlow/profile/ez.json', {
+      player: pid,
+      profileId: (lastLiveData && lastLiveData.activeProfileId) || '',
+      ezMode: ezModeFlag ? '1' : '0',
+      ezLevel: String(lvl)
+    }).then(function (res) {
+      if (res && res.status === 'ok') {
+        var po = getProfile(res.profileId || '');
+        if (po) {
+          po.ezMode = !!res.ezMode;
+          po.ezLevel = clampExtraEzLevel(res.ezLevel);
+        }
+        if (lastLiveData) {
+          lastLiveData.activeEzMode = !!res.ezMode;
+          lastLiveData.activeEzLevel = clampExtraEzLevel(res.ezLevel);
+          syncExtraEzBar(lastLiveData);
+        }
+        showStatus(i18n.ezUpdated + ': ' + (res.ezMode ? extraEzText(res.ezLevel) : i18n.ezOff));
+        fetchFeed(true);
+      } else if (res && res.error === 'no_player') {
+        showStatus(i18n.noPlayer);
+      } else {
+        showStatus(i18n.errGeneric);
+      }
+    }).catch(function () {
+      showStatus(i18n.errGeneric);
+    });
+  }
+
   function buildSig(data) {
     var pSig = (data && Array.isArray(data.players))
       ? data.players.map(function (p) { return p.id + ':' + (p.name || ''); }).join(',')
       : '';
-    var profSig = (data && data.dstmEnabled ? data.activeProfileId : 'off') + ':' + ((data && Array.isArray(data.profiles)) ? data.profiles.length : 0);
+    var profSig = (data && data.dstmEnabled ? data.activeProfileId : 'off') + ':' + (data && data.activeEzMode ? '1' : '0') + ':' + ((data && data.activeEzLevel) || 4) + ':' + ((data && Array.isArray(data.profiles)) ? data.profiles.length : 0);
     var rSig = (data && Array.isArray(data.rounds))
       ? data.rounds.map(function (r) {
         var selS = (r.selected || []).map(function (t) { return t.url || ''; }).join(',');
@@ -531,6 +644,7 @@
     var metaEl = document.getElementById('ofExtraFeedMeta');
     if (!listEl) return;
 
+    syncExtraEzBar(data);
     var sig = buildSig(data);
     if (!force && sig === lastSig && listEl.childNodes.length > 0) return;
     lastSig = sig;
@@ -585,7 +699,8 @@
       var ts = r.timestamp ? new Date(r.timestamp * 1000).toLocaleTimeString() : '';
       var seedTxt = r.seedTitle ? ((r.seedArtist ? r.seedArtist + ' - ' : '') + r.seedTitle) : '-';
       var headLine = document.createElement('span');
-      headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP') + ')' + (r.explorationNote ? ' | ' + r.explorationNote : '') + ' | ' + i18n.liveSeed + ': ' + seedTxt;
+      var srcLbl = r.source === 'audiomuse' ? 'AudioMuse-AI' : (r.source === 'bliss' ? 'Bliss Mixer' : 'MusicIP');
+      headLine.textContent = (ts ? ts + ' | ' : '') + (r.profileName || r.profileId || 'default') + ' (' + srcLbl + ')' + (r.explorationNote ? ' | ' + r.explorationNote : '') + ' | ' + i18n.liveSeed + ': ' + seedTxt;
       head.appendChild(headLine);
 
       var selTracks = r.selected || [];
@@ -899,6 +1014,26 @@
 
   var autoToggle = document.getElementById('ofExtraAutoToggle');
   if (autoToggle) autoToggle.onchange = syncTimer;
+
+  var extraEzRange = document.getElementById('ofExtraEzRange');
+  if (extraEzRange) {
+    extraEzRange.addEventListener('input', function () {
+      var valEl = document.getElementById('ofExtraEzLabel');
+      if (valEl) valEl.textContent = extraEzText(extraEzRange.value);
+    });
+    extraEzRange.addEventListener('change', function () {
+      postExtraEzUpdate(true, extraEzRange.value);
+    });
+  }
+
+  var extraEzEnableBtn = document.getElementById('ofExtraEzEnableBtn');
+  if (extraEzEnableBtn) {
+    extraEzEnableBtn.onclick = function () {
+      var isOn = !!(lastLiveData && lastLiveData.activeEzMode);
+      var curLvl = clampExtraEzLevel(lastLiveData && lastLiveData.activeEzLevel);
+      postExtraEzUpdate(!isOn, isOn ? curLvl : 4);
+    };
+  }
 
   document.addEventListener('visibilitychange', function () {
     var autoEl = document.getElementById('ofExtraAutoToggle');

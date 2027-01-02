@@ -1466,7 +1466,7 @@ sub _queueListenBrainzArtistTopFetch {
     my $localCount   = scalar(keys %{$localSample->{titles} || {}}) + scalar(keys %{$localSample->{albums} || {}});
     my $hasLocalHint = $localCount > 0 ? 1 : 0;
     my $ttlSec       = _getPopularityCacheTtlSec();
-    my $ua           = 'Lyrion-OmniFlow/1.7.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua           = 'Lyrion-OmniFlow/1.8.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $finalizeLbProbe = sub {
         my ($best) = @_;
@@ -2012,7 +2012,7 @@ sub _processMusicBrainzYearQueue {
 
     my $cacheKey = $item->{cacheKey};
     my $ttlSec   = _getYearCacheTtlSec();
-    my $ua       = 'Lyrion-OmniFlow/1.7.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+    my $ua       = 'Lyrion-OmniFlow/1.8.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
 
     my $handled = 0;
     eval {
@@ -2274,7 +2274,7 @@ sub _queueSimilarArtistsFetch {
         my $mbUrl = 'https://musicbrainz.org/ws/2/artist/?query='
             . uri_escape_utf8('artist:"' . $qArtist . '"')
             . '&fmt=json&limit=1';
-        my $ua = 'Lyrion-OmniFlow/1.7.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
+        my $ua = 'Lyrion-OmniFlow/1.8.0 (https://github.com/CypherMK/Lyrion-OmniFlow)';
         push @musicbrainzYearQueue, {
             cacheKey => $ck,
             url      => $mbUrl,
