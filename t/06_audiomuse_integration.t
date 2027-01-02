@@ -190,6 +190,38 @@ is($specASub->{body}{items}[1]{type}, 'artist', 'alchemy excluded artist type is
 is($specASub->{body}{items}[1]{id}, 'Coldplay', 'alchemy excluded artist id falls back to artist name when Contributor missing');
 is($specASub->{body}{subtract_distance}, 0.3, 'alchemy passes subtract_distance when SUBTRACT items present');
 
+{
+    package AMTest::Contrib;
+    sub new { my ($c, %a) = @_; return bless \%a, $c; }
+    sub id   { return $_[0]->{id}; }
+    sub name { return $_[0]->{name}; }
+    package AMTest::ContribRS;
+    sub new    { my ($c, $row) = @_; return bless { row => $row }, $c; }
+    sub search { return $_[0]; }
+    sub first  { return $_[0]->{row}; }
+    package main;
+    no warnings 'redefine';
+    my $fakeContrib = AMTest::Contrib->new(id => 9999, name => "Bj\x{00F6}rk");
+    local *Slim::Schema::rs = sub {
+        my ($cls, $type) = @_;
+        return AMTest::ContribRS->new($fakeContrib) if $type eq 'Contributor';
+        return bless { type => $type, tracks => [] }, 'AMTest::RS';
+    };
+    my $specASubCanon = Plugins::OmniFlow::MixSource::AudioMuse::_buildRequestSpec(
+        { seeds => [$seed] },
+        $seed,
+        25,
+        {
+            audiomuseEngine                  => 'alchemy',
+            audiomuseAlchemySubtractExcluded => 1,
+            excludedArtists                  => "bjork, Bj\x{00F6}rk",
+            mixSize                          => 25,
+        }
+    );
+    is(scalar @{$specASubCanon->{body}{items}}, 2, 'alchemy SUBTRACT deduplicates alias resolving to same canonical Contributor->name');
+    is($specASubCanon->{body}{items}[1]{id}, "Bj\x{00F6}rk", 'alchemy SUBTRACT sends canonical Contributor->name instead of numeric LMS ID');
+}
+
 # Parsing root array vs wrapped results + distance/similarity scoring
 my @rowsArr = Plugins::OmniFlow::MixSource::AudioMuse::_extractResultRows([{ item_id => 1, distance => 0.2 }]);
 is(scalar @rowsArr, 1, 'extractResultRows handles root array');
@@ -439,16 +471,25 @@ is($finalized, 1, '3 consecutive 404s invoke _finalizeSelection cleanly');
         push @timerDelays, ($when - time());
         $sub->($obj);
     };
-    $finalized = 0;
-    @httpCalls = ();
-    @httpQueue = (
-        { ok => 0, err => '429 Too Many Requests', resp => AMTest::Resp->new('', { 'Retry-After' => '4' }) },
-        { ok => 1, body => '[{"item_id":101,"distance":0.1}]' },
-    );
-    my $st429 = { attempt => 0, maxRetries => 3, wanted => 2, selected => [], skipStats => {}, seenUrls => {}, triedSeeds => {}, seeds => [$seed, $seed2], profile => { audiomuseEngine => 'musicnn' } };
-    Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseMix($st429);
-    is(scalar @httpCalls, 2, '429 rate limit schedules delayed retry and succeeds on next response');
-    ok(scalar(@timerDelays) == 1 && $timerDelays[0] >= 3 && $timerDelays[0] <= 5, '429 honors Retry-After header from 3rd callback arg ($response)');
+    require Scalar::Util;
+    my $weak429State;
+    {
+        $finalized = 0;
+        @httpCalls = ();
+        @httpQueue = (
+            { ok => 0, err => '429 Too Many Requests', resp => AMTest::Resp->new('', { 'Retry-After' => '4' }) },
+            { ok => 1, body => '[{"item_id":101,"distance":0.1}]' },
+        );
+        my $st429 = { attempt => 0, maxRetries => 3, wanted => 2, selected => [], skipStats => {}, seenUrls => {}, triedSeeds => {}, seeds => [$seed, $seed2], profile => { audiomuseEngine => 'musicnn' } };
+        $weak429State = $st429;
+        Scalar::Util::weaken($weak429State);
+        Plugins::OmniFlow::MixSource::AudioMuse::_fetchAudioMuseMix($st429);
+        is(scalar @httpCalls, 2, '429 rate limit schedules delayed retry and succeeds on next response');
+        ok(scalar(@timerDelays) == 1 && $timerDelays[0] >= 3 && $timerDelays[0] <= 5, '429 honors Retry-After header from 3rd callback arg ($response)');
+        is(Plugins::OmniFlow::Plugin::_activeStateCount(), 0, '429 retry unregisters state timer from activeStates');
+        @evaluated = ();
+    }
+    ok(!defined $weak429State, '429 timer closure does not leak state via circular self-reference');
 }
 
 # Multi-seed Alchemy attributes all blended seeds in albumTriedSeedKeys & seedHits without vote inflation

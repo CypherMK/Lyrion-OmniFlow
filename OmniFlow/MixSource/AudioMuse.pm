@@ -3,7 +3,7 @@ package Plugins::OmniFlow::MixSource::AudioMuse;
 use strict;
 use warnings;
 
-use Scalar::Util qw(blessed);
+use Scalar::Util qw(blessed weaken);
 use Time::HiRes qw(tv_interval);
 use URI::Escape qw(uri_escape_utf8);
 use Slim::Networking::SimpleAsyncHTTP;
@@ -227,19 +227,21 @@ sub _resolveAlchemySubtractArtists {
         next unless length $name;
         my $norm = lc($name);
         next if $seen{$norm}++;
-        my $itemId = $name;
+        my $artistVal = $name;
         my $key = _titleSearchKey($name);
         if (length $key) {
             my $contrib = eval {
                 my $rs = Slim::Schema->rs('Contributor')->search({ namesearch => $key }, { rows => 1 });
                 $rs ? $rs->first : undef;
             };
-            if ($contrib && blessed($contrib) && $contrib->can('id')) {
-                my $cid = eval { $contrib->id };
-                $itemId = "$cid" if defined $cid && length "$cid";
+            if ($contrib && blessed($contrib) && $contrib->can('name')) {
+                my $cname = eval { $contrib->name };
+                $artistVal = "$cname" if defined $cname && length "$cname";
             }
         }
-        push @out, { id => $itemId, op => 'SUBTRACT', type => 'artist' };
+        my $normVal = lc($artistVal);
+        next if $normVal ne $norm && $seen{$normVal}++;
+        push @out, { id => $artistVal, op => 'SUBTRACT', type => 'artist' };
         last if scalar(@out) >= $maxArtists;
     }
     return @out;
@@ -693,13 +695,17 @@ sub _recordAudioMuseMixFailure {
         my $delay = $retryDelaySec;
         $delay = 5 if $delay > 5;
         my $retrySub;
+        my $weakSub;
         $retrySub = sub {
-            Plugins::OmniFlow::Plugin::_unregisterStateTimer($state, $state, $retrySub) if Plugins::OmniFlow::Plugin->can('_unregisterStateTimer');
+            Plugins::OmniFlow::Plugin::_unregisterStateTimer($state, $state, $weakSub)
+                if $weakSub && Plugins::OmniFlow::Plugin->can('_unregisterStateTimer');
             Plugins::OmniFlow::Plugin::_runGuarded($state, 'AudioMuse-AI 429 retry', sub {
                 return if !$state || $state->{finalized};
                 Plugins::OmniFlow::Plugin::_fetchNextMixBatch($state);
             });
         };
+        $weakSub = $retrySub;
+        weaken($weakSub);
         Plugins::OmniFlow::Plugin::_registerStateTimer($state, $state, $retrySub);
         Slim::Utils::Timers::setTimer($state, time() + $delay, $retrySub);
         return;
